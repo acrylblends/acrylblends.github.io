@@ -1,0 +1,11 @@
+{
+  "screens": [
+    { "file": "screenshot.png", "caption": "The wheel, the key and the pack on one screen: 1 = C … 12 = B, sharps only" },
+    { "file": "key.png", "caption": "Key 4 (D#/Eb): the scale in numbers, and its chords with Roman numerals and root-relative numbers" },
+    { "file": "modes.png", "caption": "The seven modes on that root, each with the key it belongs to" },
+    { "file": "pack.png", "caption": "The Unison pack searched by shape: the same chord in every key, auditioned and added to the progression" },
+    { "file": "scales.png", "caption": "Scales for a chord: 11 3 6 9 gives 40 scales, the chord's own root first" },
+    { "file": "progression.png", "caption": "A progression built from the key: played, cleared, exported as a MIDI file" },
+    { "file": "demo.gif", "caption": "A pass through a key: pick it on the wheel, add its chords, search the pack by shape, play the progression" }
+  ]
+}
