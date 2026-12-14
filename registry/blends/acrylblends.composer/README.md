@@ -39,6 +39,8 @@ parent scale. `1 3 5 6 8 10 12 13` is a major scale written out from C.
   degree, name or exact numbers, played through a small Web Audio synth, and added to a progression.
 - **Any MIDI file**: drop a `.mid` (or choose one) and it becomes numbers — its pitch classes, the scales that
   contain them, and the roll playing it. Not just the pack.
+- **Identify**: click notes on the twelve keys and the page names the chord and ranks the keys it fits, with Roman
+  numerals; or paste a progression (`C, Am, F, G`) and get its key. Two directions, one panel.
 - **Moods**: Happy, Sad, Dark, Epic, Dreamy — each sets a mode, a tempo and a progression; *Surprise me* picks a
   random key and mood and plays it.
 - **Backing track**: the progression plays a bar per chord at 40–200 BPM, looped if you want, with a metronome over

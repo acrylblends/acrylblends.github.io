@@ -9,6 +9,8 @@ import { type Context, Service } from '@deepseek-ai/cordis'
 import { harmonyApi } from './routes.ts'
 import {
   type ChordSpec,
+  type IdentifiedChord,
+  type KeyMatch,
   type DiatonicChord,
   type Family,
   type N,
@@ -20,6 +22,9 @@ import {
   type ScaleDef,
   chordFromIntervals,
   chordSymbol,
+  identifyChords,
+  keysForChords,
+  keysForNotes,
   chordsOf,
   circleOfFifths,
   familyModes,
@@ -111,6 +116,22 @@ export class Harmony extends Service {
       sevenths: chordsOf(root, id, { sevenths: true }),
       modes: modeRootsOf(root).map((m) => ({ ...m, parent: parentOf(m.root, m.scale.id) })),
     }
+  }
+
+  /** The chords these numbers spell, one per possible root. */
+  identify(numbers: readonly N[]): IdentifiedChord[] {
+    return identifyChords(numbers)
+  }
+
+  /** The keys these notes fit, best first, with each note's Roman numeral in the key. */
+  keysFor(numbers: readonly N[]): KeyMatch[] {
+    return keysForNotes(numbers)
+  }
+
+  /** The keys these chords fit, best first, with each chord's Roman numeral in the key. */
+  keysForChords(symbols: readonly string[]): KeyMatch[] {
+    const parsed = symbols.map((symbol) => parseChord(symbol)).filter((chord): chord is ChordSpec => chord !== null)
+    return keysForChords(parsed)
   }
 
   /** Every scale that contains all of these numbers: "find the scales for this chord". */

@@ -56,9 +56,11 @@ function shell(base: string): string {
     </div>
     <canvas id="roll" height="170"></canvas>
     <div id="keys12" class="keys"></div>
+    <div id="picked" class="chips picked"></div>
     <div class="roll-foot">
       <div id="drop" class="drop">Drop a <code>.mid</code> to hear it in numbers, or <label class="pick">choose a file<input id="midi-file" type="file" accept=".mid,.midi" hidden></label></div>
       <div class="roll-controls">
+        <button id="pick" type="button" class="pick-notes">pick notes</button>
         <label class="ctl" for="tempo">Tempo <input id="tempo" type="range" min="50" max="150" step="5" value="100"><span id="tempo-value">100%</span></label>
         <label class="ctl" for="transpose">Transpose <select id="transpose"><option value="-6">−6</option><option value="-5">−5</option><option value="-4">−4</option><option value="-3">−3</option><option value="-2">−2</option><option value="-1">−1</option><option value="0" selected>0</option><option value="1">+1</option><option value="2">+2</option><option value="3">+3</option><option value="4">+4</option><option value="5">+5</option><option value="6">+6</option></select></label>
       </div>

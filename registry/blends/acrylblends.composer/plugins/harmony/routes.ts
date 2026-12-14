@@ -133,6 +133,26 @@ export function harmonyApi(harmony: Harmony): Acryl {
         intervals: chord.intervals,
       })
     })
+    .get('/identify', (c) => {
+      const wanted = nums(c.req.query('numbers'))
+      if (wanted === null) return bad(c, 'numbers must be 1–12 values, e.g. numbers=1,5,8,12')
+      return c.json({
+        numbers: wanted,
+        chords: harmony.identify(wanted),
+        keys: harmony.keysFor(wanted),
+      })
+    })
+    .get('/keys', (c) => {
+      const chords = c.req.query('chords')
+      if (chords !== undefined && chords.trim() !== '') {
+        const symbols = chords.split(/[,|]+/).map((symbol) => symbol.trim()).filter(Boolean)
+        if (symbols.length === 0) return bad(c, 'chords must be comma-separated symbols, e.g. chords=C,Am,F,G')
+        return c.json({ chords: symbols, keys: harmony.keysForChords(symbols) })
+      }
+      const wanted = nums(c.req.query('numbers'))
+      if (wanted === null) return bad(c, 'give numbers (1–12) or chords (symbols)')
+      return c.json({ numbers: wanted, keys: harmony.keysFor(wanted) })
+    })
     .get('/circle', (c) => {
       const root = num(c.req.query('root')) ?? 1
       return c.json({ root, circle: harmony.circle(root) })

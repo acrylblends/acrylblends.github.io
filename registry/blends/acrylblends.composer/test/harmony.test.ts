@@ -12,6 +12,9 @@ import {
   chordFromIntervals,
   chordsOf,
   circleOfFifths,
+  identifyChords,
+  keysForChords,
+  keysForNotes,
   interval,
   intervalClass,
   invert,
@@ -217,3 +220,35 @@ test('the harmony API refuses what it cannot read', () =>
     assert.equal((await app.root.router.request('/harmony/scale?id=nope')).status, 400)
     assert.equal((await app.root.router.request('/harmony/chord?symbol=???')).status, 404)
   }))
+
+// --- recognition ----------------------------------------------------------------------------------------------
+
+test('a set of notes is named as the chords it could be', () => {
+  const cmaj7 = identifyChords([1, 5, 8, 12])
+  assert.equal(cmaj7[0]?.name, 'Cmaj7')
+
+  assert.deepEqual(identifyChords([1, 5, 8]).map((chord) => chord.name), ['C'], 'C E G is C major, whatever the bass')
+  assert.deepEqual(identifyChords([10, 1, 5]).map((chord) => chord.name), ['Am'], 'A C E is A minor')
+  assert.deepEqual(identifyChords([1, 2]).map((chord) => chord.name), [], 'two notes are not a chord')
+})
+
+test('a set of notes points at its keys, with Roman numerals', () => {
+  const keys = keysForNotes([1, 5, 8, 12])
+  const first = keys[0]
+  assert.ok(first)
+  assert.equal(first.root, 1)
+  assert.equal(first.mode, 'major')
+  assert.equal(first.score, 1)
+  assert.deepEqual(first.romans, ['I', 'iii', 'V', 'vii°'])
+})
+
+test('chords point at their key: I vi IV V is one major key', () => {
+  const chords = ['C', 'Am', 'F', 'G'].map((symbol) => parseChord(symbol)).filter((chord) => chord !== null)
+  const keys = keysForChords(chords)
+  const first = keys[0]
+  assert.ok(first)
+  assert.equal(first.root, 1)
+  assert.equal(first.mode, 'major')
+  assert.deepEqual(first.romans, ['I', 'vi', 'IV', 'V'])
+  assert.equal(first.score, 1)
+})

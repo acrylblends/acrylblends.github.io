@@ -434,3 +434,13 @@ button:hover {
   border-color: var(--accent);
   color: var(--accent);
 }
+
+/* Picking notes: click the keys, the set grows and is identified. */
+.picked:empty {
+  display: none;
+}
+
+.pick-notes.on {
+  border-color: var(--accent);
+  color: var(--accent);
+}
