@@ -5,6 +5,22 @@ scales that fit a chord (and the chords that fit a scale), and audition the Unis
 
 It is an ACRYL Blend: a Cordis app whose every part is a plugin, with the ACRYL agent built in.
 
+![The wheel, the key, the pack and the roll on one screen](docs/screenshot.png)
+
+![A file from the pack: notes fall onto the number they belong to](docs/roll.png)
+
+| The key in numbers | The modes and their parents | The pack, searched by shape |
+|---|---|---|
+| ![key](docs/key.png) | ![modes](docs/modes.png) | ![pack](docs/pack.png) |
+
+| Scales for a chord | A progression, played and exported |
+|---|---|
+| ![scales](docs/scales.png) | ![progression](docs/progression.png) |
+
+![A pass through a key: pick it on the wheel, add its chords, search the pack by shape, play the progression](docs/demo.gif)
+
+The same clip as a video: [demo.mp4](docs/demo.mp4).
+
 ## The number system
 
 Everything is a pitch class from **1 to 12**: `1 = C`, `2 = C#`, … `12 = B`. Sharps only — no flats, no enharmonic
@@ -20,6 +36,9 @@ parent scale. `1 3 5 6 8 10 12 13` is a major scale written out from C.
 - **Scales for a chord**: type `1,5,8,12` or `Bb7` and get every scale that contains it, the chord's own root first.
 - **The pack**: the Unison MIDI pack indexed by content — 2,176 files, ~180 distinct shapes — searchable by key,
   degree, name or exact numbers, played through a small Web Audio synth, and added to a progression.
+- **The roll**: a falling-note view of whatever is playing — a chord, a scale, or a file from the pack — onto the
+  twelve numbers, with the keys lit while each note sounds. Written from scratch after Orfeo's idea, not from its code
+  (see [CLEAN-ROOM.md](CLEAN-ROOM.md)).
 - **Progression**: kept in the browser, played, and exported as a type-0 MIDI file.
 
 ## The agent

@@ -45,6 +45,14 @@ function shell(base: string): string {
   <p class="hint">1 = C … 12 = B, sharps only. Click the wheel to pick a key; everything else follows.</p>
 </header>
 <main class="layout">
+  <section class="panel wide roll-panel">
+    <div class="roll-head">
+      <h2>Now playing <span id="roll-label" class="muted">· nothing yet</span></h2>
+      <span class="muted small">notes fall onto the number they belong to</span>
+    </div>
+    <canvas id="roll" height="170"></canvas>
+    <div id="keys12" class="keys"></div>
+  </section>
   <section class="panel wheel-panel">
     <h2>Circle of fifths</h2>
     <div id="wheel"></div>
@@ -110,6 +118,9 @@ export function apply(ctx: Context): void {
     .get(PAGE, (c) => c.html(shell(baseOf(new URL(c.req.url).pathname)), 200, { 'cache-control': 'no-store' }))
     .get(`${PAGE}/app.js`, async (c) =>
       c.body(await asset('app.js'), 200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store' }),
+    )
+    .get(`${PAGE}/roll.js`, async (c) =>
+      c.body(await asset('roll.js'), 200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store' }),
     )
     .get(`${PAGE}/app.css`, async (c) =>
       c.body(await asset('app.css'), 200, { 'content-type': 'text/css; charset=utf-8', 'cache-control': 'no-store' }),
