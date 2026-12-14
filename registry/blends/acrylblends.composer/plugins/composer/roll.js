@@ -90,3 +90,24 @@ export function fromNumbers(numbers, duration = 1.1) {
 export function fromSequence(numbers, step = 0.22, duration = 0.3) {
   return numbers.map((number, index) => ({ lane: laneOf(number - 1), start: index * step, duration }))
 }
+
+/** The same number, moved by semitones, still 1–12. Transposition is addition, which is the point. */
+export function transposeNumber(number, semitones) {
+  return ((((number - 1 + semitones) % 12) + 12) % 12) + 1
+}
+
+/** A set of numbers moved by semitones. */
+export function transposeNumbers(numbers, semitones) {
+  return numbers.map((number) => transposeNumber(number, semitones))
+}
+
+/** Roll items moved by semitones: the lanes shift, the times do not. */
+export function shiftItems(items, semitones) {
+  return items.map((item) => ({ ...item, lane: laneOf(item.lane + semitones) }))
+}
+
+/** Roll items played at `rate` times the speed (2 = twice as fast). */
+export function rateItems(items, rate) {
+  const factor = rate > 0 ? rate : 1
+  return items.map((item) => ({ ...item, start: item.start / factor, duration: item.duration / factor }))
+}

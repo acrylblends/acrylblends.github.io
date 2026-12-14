@@ -37,6 +37,10 @@ parent scale. `1 3 5 6 8 10 12 13` is a major scale written out from C.
 - **Scales for a chord**: type `1,5,8,12` or `Bb7` and get every scale that contains it, the chord's own root first.
 - **The pack**: the Unison MIDI pack indexed by content — 2,176 files, ~180 distinct shapes — searchable by key,
   degree, name or exact numbers, played through a small Web Audio synth, and added to a progression.
+- **Any MIDI file**: drop a `.mid` (or choose one) and it becomes numbers — its pitch classes, the scales that
+  contain them, and the roll playing it. Not just the pack.
+- **Tempo and transpose**: 50–150% and ±6 semitones, applied to what you hear and to the roll — transposition is
+  addition in `1–12`.
 - **The roll**: a falling-note view of whatever is playing — a chord, a scale, or a file from the pack — onto the
   twelve numbers, with the keys lit while each note sounds. Written from scratch after Orfeo's idea, not from its code
   (see [CLEAN-ROOM.md](CLEAN-ROOM.md)).

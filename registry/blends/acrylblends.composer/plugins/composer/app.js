@@ -1,16 +1,21 @@
 /* ACRYL Composer — the page, in numbers. No framework, no build step. */
 
-import { barsFor, endsAt, fromMidiNotes, fromNumbers, laneOf, soundingLanes } from './roll.js'
+import { barsFor, endsAt, fromMidiNotes, fromNumbers, laneOf, rateItems, shiftItems, soundingLanes, transposeNumbers } from './roll.js'
 
 const BASE = window.__BASE__ ?? ''
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
 const nameOf = (n) => NAMES[(((n - 1) % 12) + 12) % 12]
 const $ = (id) => document.getElementById(id)
 
-const state = { root: 1, mode: 'major', scaleId: 'major:0', sevenths: true, progression: [] }
+const state = { root: 1, mode: 'major', scaleId: 'major:0', sevenths: true, progression: [], tempo: 100, transpose: 0 }
 
 /** The falling-note roll: what is playing, when it started, and how long it lasts. */
 const roll = { items: null, label: '', startedAt: 0 }
+
+/** How much faster than written the app plays (tempo 100% = 1). */
+const rate = () => Math.max(0.25, Math.min(3, state.tempo / 100))
+/** The tempo and the transpose applied to a set of roll items. */
+const shaped = (items) => shiftItems(rateItems(items, rate()), state.transpose)
 
 // ---------------------------------------------------------------------------------------------------------------
 // Fetching
@@ -60,18 +65,20 @@ function beginRoll(items, label, lead = 0.04) {
 function playChord(numbers, label) {
   const context = actx()
   const at = context.currentTime + 0.02
-  const duration = 1.1
-  numbers.forEach((n, i) => voice(context, midiOf(n), at + i * 0.006, duration, 0.12))
-  beginRoll(fromNumbers(numbers, duration), label ?? `${numbers.map(nameOf).join(' ')} · ${numbers.join(' ')}`)
+  const duration = 1.1 / rate()
+  numbers.forEach((n, i) => voice(context, midiOf(n) + state.transpose, at + i * 0.006, duration, 0.12))
+  const moved = transposeNumbers(numbers, state.transpose)
+  beginRoll(shaped(fromNumbers(numbers, duration)), label ?? `${moved.map(nameOf).join(' ')} · ${moved.join(' ')}`)
 }
 
 function playSequence(chords, gap = 1.05, label) {
   const context = actx()
   const at = context.currentTime + 0.05
   const items = []
+  const step = gap / rate()
   chords.forEach((numbers, index) => {
-    numbers.forEach((n, i) => voice(context, midiOf(n), at + index * gap + i * 0.004, gap * 0.9, 0.1))
-    for (const n of numbers) items.push({ lane: laneOf(n - 1), start: index * gap, duration: gap * 0.9 })
+    numbers.forEach((n, i) => voice(context, midiOf(n) + state.transpose, at + index * step + i * 0.004, step * 0.9, 0.1))
+    for (const n of numbers) items.push({ lane: laneOf(n - 1 + state.transpose), start: index * step, duration: step * 0.9 })
   })
   beginRoll(items, label ?? `${chords.length} notes`)
 }
@@ -79,10 +86,11 @@ function playSequence(chords, gap = 1.05, label) {
 function playTimeline(notes, tempoScale = 1, label) {
   const context = actx()
   const start = context.currentTime + 0.05
+  const speed = tempoScale / rate()
   for (const note of notes) {
-    voice(context, note.midi, start + note.time * tempoScale, Math.max(0.08, note.duration * tempoScale), 0.1)
+    voice(context, note.midi + state.transpose, start + note.time * speed, Math.max(0.08, note.duration * speed), 0.1)
   }
-  const items = fromMidiNotes(notes)
+  const items = shiftItems(rateItems(fromMidiNotes(notes), rate() / tempoScale), state.transpose)
   beginRoll(items, label ?? `pack file · ${items.length} notes`)
 }
 
@@ -96,7 +104,7 @@ function lightKeys(lanes) {
 /** Draw the roll: lanes, falling bars, the playhead, and the keys. */
 function drawRoll() {
   const canvas = $('roll')
-  if (!canvas || !roll.items) {
+  if (!canvas) {
     requestAnimationFrame(drawRoll)
     return
   }
@@ -126,6 +134,12 @@ function drawRoll() {
     context.stroke()
   }
   context.globalAlpha = 1
+
+  if (!roll.items) {
+    lightKeys(new Set())
+    requestAnimationFrame(drawRoll)
+    return
+  }
 
   const now = performance.now() / 1000 - roll.startedAt
   for (const bar of barsFor(roll.items, now, width, height)) {
@@ -414,6 +428,24 @@ function buildKeys() {
   ).join('')
 }
 
+/** Read a MIDI file through the app and play it: any file, not only the pack. */
+async function loadMidi(file) {
+  const bytes = await file.arrayBuffer()
+  const response = await fetch(`${BASE}/composer/midi`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/octet-stream' },
+    body: bytes,
+  })
+  const data = await response.json().catch(() => ({}))
+  if (!response.ok) {
+    $('roll-label').textContent = `· ${data.error ?? 'cannot read that file'}`
+    return
+  }
+  const numbers = transposeNumbers(data.numbers ?? [], state.transpose)
+  playTimeline(data.notes, 1, `${file.name} · ${data.notes.length} notes · ${numbers.join(' ')}`)
+  scalesFor(numbers.join(','))
+}
+
 function fillSelects() {
   $('root').innerHTML = Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}">${i + 1} ${nameOf(i + 1)}</option>`).join('')
   $('root').value = String(state.root)
@@ -463,6 +495,32 @@ function wire() {
   $('chord-input').addEventListener('keydown', (event) => {
     if (event.key === 'Enter') $('chord-go').click()
   })
+  const tempo = $('tempo')
+  tempo.addEventListener('input', () => {
+    state.tempo = Number(tempo.value)
+    $('tempo-value').textContent = `${tempo.value}%`
+  })
+  $('transpose').addEventListener('change', (event) => {
+    state.transpose = Number(event.target.value)
+  })
+
+  const drop = $('drop')
+  drop.addEventListener('dragover', (event) => {
+    event.preventDefault()
+    drop.classList.add('over')
+  })
+  drop.addEventListener('dragleave', () => drop.classList.remove('over'))
+  drop.addEventListener('drop', (event) => {
+    event.preventDefault()
+    drop.classList.remove('over')
+    const file = event.dataTransfer?.files?.[0]
+    if (file) loadMidi(file)
+  })
+  $('midi-file').addEventListener('change', (event) => {
+    const file = event.target.files?.[0]
+    if (file) loadMidi(file)
+  })
+
   $('play-scale').addEventListener('click', async () => {
     const key = await getJSON(`${BASE}/harmony/scale?root=${state.root}&id=${encodeURIComponent(state.scaleId)}`).catch(() => null)
     if (key) playSequence(key.numbers.map((n) => [n]), 0.3, `scale · ${nameOf(state.root)}`)
