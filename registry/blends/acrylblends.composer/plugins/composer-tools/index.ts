@@ -103,6 +103,40 @@ export function composerTools(ctx: Context): Tool[] {
     },
     {
       description:
+        'Name a set of notes in numbers: which chords they spell (one per possible root) and which keys they fit, best first, with each note\'s Roman numeral in that key. Numbers are pitch classes, 1 = C … 12 = B.',
+      parameters: OBJECT({
+        numbers: { type: 'array', items: { type: 'number', minimum: 1, maximum: 12 }, description: 'The notes, e.g. [1,5,8,12].' },
+      }, ['numbers']),
+      run: (input) => {
+        const numbers = readNumbers((input as { numbers?: unknown })?.numbers)
+        if (numbers === null || numbers.length === 0) return { error: 'numbers must be pitch classes 1–12' }
+        return {
+          numbers,
+          chords: harmony.identify(numbers),
+          keys: harmony.keysFor(numbers).slice(0, 6),
+        }
+      },
+    },
+    {
+      description:
+        'Which key a progression is in. Give chord symbols (["C","Am","F","G"]) or numbers, and get the keys ranked best first, each with the Roman numeral of every chord in it. This is "name that key".',
+      parameters: OBJECT({
+        chords: { type: 'array', items: { type: 'string' }, description: 'Chord symbols, e.g. ["C","Am","F","G"].' },
+        numbers: { type: 'array', items: { type: 'number', minimum: 1, maximum: 12 }, description: 'Or the notes, as pitch classes.' },
+      }),
+      run: (input) => {
+        const body = (input ?? {}) as { chords?: unknown; numbers?: unknown }
+        if (Array.isArray(body.chords) && body.chords.length > 0) {
+          const symbols = body.chords.map(String)
+          return { chords: symbols, keys: harmony.keysForChords(symbols).slice(0, 6) }
+        }
+        const numbers = readNumbers(body.numbers)
+        if (numbers === null || numbers.length === 0) return { error: 'give chords or numbers' }
+        return { numbers, keys: harmony.keysFor(numbers).slice(0, 6) }
+      },
+    },
+    {
+      description:
         'Whether the Unison MIDI chord pack is indexed, and where it is: the folder, how many files, how many per key and per category. Answers `configured: false` when no folder is set.',
       parameters: OBJECT({}),
       run: async () => pack.status(),
@@ -170,4 +204,12 @@ export function apply(ctx: Context): void {
 }
 
 /** The names, in the same order as {@link composerTools}. */
-export const TOOL_NAMES = ['composer_key', 'composer_scales_for', 'composer_chord', 'pack_status', 'pack_find'] as const
+export const TOOL_NAMES = [
+  'composer_key',
+  'composer_scales_for',
+  'composer_chord',
+  'composer_identify',
+  'composer_keys',
+  'pack_status',
+  'pack_find',
+] as const

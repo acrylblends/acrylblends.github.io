@@ -8,7 +8,7 @@ const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
 const nameOf = (n) => NAMES[(((n - 1) % 12) + 12) % 12]
 const $ = (id) => document.getElementById(id)
 
-const state = { root: 1, mode: 'major', scaleId: 'major:0', sevenths: true, progression: [], tempo: 100, transpose: 0, bpm: 100, loop: false, metronome: false, key: null }
+const state = { root: 1, mode: 'major', scaleId: 'major:0', sevenths: true, progression: [], tempo: 100, transpose: 0, bpm: 100, loop: false, metronome: false, key: null, picking: false, picked: [] }
 
 /** The falling-note roll: what is playing, when it started, and how long it lasts. */
 const roll = { items: null, label: '', startedAt: 0 }
@@ -329,22 +329,57 @@ async function loadPack(extra = '') {
 async function scalesFor(input) {
   const text = input.trim()
   if (text === '') return
-  let numbers
-  if (/^[\d,\s]+$/.test(text)) {
-    numbers = text.split(/[,\s]+/).filter(Boolean).map(Number)
+  const numeric = /^[\d,\s]+$/.test(text)
+  const numbers = numeric ? text.split(/[,\s]+/).filter(Boolean).map(Number) : null
+  let keys = []
+  let chords = []
+
+  if (numeric) {
+    const found = await getJSON(`${BASE}/harmony/identify?numbers=${numbers.join(',')}`).catch(() => null)
+    if (found) {
+      chords = found.chords ?? []
+      keys = found.keys ?? []
+    }
+  } else {
+    const found = await getJSON(`${BASE}/harmony/keys?chords=${encodeURIComponent(text)}`).catch(() => null)
+    keys = found?.keys ?? []
+  }
+
+  // The scales that contain the chord, when the input is notes.
+  let scaleList = []
+  if (numeric) {
+    const found = await getJSON(`${BASE}/harmony/scales-for?numbers=${numbers.join(',')}&root=${state.root}`).catch(() => null)
+    scaleList = found?.scales ?? []
   } else {
     const chord = await getJSON(`${BASE}/harmony/chord?symbol=${encodeURIComponent(text)}`).catch(() => null)
-    if (!chord || chord.error) {
-      $('chord-scales').innerHTML = `<p class="muted">“${text}” is not a chord this app can read.</p>`
-      return
+    if (chord && !chord.error) {
+      const found = await getJSON(`${BASE}/harmony/scales-for?numbers=${chord.numbers.join(',')}&root=${state.root}`).catch(() => null)
+      scaleList = found?.scales ?? []
     }
-    numbers = chord.numbers
   }
-  const found = await getJSON(`${BASE}/harmony/scales-for?numbers=${numbers.join(',')}&root=${state.root}`).catch((error) => ({ scales: [], error: error.message }))
+
+  const keyLine = keys
+    .slice(0, 4)
+    .map(
+      (key) =>
+        `<button type="button" class="hit as-button" data-key-of="${key.root}" data-mode-of="${key.mode}">
+          <strong>${key.root} ${nameOf(key.root)} ${key.mode}</strong>
+          <span class="muted">${(key.romans ?? []).map((r) => r ?? '–').join(' ')}</span>
+          <span class="muted">${Math.round((key.score ?? 0) * 100)}%</span>
+        </button>`,
+    )
+    .join('')
+
+  const chordLine = chords.length
+    ? `<p class="muted">this is ${chords.map((chord) => `<strong>${chord.name}</strong>`).join(' or ')}</p>`
+    : ''
+
   $('chord-scales').innerHTML =
-    `<p class="muted">${numbers.join(' ')} · ${found.scales?.length ?? 0} scales</p>` +
-    (found.scales ?? [])
-      .slice(0, 24)
+    (chordLine || '') +
+    (keys.length ? `<p class="muted">keys</p>${keyLine}` : '') +
+    (numbers ? `<p class="muted">${numbers.join(' ')} · ${scaleList.length} scales</p>` : '') +
+    scaleList
+      .slice(0, 18)
       .map(
         (s) => `<button type="button" class="hit as-button" data-scale="${s.id}" data-root="${s.root}">
           <strong>${s.root} ${nameOf(s.root)}</strong> ${s.name}${s.parent ? ` <span class="muted">(${s.parent.label})</span>` : ''}
@@ -353,9 +388,16 @@ async function scalesFor(input) {
       .join('')
 }
 
-// ---------------------------------------------------------------------------------------------------------------
-// The progression
-// ---------------------------------------------------------------------------------------------------------------
+/** The notes picked so far, above the keys. */
+function renderPicked() {
+  const el = $('picked')
+  if (!el) return
+  el.innerHTML = state.picked.length
+    ? state.picked
+        .map((n) => `<button type="button" class="chip" data-unpick="${n}" title="remove">${n} ${nameOf(n)} ×</button>`)
+        .join('')
+    : ''
+}
 
 function saveProgression() {
   try {
@@ -577,6 +619,16 @@ function wire() {
   $('chord-input').addEventListener('keydown', (event) => {
     if (event.key === 'Enter') $('chord-go').click()
   })
+  $('pick').addEventListener('click', () => {
+    state.picking = !state.picking
+    $('pick').classList.toggle('on', state.picking)
+    $('pick').textContent = state.picking ? 'picking…' : 'pick notes'
+    if (!state.picking && state.picked.length > 0) {
+      state.picked = []
+      renderPicked()
+    }
+  })
+
   const tempo = $('tempo')
   tempo.addEventListener('input', () => {
     state.tempo = Number(tempo.value)
@@ -658,6 +710,18 @@ function wire() {
     if (target.dataset.key) {
       const number = Number(target.dataset.key)
       playChord([number], `key ${number} · ${nameOf(number)}`)
+      if (state.picking) {
+        state.picked = state.picked.includes(number)
+          ? state.picked.filter((n) => n !== number)
+          : [...state.picked, number].sort((a, b) => a - b)
+        renderPicked()
+        if (state.picked.length >= 2) scalesFor(state.picked.join(','))
+      }
+    }
+    if (target.dataset.unpick) {
+      state.picked = state.picked.filter((n) => n !== Number(target.dataset.unpick))
+      renderPicked()
+      if (state.picked.length >= 2) scalesFor(state.picked.join(','))
     }
     if (target.dataset.add) addToProgression(target.dataset.label ?? '', target.dataset.add.split(',').map(Number))
     if (target.dataset.remove !== undefined) {

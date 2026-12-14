@@ -492,3 +492,107 @@ export function modeRootsOf(parentRoot: N): { roman: string; root: N; scale: Sca
     scale: SCALES.find((s) => s.family === 'major' && s.rotation === degree) as ScaleDef,
   }))
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Recognition: what is this chord, and what key is this in?
+// ---------------------------------------------------------------------------------------------------------------
+
+export interface IdentifiedChord {
+  readonly root: N
+  readonly name: string
+  /** The numbers relative to the root, `1 5 8 11` for a dominant seventh. */
+  readonly relative: N[]
+}
+
+/** Every chord these numbers can spell, one per possible root. */
+export function identifyChords(numbers: readonly N[]): IdentifiedChord[] {
+  const out: IdentifiedChord[] = []
+  for (const root of numbers) {
+    const name = chordSymbol(root, numbers)
+    if (name === null) continue
+    out.push({ root, name, relative: normalizeIntervals(root, numbers).map((i) => i + 1) as N[] })
+  }
+  return out
+}
+
+/** A key a set of notes or chords fits, with the Roman numeral of each input in it. */
+export interface KeyMatch {
+  readonly root: N
+  readonly mode: 'major' | 'minor'
+  readonly scale: string
+  /** 1 when everything fits, lower when notes fall outside. */
+  readonly score: number
+  /** The Roman numeral of each input in this key, `null` when it is outside the scale. */
+  readonly romans: (string | null)[]
+  readonly outside: number
+}
+
+function diatonicRomans(root: N, id: string): string[] {
+  return chordsOf(root, id, { sevenths: false }).map((row) => row.roman)
+}
+
+/** The keys these notes fit, best first. */
+export function keysForNotes(numbers: readonly N[]): KeyMatch[] {
+  const matches: KeyMatch[] = []
+  for (let root = 1; root <= 12; root++) {
+    for (const [mode, id] of [['major', 'major:0'], ['minor', 'major:5']] as const) {
+      const scale = scaleNumbers(root, id).map(toPc)
+      const romans = diatonicRomans(root, id)
+      let outside = 0
+      const numerals = numbers.map((n) => {
+        const degree = scale.indexOf(toPc(n))
+        if (degree < 0) {
+          outside += 1
+          return null
+        }
+        return romans[degree] ?? null
+      })
+      matches.push({
+        root,
+        mode,
+        scale: scaleById(id)?.name ?? id,
+        score: numbers.length === 0 ? 0 : 1 - outside / numbers.length,
+        romans: numerals,
+        outside,
+      })
+    }
+  }
+  return matches.sort((a, b) => b.score - a.score || a.outside - b.outside || a.root - b.root).slice(0, 12)
+}
+
+/** The keys a set of chords fits, best first, with each chord's Roman numeral in that key. */
+export function keysForChords(chords: readonly ChordSpec[]): KeyMatch[] {
+  const matches: KeyMatch[] = []
+  for (let root = 1; root <= 12; root++) {
+    for (const [mode, id] of [['major', 'major:0'], ['minor', 'major:5']] as const) {
+      const scale = scaleNumbers(root, id).map(toPc)
+      const seventh = chordsOf(root, id)
+      const romans = diatonicRomans(root, id)
+      let outside = 0
+      const numerals = chords.map((chord) => {
+        const pcs = chord.numbers.map(toPc)
+        const missing = pcs.filter((pc) => !scale.includes(pc)).length
+        if (missing > 0) {
+          outside += missing
+          return null
+        }
+        const exact = seventh.find(
+          (row) => row.numbers.length === chord.numbers.length && row.numbers.map(toPc).sort((a, b) => a - b).join() === pcs.slice().sort((a, b) => a - b).join(),
+        )
+        if (exact) return exact.roman
+        const degree = scale.indexOf(toPc(chord.root))
+        return degree < 0 ? null : (romans[degree] ?? null)
+      })
+      const total = chords.reduce((sum, chord) => sum + chord.numbers.length, 0) || 1
+      matches.push({
+        root,
+        mode,
+        scale: scaleById(id)?.name ?? id,
+        score: 1 - outside / total,
+        romans: numerals,
+        outside,
+      })
+    }
+  }
+  return matches.sort((a, b) => b.score - a.score || a.outside - b.outside || a.root - b.root).slice(0, 12)
+}
