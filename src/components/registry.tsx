@@ -59,8 +59,12 @@ export function Screenshot({ entry, className = "" }: { entry: RegistryEntry; cl
   return <img src={fileUrl(entry, "docs/screenshot.png")} alt={`${entry.name}, the first page`} loading="lazy" onError={() => setShown(false)} className={`block w-full border border-border bg-surface object-cover object-top ${className}`}/>;
 }
 
-/** One screen of a Blend: a file in its docs/ folder and a line saying what it shows. */
-export interface Screen { readonly file: string; readonly caption: string }
+/** One screen of a Blend: a file in its docs/ folder and a line saying what it shows. A video screen takes a `poster` image, shown until it plays and in the thumbnails. */
+export interface Screen { readonly file: string; readonly caption: string; readonly poster?: string }
+
+/** A screen that is a clip rather than a still: shown in a player, muted and looping, so it plays without a click. */
+const VIDEO_SCREEN = /\.(mp4|webm)$/i;
+const IMAGE_SCREEN = /\.(png|jpe?g|webp|gif)$/i;
 
 /** An entry's screens, in order, from its docs/screenshots.json (`{ "screens": [{ "file": "canvas.png", "caption": "..." }] }`); an entry without the list has its docs/screenshot.png alone. */
 export function useScreens(entry: RegistryEntry): readonly Screen[] {
@@ -69,7 +73,7 @@ export function useScreens(entry: RegistryEntry): readonly Screen[] {
   useEffect(() => {
     setScreens(fallback);
     fetch(fileUrl(entry, "docs/screenshots.json")).then(r => r.ok ? r.json() : Promise.reject())
-      .then((list: { screens?: Screen[] }) => { const valid = (list.screens ?? []).filter(s => typeof s.file === "string" && /^[\w.-]+\.(png|jpe?g|webp|gif)$/i.test(s.file)); if (valid.length) setScreens(valid); }, () => undefined);
+      .then((list: { screens?: Screen[] }) => { const valid = (list.screens ?? []).filter(s => typeof s.file === "string" && /^[\w.-]+\.(png|jpe?g|webp|gif|mp4|webm)$/i.test(s.file)); if (valid.length) setScreens(valid); }, () => undefined);
   }, [entry.id]);
   return screens;
 }
@@ -93,11 +97,13 @@ export function Gallery({ entry, className = "" }: { entry: RegistryEntry; class
   const many = screens.length > 1;
   return <section aria-roledescription="carousel" aria-label={`${entry.name} screens`} className={className} tabIndex={0} onKeyDown={e => { if (e.key === "ArrowLeft") go(-1); if (e.key === "ArrowRight") go(1); }}>
     <div className="relative border border-border bg-surface" onTouchStart={e => { touch.current = e.touches[0].clientX; }} onTouchEnd={e => { const from = touch.current; touch.current = null; if (from === null) return; const dx = e.changedTouches[0].clientX - from; if (Math.abs(dx) > 40) go(dx < 0 ? 1 : -1); }}>
-      <a href={url(screen)} target="_blank" rel="noreferrer" title="Open full size"><img src={url(screen)} alt={screen.caption} onError={() => drop(screen)} className="block aspect-[16/10] w-full object-contain"/></a>
+      {VIDEO_SCREEN.test(screen.file)
+        ? <video src={url(screen)} poster={screen.poster ? fileUrl(entry, `docs/${screen.poster}`) : undefined} aria-label={screen.caption} controls autoPlay muted loop playsInline preload="metadata" onError={() => drop(screen)} className="block aspect-[16/10] w-full bg-black object-contain"/>
+        : <a href={url(screen)} target="_blank" rel="noreferrer" title="Open full size"><img src={url(screen)} alt={screen.caption} onError={() => drop(screen)} className="block aspect-[16/10] w-full object-contain"/></a>}
       {many && <><button type="button" aria-label="Previous screen" onClick={() => go(-1)} className="absolute left-2 top-1/2 -translate-y-1/2 border border-border bg-background/90 p-2 hover:bg-background"><ChevronLeft size={18}/></button><button type="button" aria-label="Next screen" onClick={() => go(1)} className="absolute right-2 top-1/2 -translate-y-1/2 border border-border bg-background/90 p-2 hover:bg-background"><ChevronRight size={18}/></button></>}
     </div>
     <div className="mt-3 flex items-baseline justify-between gap-4"><p className="text-sm leading-6" aria-live="polite">{screen.caption}</p>{many && <span className="shrink-0 font-mono text-xs text-muted-foreground">{i + 1} / {screens.length}</span>}</div>
-    {many && <div ref={strip} className="mt-3 flex gap-2 overflow-x-auto pb-1">{screens.map((s, n) => <button key={s.file} type="button" aria-label={s.caption} aria-current={n === i} onClick={() => setAt(n)} className={`shrink-0 border ${n === i ? "border-foreground" : "border-border opacity-60 hover:opacity-100"}`}><img src={url(s)} alt="" loading="lazy" onError={() => drop(s)} className="block h-16 w-28 object-cover object-top"/></button>)}</div>}
+    {many && <div ref={strip} className="mt-3 flex gap-2 overflow-x-auto pb-1">{screens.map((s, n) => <button key={s.file} type="button" aria-label={s.caption} aria-current={n === i} onClick={() => setAt(n)} className={`shrink-0 border ${n === i ? "border-foreground" : "border-border opacity-60 hover:opacity-100"}`}>{VIDEO_SCREEN.test(s.file) ? <img src={s.poster ? fileUrl(entry, `docs/${s.poster}`) : url({ file: "screenshot.png", caption: entry.name })} alt="" loading="lazy" className="block h-16 w-28 object-cover object-top"/> : <img src={url(s)} alt="" loading="lazy" onError={() => drop(s)} className="block h-16 w-28 object-cover object-top"/>}</button>)}</div>}
   </section>;
 }
 
