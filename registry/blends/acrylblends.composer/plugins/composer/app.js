@@ -1,0 +1,435 @@
+/* ACRYL Composer — the page, in numbers. No framework, no build step. */
+
+const BASE = window.__BASE__ ?? ''
+const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
+const nameOf = (n) => NAMES[(((n - 1) % 12) + 12) % 12]
+const $ = (id) => document.getElementById(id)
+
+const state = { root: 1, mode: 'major', scaleId: 'major:0', sevenths: true, progression: [] }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Fetching
+// ---------------------------------------------------------------------------------------------------------------
+
+async function getJSON(url) {
+  const response = await fetch(url)
+  const body = await response.json().catch(() => ({}))
+  if (!response.ok) throw new Error(body.error ?? `${response.status}`)
+  return body
+}
+
+const post = (url, body) =>
+  fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then((r) => r.json())
+
+// ---------------------------------------------------------------------------------------------------------------
+// Sound: a small additive synth, so a chord or a pack file can be heard without samples
+// ---------------------------------------------------------------------------------------------------------------
+
+let audio
+function actx() {
+  audio ??= new (window.AudioContext || window.webkitAudioContext)()
+  return audio
+}
+const frequency = (midi) => 440 * Math.pow(2, (midi - 69) / 12)
+const midiOf = (number) => 59 + number
+
+function voice(context, midi, at, duration, gain = 0.16) {
+  const osc = context.createOscillator()
+  const amp = context.createGain()
+  osc.type = 'triangle'
+  osc.frequency.value = frequency(midi)
+  amp.gain.setValueAtTime(0.0001, at)
+  amp.gain.exponentialRampToValueAtTime(gain, at + 0.012)
+  amp.gain.exponentialRampToValueAtTime(0.0001, at + duration)
+  osc.connect(amp).connect(context.destination)
+  osc.start(at)
+  osc.stop(at + duration + 0.05)
+}
+
+function playChord(numbers, duration = 1.1) {
+  const context = actx()
+  const at = context.currentTime + 0.02
+  numbers.forEach((n, i) => voice(context, midiOf(n), at + i * 0.006, duration, 0.12))
+}
+
+function playSequence(chords, gap = 1.05) {
+  const context = actx()
+  let at = context.currentTime + 0.05
+  for (const numbers of chords) {
+    numbers.forEach((n, i) => voice(context, midiOf(n), at + i * 0.004, gap * 0.9, 0.1))
+    at += gap
+  }
+}
+
+function playTimeline(notes, tempoScale = 1) {
+  const context = actx()
+  const start = context.currentTime + 0.05
+  for (const note of notes) {
+    voice(context, note.midi, start + note.time * tempoScale, Math.max(0.08, note.duration * tempoScale), 0.1)
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// The circle of fifths
+// ---------------------------------------------------------------------------------------------------------------
+
+function wedge(cx, cy, outer, inner, a0, a1) {
+  const p = (radius, angle) => [cx + radius * Math.cos(angle), cy + radius * Math.sin(angle)]
+  const [x0, y0] = p(outer, a0)
+  const [x1, y1] = p(outer, a1)
+  const [x2, y2] = p(inner, a1)
+  const [x3, y3] = p(inner, a0)
+  const large = a1 - a0 > Math.PI ? 1 : 0
+  return `M${x0.toFixed(2)},${y0.toFixed(2)} A${outer},${outer} 0 ${large} 1 ${x1.toFixed(2)},${y1.toFixed(2)} L${x2.toFixed(2)},${y2.toFixed(2)} A${inner},${inner} 0 ${large} 0 ${x3.toFixed(2)},${y3.toFixed(2)} Z`
+}
+
+function renderWheel() {
+  const cx = 132
+  const cy = 132
+  const outer = 126
+  const majorInner = 92
+  const minorOuter = 88
+  const minorInner = 56
+  const parts = []
+  for (let i = 0; i < 12; i++) {
+    const pc = (i * 7) % 12
+    const majorNumber = pc + 1
+    const minorNumber = ((pc + 9) % 12) + 1
+    const a0 = ((i * 30 - 90 - 14.5) * Math.PI) / 180
+    const a1 = ((i * 30 - 90 + 14.5) * Math.PI) / 180
+    const mid = ((i * 30 - 90) * Math.PI) / 180
+    const isRoot = majorNumber === state.root && state.mode === 'major'
+    const isMinor = minorNumber === state.root && state.mode === 'minor'
+    const neighbour = state.mode === 'major' && (majorNumber === ((state.root + 6) % 12) + 1 || majorNumber === ((state.root + 4) % 12) + 1)
+    parts.push(
+      `<path d="${wedge(cx, cy, outer, majorInner, a0, a1)}" class="seg major${isRoot ? ' on' : ''}${neighbour ? ' near' : ''}" data-root="${majorNumber}" data-mode="major"></path>`,
+    )
+    parts.push(
+      `<path d="${wedge(cx, cy, minorOuter, minorInner, a0, a1)}" class="seg minor${isMinor ? ' on' : ''}" data-root="${minorNumber}" data-mode="minor"></path>`,
+    )
+    const lx = cx + ((outer + majorInner) / 2) * Math.cos(mid)
+    const ly = cy + ((outer + majorInner) / 2) * Math.sin(mid)
+    const mx = cx + ((minorOuter + minorInner) / 2) * Math.cos(mid)
+    const my = cy + ((minorOuter + minorInner) / 2) * Math.sin(mid)
+    parts.push(`<text x="${lx.toFixed(1)}" y="${(ly + 4).toFixed(1)}" class="lbl major">${nameOf(majorNumber)}<tspan class="num">${majorNumber}</tspan></text>`)
+    parts.push(`<text x="${mx.toFixed(1)}" y="${(my + 4).toFixed(1)}" class="lbl minor">${majorNumber === minorNumber ? '' : nameOf(minorNumber)}m</text>`)
+  }
+  parts.push(`<text x="${cx}" y="${cy + 4}" class="hub">${nameOf(state.root)} ${state.root}</text>`)
+  $('wheel').innerHTML = `<svg viewBox="0 0 264 264" role="img" aria-label="circle of fifths">${parts.join('')}</svg>`
+  for (const path of $('wheel').querySelectorAll('path.seg')) {
+    path.addEventListener('click', () => {
+      state.root = Number(path.dataset.root)
+      state.mode = path.dataset.mode
+      $('root').value = String(state.root)
+      $('mode').value = state.mode
+      refresh()
+    })
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// The key: its scale, its chords, its modes, its progressions
+// ---------------------------------------------------------------------------------------------------------------
+
+const PROGRESSIONS = [
+  { name: 'I–IV–V–I', romans: ['I', 'IV', 'V', 'I'] },
+  { name: 'I–vi–IV–V', romans: ['I', 'VI', 'IV', 'V'] },
+  { name: 'ii–V–I', romans: ['II', 'V', 'I'] },
+  { name: 'I–V–vi–IV', romans: ['I', 'V', 'VI', 'IV'] },
+  { name: 'vi–IV–I–V', romans: ['VI', 'IV', 'I', 'V'] },
+]
+
+async function refresh() {
+  const query = `root=${state.root}&mode=${state.mode}&id=${encodeURIComponent(state.scaleId)}`
+  let key
+  try {
+    key = await getJSON(`${BASE}/harmony/key?${query}`)
+  } catch (error) {
+    $('key-title').textContent = `— ${error.message}`
+    return
+  }
+  renderWheel()
+  $('key-title').textContent = `· ${nameOf(state.root)} ${state.mode} · ${state.scaleId}`
+  $('keyline').innerHTML = `<div class="numbers">${key.shape}</div><div class="muted">positions ${key.positions}</div><div class="muted">${key.pattern}</div>` +
+    (key.parent ? `<div class="muted">parent ${key.parent.label} (${key.parent.root})</div>` : '')
+
+  const rows = state.sevenths ? key.sevenths : key.triads
+  const body = rows
+    .map(
+      (chord) => `<tr>
+        <td class="deg">${chord.roman}</td>
+        <td>${chord.name}</td>
+        <td class="mono">${chord.numbers.join(' ')}</td>
+        <td class="mono muted">${chord.relative.join(' ')}</td>
+        <td class="actions">
+          <button type="button" data-play="${chord.numbers.join(',')}">▶</button>
+          <button type="button" data-add="${chord.numbers.join(',')}" data-label="${chord.roman} ${chord.name}">+</button>
+        </td>
+      </tr>`,
+    )
+    .join('')
+  $('chords').querySelector('tbody').innerHTML = body
+
+  $('modes').querySelector('tbody').innerHTML = key.modes
+    .map(
+      (m) => `<tr><td class="deg">${m.roman}</td><td>${m.name}</td><td class="mono">${m.root} ${nameOf(m.root)}</td><td class="muted">${m.parent ? m.parent.label : '—'}</td></tr>`,
+    )
+    .join('')
+
+  // Progressions in the key's own numbers, from its roman numerals.
+  const byRoman = new Map(rows.map((chord) => [chord.roman.toUpperCase(), chord]))
+  $('progressions').innerHTML = PROGRESSIONS.map((progression) => {
+    const chords = progression.romans.map((r) => byRoman.get(r)).filter(Boolean)
+    const numbers = chords.map((c) => c.numbers.join(','))
+    return `<button type="button" class="chip" data-prog="${numbers.join('|')}" title="${chords.map((c) => c.name).join(' ')}">${progression.name}</button>`
+  }).join('')
+
+  loadPack()
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// The pack
+// ---------------------------------------------------------------------------------------------------------------
+
+async function loadPack(extra = '') {
+  const status = await getJSON(`${BASE}/pack/status`).catch(() => null)
+  if (!status || !status.configured) {
+    $('pack-status').textContent = 'No pack folder set yet: POST a folder to /pack/root (or set ACRYL_COMPOSER_PACK).'
+    $('pack-results').innerHTML = ''
+    return
+  }
+  $('pack-status').textContent = `${status.count} files indexed · key ${state.root} ${state.mode}`
+  const query = extra === '' ? `key=${state.root}&limit=40` : extra
+  const found = await getJSON(`${BASE}/pack/search?${query}`).catch((error) => ({ total: 0, entries: [], error: error.message }))
+  $('pack-results').innerHTML =
+    `<p class="muted">${found.total ?? 0} matches</p>` +
+    (found.entries ?? [])
+      .slice(0, 40)
+      .map(
+        (entry) => `<div class="hit">
+          <button type="button" class="play" data-file="${encodeURIComponent(entry.id)}">▶</button>
+          <span class="grow"><strong>${entry.degree ?? '—'} ${entry.symbol}</strong> <span class="muted">${entry.name ? `= ${entry.name}` : ''}</span></span>
+          <span class="mono">${entry.numbers.join(' ')}</span>
+          <button type="button" class="add" data-add="${entry.numbers.join(',')}" data-label="${entry.symbol}">+</button>
+        </div>`,
+      )
+      .join('')
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Scales for a chord
+// ---------------------------------------------------------------------------------------------------------------
+
+async function scalesFor(input) {
+  const text = input.trim()
+  if (text === '') return
+  let numbers
+  if (/^[\d,\s]+$/.test(text)) {
+    numbers = text.split(/[,\s]+/).filter(Boolean).map(Number)
+  } else {
+    const chord = await getJSON(`${BASE}/harmony/chord?symbol=${encodeURIComponent(text)}`).catch(() => null)
+    if (!chord || chord.error) {
+      $('chord-scales').innerHTML = `<p class="muted">“${text}” is not a chord this app can read.</p>`
+      return
+    }
+    numbers = chord.numbers
+  }
+  const found = await getJSON(`${BASE}/harmony/scales-for?numbers=${numbers.join(',')}&root=${state.root}`).catch((error) => ({ scales: [], error: error.message }))
+  $('chord-scales').innerHTML =
+    `<p class="muted">${numbers.join(' ')} · ${found.scales?.length ?? 0} scales</p>` +
+    (found.scales ?? [])
+      .slice(0, 24)
+      .map(
+        (s) => `<button type="button" class="hit as-button" data-scale="${s.id}" data-root="${s.root}">
+          <strong>${s.root} ${nameOf(s.root)}</strong> ${s.name}${s.parent ? ` <span class="muted">(${s.parent.label})</span>` : ''}
+        </button>`,
+      )
+      .join('')
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// The progression
+// ---------------------------------------------------------------------------------------------------------------
+
+function saveProgression() {
+  try {
+    localStorage.setItem('composer.progression', JSON.stringify(state.progression))
+  } catch {
+    /* a browser that keeps nothing is fine */
+  }
+}
+
+function renderProgression() {
+  $('prog-count').textContent = state.progression.length === 0 ? '· empty' : `· ${state.progression.length}`
+  $('progression').innerHTML = state.progression
+    .map(
+      (item, index) => `<span class="chip static"><strong>${item.label}</strong> <span class="mono muted">${item.numbers.join(' ')}</span>
+        <button type="button" class="x" data-remove="${index}" aria-label="remove">×</button></span>`,
+    )
+    .join('')
+}
+
+function addToProgression(label, numbers) {
+  state.progression.push({ label, numbers })
+  saveProgression()
+  renderProgression()
+}
+
+/** A type-0 MIDI file of the progression: one bar per chord, four beats, 480 ticks a beat. */
+function midiFile(chords) {
+  const ticks = 480
+  const bar = ticks * 4
+  const events = []
+  chords.forEach((numbers, index) => {
+    const start = index * bar
+    for (const number of numbers) {
+      const midi = midiOf(number)
+      events.push({ tick: start, bytes: [0x90, midi, 96] })
+      events.push({ tick: start + bar - ticks / 4, bytes: [0x80, midi, 0] })
+    }
+  })
+  events.sort((a, b) => a.tick - b.tick)
+  const track = []
+  let last = 0
+  const vlq = (value) => {
+    const out = [value & 0x7f]
+    let rest = value >> 7
+    while (rest > 0) {
+      out.unshift((rest & 0x7f) | 0x80)
+      rest >>= 7
+    }
+    return out
+  }
+  for (const event of events) {
+    track.push(...vlq(event.tick - last), ...event.bytes)
+    last = event.tick
+  }
+  track.push(0, 0xff, 0x2f, 0x00)
+  const header = [0x4d, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, 0, 0, 1, (ticks >> 8) & 0xff, ticks & 0xff]
+  const size = track.length
+  const chunk = [0x4d, 0x54, 0x72, 0x6b, (size >> 24) & 0xff, (size >> 16) & 0xff, (size >> 8) & 0xff, size & 0xff]
+  return new Uint8Array([...header, ...chunk, ...track])
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Wiring
+// ---------------------------------------------------------------------------------------------------------------
+
+function fillSelects() {
+  $('root').innerHTML = Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}">${i + 1} ${nameOf(i + 1)}</option>`).join('')
+  $('root').value = String(state.root)
+  getJSON(`${BASE}/harmony/scales`)
+    .then((body) => {
+      const groups = new Map()
+      for (const scale of body.scales) {
+        if (!groups.has(scale.family)) groups.set(scale.family, [])
+        groups.get(scale.family).push(scale)
+      }
+      $('scale').innerHTML = [...groups.entries()]
+        .map(([family, list]) => `<optgroup label="${family}">${list.map((s) => `<option value="${s.id}">${s.name}</option>`).join('')}</optgroup>`)
+        .join('')
+      $('scale').value = state.scaleId
+    })
+    .catch(() => {})
+}
+
+function wire() {
+  $('root').addEventListener('change', (event) => {
+    state.root = Number(event.target.value)
+    refresh()
+  })
+  $('mode').addEventListener('change', (event) => {
+    state.mode = event.target.value
+    state.scaleId = state.mode === 'major' ? 'major:0' : 'major:5'
+    $('scale').value = state.scaleId
+    refresh()
+  })
+  $('scale').addEventListener('change', (event) => {
+    state.scaleId = event.target.value
+    refresh()
+  })
+  $('sevenths').addEventListener('change', (event) => {
+    state.sevenths = event.target.checked
+    refresh()
+  })
+  $('pack-go').addEventListener('click', () => {
+    const text = $('pack-search').value.trim()
+    if (/^[\d,\s]+$/.test(text) && text !== '') loadPack(`numbers=${text.split(/[,\s]+/).filter(Boolean).join(',')}&limit=40`)
+    else loadPack(`q=${encodeURIComponent(text)}&limit=40`)
+  })
+  $('pack-search').addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') $('pack-go').click()
+  })
+  $('chord-go').addEventListener('click', () => scalesFor($('chord-input').value))
+  $('chord-input').addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') $('chord-go').click()
+  })
+  $('play-scale').addEventListener('click', async () => {
+    const key = await getJSON(`${BASE}/harmony/scale?root=${state.root}&id=${encodeURIComponent(state.scaleId)}`).catch(() => null)
+    if (key) playSequence(key.numbers.map((n) => [n]))
+  })
+  $('play-chord').addEventListener('click', async () => {
+    const key = await getJSON(`${BASE}/harmony/key?root=${state.root}&mode=${state.mode}&id=${encodeURIComponent(state.scaleId)}`).catch(() => null)
+    if (key) playChord(key.triads[0].numbers)
+  })
+  $('play-prog').addEventListener('click', () => playSequence(state.progression.map((item) => item.numbers), 1.0))
+  $('clear-prog').addEventListener('click', () => {
+    state.progression = []
+    saveProgression()
+    renderProgression()
+  })
+  $('export-prog').addEventListener('click', () => {
+    if (state.progression.length === 0) return
+    const blob = new Blob([midiFile(state.progression.map((item) => item.numbers))], { type: 'audio/midi' })
+    const link = document.createElement('a')
+    link.href = URL.createObjectURL(blob)
+    link.download = `composer-${nameOf(state.root)}-${state.mode}.mid`
+    link.click()
+    URL.revokeObjectURL(link.href)
+  })
+
+  // Delegated clicks: play, add, remove, a pack file, a scale.
+  document.addEventListener('click', async (event) => {
+    const target = event.target.closest('button')
+    if (!target) return
+    if (target.dataset.play) playChord(target.dataset.play.split(',').map(Number))
+    if (target.dataset.add) addToProgression(target.dataset.label ?? '', target.dataset.add.split(',').map(Number))
+    if (target.dataset.remove !== undefined) {
+      state.progression.splice(Number(target.dataset.remove), 1)
+      saveProgression()
+      renderProgression()
+    }
+    if (target.dataset.prog) {
+      const chords = target.dataset.prog.split('|').map((group) => group.split(',').map(Number))
+      playSequence(chords, 1.0)
+    }
+    if (target.dataset.file) {
+      const notes = await getJSON(`${BASE}/pack/notes?id=${target.dataset.file}`).catch(() => null)
+      if (notes) playTimeline(notes.notes)
+    }
+    if (target.dataset.scale) {
+      const root = Number(target.dataset.root)
+      state.root = root
+      state.scaleId = target.dataset.scale
+      $('root').value = String(root)
+      $('scale').value = state.scaleId
+      state.mode = state.scaleId === 'major:5' ? 'minor' : 'major'
+      $('mode').value = state.mode
+      refresh()
+    }
+  })
+}
+
+function start() {
+  try {
+    state.progression = JSON.parse(localStorage.getItem('composer.progression') ?? '[]')
+  } catch {
+    state.progression = []
+  }
+  fillSelects()
+  wire()
+  renderProgression()
+  refresh()
+}
+
+start()

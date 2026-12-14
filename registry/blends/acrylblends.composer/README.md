@@ -1,0 +1,56 @@
+# ACRYL Composer
+
+A composer's harmony workstation, in numbers. Pick a key on the circle of fifths, see its chords and modes, find the
+scales that fit a chord (and the chords that fit a scale), and audition the Unison MIDI chord pack by shape.
+
+It is an ACRYL Blend: a Cordis app whose every part is a plugin, with the ACRYL agent built in.
+
+## The number system
+
+Everything is a pitch class from **1 to 12**: `1 = C`, `2 = C#`, … `12 = B`. Sharps only — no flats, no enharmonic
+aliases, no direction. An interval is a subtraction; a chord is a set relative to its root; a mode is a rotation of a
+parent scale. `1 3 5 6 8 10 12 13` is a major scale written out from C.
+
+## What it does
+
+- **Circle of fifths**: 12 segments, major outer ring and relative minor inner ring; click to pick a key.
+- **The key**: its scale (shape, positions, step pattern, parent key), its diatonic triads and sevenths with Roman
+  numerals, and common progressions played in the key's own numbers.
+- **Modes**: the seven modes on the current root, each with the parent key it belongs to.
+- **Scales for a chord**: type `1,5,8,12` or `Bb7` and get every scale that contains it, the chord's own root first.
+- **The pack**: the Unison MIDI pack indexed by content — 2,176 files, ~180 distinct shapes — searchable by key,
+  degree, name or exact numbers, played through a small Web Audio synth, and added to a progression.
+- **Progression**: kept in the browser, played, and exported as a type-0 MIDI file.
+
+## The agent
+
+The ACRYL chat can drive it: `composer_key`, `composer_scales_for`, `composer_chord`, `pack_status`, `pack_find`.
+Ask it "the chords of key 4" or "which scales contain 11 3 6 9", or have it add a plugin of its own.
+
+## The chord pack
+
+The pack is not bundled (it is licensed content). Point the app at the folder once:
+
+- the `ACRYL_COMPOSER_PACK` environment variable, or
+- `POST /pack/root` with `{ "root": "/path/to/unison_midi_chordpack" }`, which is remembered in the app's home, or
+- the **Settings** page in the app.
+
+Without it the rest of the app still works; the pack panel says so.
+
+## Run it
+
+```sh
+npm install
+npm run dev     # the ACRYL frame at its printed URL, the app under /app, the agent on the right
+npm start       # the app alone, at /
+npm test        # 46 tests
+npm run check   # type-check
+npm run lock    # rewrite blend.lock.json (the app's lock)
+```
+
+Data lives in `~/.acryl/apps/<id>/data/`. Node 22.19 or newer, no build step (TypeScript is run directly).
+
+## Licence
+
+MIT. `tonal` (MIT) reads chord symbols; `@tonejs/midi` (MIT) reads and writes MIDI. The app's MIDI playback and its
+MIDI export are its own code.
