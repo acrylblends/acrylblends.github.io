@@ -19,7 +19,8 @@ It is an ACRYL Blend: a Cordis app whose every part is a plugin, with the ACRYL 
 
 ![A pass through a key: pick it on the wheel, add its chords, search the pack by shape, play the progression](docs/demo.gif)
 
-The same clip as a video: [demo.mp4](docs/demo.mp4).
+**Watch it in action** (11 s, nothing to install): [demo.mp4](https://acrylblends.github.io/registry/blends/acrylblends.composer/docs/demo.mp4)
+plays in the browser, and the [store page](https://acrylblends.github.io/blends/media/music/acrylblends.composer/) plays it in its slider.
 
 ## The number system
 
