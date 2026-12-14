@@ -1,13 +1,14 @@
 /* ACRYL Composer — the page, in numbers. No framework, no build step. */
 
 import { barsFor, endsAt, fromMidiNotes, fromNumbers, laneOf, rateItems, shiftItems, soundingLanes, transposeNumbers } from './roll.js'
+import { MOODS, barSeconds, clampBpm, chordsFor, randomChoice } from './moods.js'
 
 const BASE = window.__BASE__ ?? ''
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
 const nameOf = (n) => NAMES[(((n - 1) % 12) + 12) % 12]
 const $ = (id) => document.getElementById(id)
 
-const state = { root: 1, mode: 'major', scaleId: 'major:0', sevenths: true, progression: [], tempo: 100, transpose: 0 }
+const state = { root: 1, mode: 'major', scaleId: 'major:0', sevenths: true, progression: [], tempo: 100, transpose: 0, bpm: 100, loop: false, metronome: false, key: null }
 
 /** The falling-note roll: what is playing, when it started, and how long it lasts. */
 const roll = { items: null, label: '', startedAt: 0 }
@@ -247,6 +248,7 @@ async function refresh() {
     $('key-title').textContent = `— ${error.message}`
     return
   }
+  state.key = key
   renderWheel()
   $('key-title').textContent = `· ${nameOf(state.root)} ${state.mode} · ${state.scaleId}`
   $('keyline').innerHTML = `<div class="numbers">${key.shape}</div><div class="muted">positions ${key.positions}</div><div class="muted">${key.pattern}</div>` +
@@ -361,6 +363,86 @@ function saveProgression() {
   } catch {
     /* a browser that keeps nothing is fine */
   }
+}
+
+let backing = null
+
+/** Stop the backing track (the scheduled chords and the click). */
+function stopBacking() {
+  if (backing !== null) {
+    clearInterval(backing)
+    backing = null
+  }
+}
+
+/** A metronome click: high on the first beat of the bar, low on the others. */
+function clickAt(context, at, accent) {
+  const osc = context.createOscillator()
+  const amp = context.createGain()
+  osc.type = 'square'
+  osc.frequency.value = accent ? 1600 : 1000
+  amp.gain.setValueAtTime(0.0001, at)
+  amp.gain.exponentialRampToValueAtTime(0.16, at + 0.004)
+  amp.gain.exponentialRampToValueAtTime(0.0001, at + 0.05)
+  osc.connect(amp).connect(context.destination)
+  osc.start(at)
+  osc.stop(at + 0.06)
+}
+
+/** Play the progression a bar per chord at the tempo, optionally looping, with the metronome on top. */
+function startBacking(loop) {
+  stopBacking()
+  const chords = state.progression.map((item) => item.numbers)
+  if (chords.length === 0) return
+  const context = actx()
+  const beat = 60 / clampBpm(state.bpm)
+  const bar = beat * 4
+  let index = 0
+  let next = context.currentTime + 0.12
+
+  const items = chords.flatMap((numbers, i) =>
+    numbers.map((n) => ({ lane: laneOf(n - 1 + state.transpose), start: i * bar, duration: bar * 0.9 })),
+  )
+  beginRoll(items, `progression · ${chords.length} chords`, 0.12)
+
+  backing = setInterval(() => {
+    while (next < context.currentTime + 0.5) {
+      const numbers = chords[index] ?? []
+      for (const n of numbers) voice(context, midiOf(n) + state.transpose, next, bar * 0.9, 0.1)
+      if (state.metronome) for (let b = 0; b < 4; b++) clickAt(context, next + b * beat, b === 0)
+      next += bar
+      index += 1
+      if (index >= chords.length) {
+        if (loop || state.loop) index = 0
+        else {
+          stopBacking()
+          return
+        }
+      }
+    }
+  }, 60)
+}
+
+/** Fill the progression from a mood and set its tempo and mode. */
+async function applyMood(mood) {
+  state.scaleId = mood.scaleId
+  state.mode = mood.scaleId === 'major:5' ? 'minor' : 'major'
+  if ($('scale')) $('scale').value = mood.scaleId
+  if ($('mode')) $('mode').value = state.mode
+  state.bpm = clampBpm(mood.bpm)
+  if ($('bpm')) $('bpm').value = String(state.bpm)
+  await refresh()
+  state.progression = chordsFor(state.key, mood).map((chord) => ({ label: `${chord.roman} ${chord.name}`, numbers: chord.numbers }))
+  renderProgression()
+}
+
+/** A mood the page offers. */
+function renderMoods() {
+  const moods = $('moods')
+  if (!moods) return
+  moods.innerHTML = MOODS.map(
+    (mood) => `<button type="button" class="chip mood" data-mood="${mood.id}" title="${mood.hint}">${mood.label}</button>`,
+  ).join('')
 }
 
 function renderProgression() {
@@ -529,9 +611,26 @@ function wire() {
     const key = await getJSON(`${BASE}/harmony/key?root=${state.root}&mode=${state.mode}&id=${encodeURIComponent(state.scaleId)}`).catch(() => null)
     if (key) playChord(key.triads[0].numbers)
   })
-  $('play-prog').addEventListener('click', () =>
-    playSequence(state.progression.map((item) => item.numbers), 1.0, `progression · ${state.progression.length} chords`),
-  )
+  $('stop-prog').addEventListener('click', () => stopBacking())
+  $('loop').addEventListener('change', (event) => {
+    state.loop = event.target.checked
+  })
+  $('metronome').addEventListener('change', (event) => {
+    state.metronome = event.target.checked
+  })
+  $('bpm').addEventListener('change', (event) => {
+    state.bpm = clampBpm(Number(event.target.value))
+    event.target.value = String(state.bpm)
+  })
+  $('surprise').addEventListener('click', async () => {
+    const { root, mood } = randomChoice()
+    state.root = root
+    if ($('root')) $('root').value = String(root)
+    await applyMood(mood)
+    startBacking(true)
+  })
+
+  $('play-prog').addEventListener('click', () => startBacking(state.loop))
   $('clear-prog').addEventListener('click', () => {
     state.progression = []
     saveProgression()
@@ -552,6 +651,10 @@ function wire() {
     const target = event.target.closest('button')
     if (!target) return
     if (target.dataset.play) playChord(target.dataset.play.split(',').map(Number))
+    if (target.dataset.mood) {
+      const mood = MOODS.find((m) => m.id === target.dataset.mood)
+      if (mood) await applyMood(mood)
+    }
     if (target.dataset.key) {
       const number = Number(target.dataset.key)
       playChord([number], `key ${number} · ${nameOf(number)}`)
@@ -591,6 +694,7 @@ function start() {
   }
   fillSelects()
   buildKeys()
+  renderMoods()
   wire()
   renderProgression()
   refresh()
