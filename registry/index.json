@@ -182,6 +182,18 @@
       "origin": "official"
     },
     {
+      "id": "acrylblends.composer",
+      "name": "ACRYL Composer",
+      "kind": "Blueprint",
+      "version": "0.1.0",
+      "path": "blends/acrylblends.composer",
+      "license": "MIT",
+      "category": "media",
+      "description": "A composer's harmony workstation: pick a key, browse chords, scales and modes, find the scales for a chord and the chords for a scale, hear them, and drop them from the Unison MIDI chord pack into a progression.",
+      "runtime": "acrylblends",
+      "origin": "official"
+    },
+    {
       "id": "acrylblends.content-machine",
       "name": "Content Machine",
       "kind": "Blueprint",

@@ -1,0 +1,292 @@
+/* ACRYL Composer — colours come from /appearance.js, so Dark and Light both work. */
+
+:root {
+  color-scheme: light dark;
+}
+
+body {
+  margin: 0;
+  font: 14px/1.45 system-ui, -apple-system, sans-serif;
+  background: var(--bg);
+  color: var(--fg);
+}
+
+.bar {
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+.bar h1 {
+  margin: 0;
+  font-size: 18px;
+  letter-spacing: 0.01em;
+}
+
+.hint {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(330px, 1fr));
+  gap: 14px;
+  padding: 14px;
+  align-items: start;
+}
+
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px;
+  min-width: 0;
+}
+
+.panel.wide {
+  grid-column: 1 / -1;
+}
+
+.panel h2 {
+  margin: 0 0 10px;
+  font-size: 15px;
+}
+
+.panel h3 {
+  margin: 16px 0 6px;
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 8px 0;
+}
+
+.row label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  color: var(--muted);
+}
+
+.grid {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.grid th {
+  text-align: left;
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 4px 6px;
+}
+
+.grid td {
+  padding: 4px 6px;
+  border-top: 1px solid var(--border);
+  vertical-align: middle;
+}
+
+.deg {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--accent);
+  width: 3.5ch;
+}
+
+.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.keyline {
+  margin: 8px 0;
+  line-height: 1.6;
+}
+
+.keyline .numbers {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 15px;
+  letter-spacing: 0.08em;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chip {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  background: transparent;
+  color: var(--fg);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 4px 10px;
+  cursor: pointer;
+}
+
+.chip:hover {
+  border-color: var(--accent);
+}
+
+.chip.static {
+  cursor: default;
+}
+
+.chip .x {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  padding: 0 2px;
+  cursor: pointer;
+}
+
+.results {
+  max-height: 320px;
+  overflow: auto;
+}
+
+.hit {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 4px 0;
+  border-top: 1px solid var(--border);
+  width: 100%;
+  text-align: left;
+}
+
+.hit.as-button {
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--border);
+  color: var(--fg);
+  cursor: pointer;
+  padding: 4px 0;
+}
+
+.hit.as-button:hover {
+  color: var(--accent);
+}
+
+.grow {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+button.play,
+button.add {
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--fg);
+  border-radius: 6px;
+  min-width: 26px;
+  cursor: pointer;
+  padding: 1px 6px;
+}
+
+button.play:hover,
+button.add:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+input,
+select,
+button {
+  font: inherit;
+  color: var(--fg);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 4px 8px;
+}
+
+input[type='search'],
+input[type='text'] {
+  flex: 1;
+  min-width: 10ch;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:hover {
+  border-color: var(--accent);
+}
+
+#wheel svg {
+  width: 100%;
+  max-width: 300px;
+  display: block;
+  margin: 0 auto;
+}
+
+.seg {
+  cursor: pointer;
+  stroke: var(--border);
+  stroke-width: 1;
+}
+
+.seg.major {
+  fill: color-mix(in srgb, var(--accent) 14%, var(--surface));
+}
+
+.seg.minor {
+  fill: var(--surface);
+}
+
+.seg.near {
+  fill: color-mix(in srgb, var(--accent) 32%, var(--surface));
+}
+
+.seg.on {
+  fill: var(--accent);
+}
+
+.lbl {
+  text-anchor: middle;
+  font-size: 11px;
+  fill: var(--fg);
+  pointer-events: none;
+}
+
+.lbl.minor {
+  font-size: 10px;
+  fill: var(--muted);
+}
+
+.lbl .num {
+  font-size: 9px;
+  fill: var(--muted);
+}
+
+.hub {
+  text-anchor: middle;
+  font-size: 15px;
+  fill: var(--fg);
+  pointer-events: none;
+}

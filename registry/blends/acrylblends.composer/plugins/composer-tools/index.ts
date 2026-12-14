@@ -1,0 +1,173 @@
+/**
+ * The composer's tools for the agent (`composer_key`, `composer_scales_for`, `composer_chord`, `pack_status`,
+ * `pack_find`).
+ *
+ * The agent manages this app, so it has to be able to read it: ask for a key's chords, find the scales a set of
+ * numbers belongs to, and find a shape in the Unison pack. Every input and answer is in numbers (1 = C … 12 = B);
+ * the descriptions say so, because that is the part a model gets wrong.
+ */
+import type { Context } from '@deepseek-ai/cordis'
+import type {} from '../agent/index.ts'
+import type {} from '../harmony/index.ts'
+import type { N } from '../harmony/engine.ts'
+import type {} from '../pack/index.ts'
+import type { Tool } from '../agent/tools.ts'
+
+const OBJECT = (properties: Record<string, unknown>, required: string[] = []) => ({
+  type: 'object',
+  properties,
+  required,
+  additionalProperties: false,
+})
+
+const number = (description: string) => ({ type: 'number', description, minimum: 1, maximum: 12 })
+const text = (description: string) => ({ type: 'string', description })
+
+/** The numbers in an input, however the model wrote them: `1,5,8,12`, `1 5 8 12`, or an array. */
+function readNumbers(value: unknown): N[] | null {
+  if (Array.isArray(value)) {
+    const out = value.map(Number)
+    return out.every((n) => Number.isInteger(n) && n >= 1 && n <= 12) ? out : null
+  }
+  if (typeof value === 'string') {
+    const out = value
+      .split(/[,\s]+/)
+      .filter(Boolean)
+      .map(Number)
+    return out.length > 0 && out.every((n) => Number.isInteger(n) && n >= 1 && n <= 12) ? out : null
+  }
+  return null
+}
+
+const rootOf = (value: unknown): N => {
+  const n = Number(value ?? 1)
+  return Number.isInteger(n) && n >= 1 && n <= 12 ? n : 1
+}
+
+export function composerTools(ctx: Context): Tool[] {
+  const { harmony, pack } = ctx
+  return [
+    {
+      description:
+        'The chords of a key, in the chromatic number system where 1 = C … 12 = B and sharps only. Answers the scale (shape, positions, step pattern, parent key), the diatonic triads and sevenths with Roman numerals and their numbers, and the seven modes on that root with their parents.',
+      parameters: OBJECT({
+        root: number('The tonic as a number: 1 = C, 2 = C#, … 12 = B.'),
+        mode: { type: 'string', enum: ['major', 'minor'], description: 'Major (default) or natural minor.' },
+        scaleId: text('Optional scale id from composer_scales, e.g. "major:1" for Dorian; overrides mode.'),
+      }, ['root']),
+      run: (input) => {
+        const body = (input ?? {}) as { root?: unknown; mode?: unknown; scaleId?: unknown }
+        const key = harmony.key(rootOf(body.root), body.mode === 'minor' ? 'minor' : 'major', typeof body.scaleId === 'string' ? body.scaleId : undefined)
+        return {
+          root: key.root,
+          scale: key.scale.scale.name,
+          shape: key.scale.shape,
+          positions: key.scale.positions,
+          pattern: key.scale.pattern,
+          parent: key.scale.parent === null ? null : { root: key.scale.parent.root, label: key.scale.parent.label },
+          triads: key.triads.map((c) => ({ degree: c.roman, chord: c.symbol, numbers: c.numbers })),
+          sevenths: key.sevenths.map((c) => ({ degree: c.roman, chord: c.symbol, numbers: c.numbers })),
+          modes: key.modes.map((m) => ({ degree: m.roman, mode: m.scale.name, root: m.root, parent: m.parent?.label ?? null })),
+        }
+      },
+    },
+    {
+      description:
+        'The scales that contain every one of these numbers: "which scale can I play over this chord". Numbers are pitch classes, 1 = C … 12 = B (sharps only); a chord is a set of them, e.g. 1,5,8,12 for a major seventh on C. Scales on the chord\'s own root come first.',
+      parameters: OBJECT({
+        numbers: { type: 'array', items: { type: 'number', minimum: 1, maximum: 12 }, description: 'The pitch classes of the chord.' },
+        root: number('Optional: prefer scales on this root.'),
+      }, ['numbers']),
+      run: (input) => {
+        const body = (input ?? {}) as { numbers?: unknown; root?: unknown }
+        const numbers = readNumbers(body.numbers)
+        if (numbers === null || numbers.length === 0) return { error: 'numbers must be pitch classes 1–12, e.g. [1,5,8,12]' }
+        const root = body.root === undefined ? undefined : rootOf(body.root)
+        const matches = harmony.scalesFor(numbers, root === undefined ? {} : { sameRoot: root })
+        return {
+          numbers,
+          scales: matches.map((m) => ({ root: m.root, scale: m.scale.name, id: m.scale.id, parent: m.parent?.label ?? null })),
+        }
+      },
+    },
+    {
+      description:
+        'Read a chord symbol into numbers. Answers the root, the pitch classes (1 = C … 12 = B), the numbers relative to the root, and the intervals. Understands the spellings a chord pack uses (`Cmaj6Add9`, `Bm7Add11(b5)`, `G;B`).',
+      parameters: OBJECT({ symbol: text('The chord symbol, e.g. Bb7 or Cmaj7.') }, ['symbol']),
+      run: (input) => {
+        const symbol = String((input as { symbol?: unknown })?.symbol ?? '')
+        const chord = harmony.chord(symbol)
+        if (chord === null) return { symbol, error: 'not a chord this app can read' }
+        return { symbol, name: chord.symbol, root: chord.root, numbers: chord.numbers, relative: chord.relative, intervals: chord.intervals }
+      },
+    },
+    {
+      description:
+        'Whether the Unison MIDI chord pack is indexed, and where it is: the folder, how many files, how many per key and per category. Answers `configured: false` when no folder is set.',
+      parameters: OBJECT({}),
+      run: async () => pack.status(),
+    },
+    {
+      description:
+        'Find chords or progressions in the Unison MIDI chord pack, by key, degree, shape or name. Numbers are 1 = C … 12 = B. `numbers` matches the exact pitch-class set; `has` matches any entry containing all of them; `transposeTo` returns the hits as they would sound in another key.',
+      parameters: OBJECT({
+        key: number('The key folder to search: 1 = C major … 12 = B major.'),
+        mode: { type: 'string', enum: ['major', 'minor'], description: 'The major or minor side of the key folder.' },
+        degree: text('A Roman numeral, e.g. "V" or "ii".'),
+        numbers: { type: 'array', items: { type: 'number', minimum: 1, maximum: 12 }, description: 'The exact pitch classes, e.g. [1,5,8,12].' },
+        has: { type: 'array', items: { type: 'number', minimum: 1, maximum: 12 }, description: 'Entries containing all of these.' },
+        q: text('Text in the file name, e.g. "Bb7".'),
+        transposeTo: number('Return each hit moved to this key.'),
+        limit: { type: 'number', description: 'How many entries at most (default 40).' },
+      }),
+      run: async (input) => {
+        const body = (input ?? {}) as Record<string, unknown>
+        const toNumbers = (value: unknown): number[] | undefined => {
+          const read = readNumbers(value)
+          return read === null ? undefined : read
+        }
+        const found = await pack.search({
+          key: body.key === undefined ? undefined : rootOf(body.key),
+          mode: body.mode === 'minor' ? 'minor' : body.mode === 'major' ? 'major' : undefined,
+          degree: typeof body.degree === 'string' ? body.degree : undefined,
+          numbers: toNumbers(body.numbers),
+          has: toNumbers(body.has),
+          q: typeof body.q === 'string' ? body.q : undefined,
+          transposeTo: body.transposeTo === undefined ? undefined : rootOf(body.transposeTo),
+          limit: typeof body.limit === 'number' ? Math.min(Math.max(1, body.limit), 200) : 40,
+        })
+        return {
+          total: found.total,
+          entries: found.entries.map((e) => ({
+            file: e.id,
+            degree: e.degree,
+            name: e.symbol,
+            chord: e.name,
+            key: e.key,
+            numbers: e.numbers,
+            relative: e.relative,
+          })),
+        }
+      },
+    },
+  ]
+}
+
+/** The plugin: mount it after `harmony` and `pack`. Without a `tools` registry (the app's own server) it contributes nothing. */
+export const name = 'composer-tools'
+export const inject = ['harmony', 'pack'] as const
+export function apply(ctx: Context): void {
+  ctx.inject(['tools'], (inner) => {
+    inner.effect(() => {
+      const removers = composerTools(inner).map((tool, index) =>
+        inner.tools.register(TOOL_NAMES[index] ?? `composer_tool_${index}`, tool),
+      )
+      return () => {
+        for (const remove of removers) remove()
+      }
+    }, 'composer-tools: the tools in the registry')
+  })
+}
+
+/** The names, in the same order as {@link composerTools}. */
+export const TOOL_NAMES = ['composer_key', 'composer_scales_for', 'composer_chord', 'pack_status', 'pack_find'] as const
