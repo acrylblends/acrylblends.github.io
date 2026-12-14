@@ -25,3 +25,7 @@ export function endsAt(items: readonly RollItem[]): number
 export function fromMidiNotes(notes: readonly { midi: number; time: number; duration: number }[]): RollItem[]
 export function fromNumbers(numbers: readonly number[], duration?: number): RollItem[]
 export function fromSequence(numbers: readonly number[], step?: number, duration?: number): RollItem[]
+export function transposeNumber(number: number, semitones: number): number
+export function transposeNumbers(numbers: readonly number[], semitones: number): number[]
+export function shiftItems(items: readonly RollItem[], semitones: number): RollItem[]
+export function rateItems(items: readonly RollItem[], rate: number): RollItem[]

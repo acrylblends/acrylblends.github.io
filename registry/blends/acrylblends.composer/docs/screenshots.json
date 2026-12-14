@@ -29,6 +29,10 @@
       "caption": "A progression built from the key: played, cleared, exported as a MIDI file"
     },
     {
+      "file": "drop.png",
+      "caption": "Drop any MIDI file: its notes as numbers, and the scales that fit them"
+    },
+    {
       "file": "demo.mp4",
       "poster": "roll.png",
       "caption": "A pass through a key: hear its chord and its scale, then a file from the pack falling onto the numbers"

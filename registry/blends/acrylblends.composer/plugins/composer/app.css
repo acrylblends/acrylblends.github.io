@@ -362,3 +362,60 @@ button:hover {
 .keys .key.lit strong {
   color: var(--bg);
 }
+
+/* The drop zone and the tempo / transpose controls under the roll. */
+.roll-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 10px;
+}
+
+.drop {
+  flex: 1;
+  min-width: 260px;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  padding: 10px 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.drop.over {
+  border-color: var(--accent);
+  color: var(--fg);
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+}
+
+.drop .pick {
+  color: var(--accent);
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.roll-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: center;
+}
+
+.ctl {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.ctl input[type='range'] {
+  width: 110px;
+  accent-color: var(--accent);
+}
+
+.ctl select {
+  padding: 2px 6px;
+}

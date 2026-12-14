@@ -10,11 +10,15 @@
  * and handed to the script as `window.__BASE__`, so no URL in the page names `/app`.
  */
 import { readFile } from 'node:fs/promises'
+import { createRequire } from 'node:module'
 import { Acryl } from '@acryldev/blends'
 import type { Context } from '@deepseek-ai/cordis'
 
 export const name = 'composer'
 export const inject = ['router', 'home'] as const
+
+// `@tonejs/midi` is CommonJS, so read it through require under Node's ESM interop.
+const { Midi } = createRequire(import.meta.url)('@tonejs/midi') as typeof import('@tonejs/midi')
 
 const here = new URL('./', import.meta.url)
 const PAGE = '/composer'
@@ -52,6 +56,13 @@ function shell(base: string): string {
     </div>
     <canvas id="roll" height="170"></canvas>
     <div id="keys12" class="keys"></div>
+    <div class="roll-foot">
+      <div id="drop" class="drop">Drop a <code>.mid</code> to hear it in numbers, or <label class="pick">choose a file<input id="midi-file" type="file" accept=".mid,.midi" hidden></label></div>
+      <div class="roll-controls">
+        <label class="ctl" for="tempo">Tempo <input id="tempo" type="range" min="50" max="150" step="5" value="100"><span id="tempo-value">100%</span></label>
+        <label class="ctl" for="transpose">Transpose <select id="transpose"><option value="-6">−6</option><option value="-5">−5</option><option value="-4">−4</option><option value="-3">−3</option><option value="-2">−2</option><option value="-1">−1</option><option value="0" selected>0</option><option value="1">+1</option><option value="2">+2</option><option value="3">+3</option><option value="4">+4</option><option value="5">+5</option><option value="6">+6</option></select></label>
+      </div>
+    </div>
   </section>
   <section class="panel wheel-panel">
     <h2>Circle of fifths</h2>
@@ -116,6 +127,24 @@ const asset = (file: string) => readFile(new URL(file, here), 'utf8')
 export function apply(ctx: Context): void {
   const app = new Acryl()
     .get(PAGE, (c) => c.html(shell(baseOf(new URL(c.req.url).pathname)), 200, { 'cache-control': 'no-store' }))
+    // Any MIDI file, read in numbers: the page posts the bytes and gets the notes back.
+    .post(`${PAGE}/midi`, async (c) => {
+      const length = Number(c.req.header('content-length') ?? '0')
+      if (length > 4_000_000) return c.json({ error: 'that file is larger than 4 MB' }, 413)
+      const bytes = await c.req.arrayBuffer().catch(() => null)
+      if (bytes === null || bytes.byteLength === 0) return c.json({ error: 'send a .mid file' }, 400)
+      if (bytes.byteLength > 4_000_000) return c.json({ error: 'that file is larger than 4 MB' }, 413)
+      try {
+        const midi = new Midi(Buffer.from(bytes))
+        const notes = midi.tracks
+          .flatMap((track) => track.notes.map((note) => ({ midi: note.midi, time: note.time, duration: note.duration })))
+          .sort((a, b) => a.time - b.time || a.midi - b.midi)
+        const numbers = [...new Set(notes.map((note) => (((note.midi % 12) + 12) % 12) + 1))].sort((a, b) => a - b)
+        return c.json({ notes, numbers, duration: midi.duration, tracks: midi.tracks.length })
+      } catch {
+        return c.json({ error: 'that is not a MIDI file this app can read' }, 400)
+      }
+    })
     .get(`${PAGE}/app.js`, async (c) =>
       c.body(await asset('app.js'), 200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store' }),
     )
