@@ -290,3 +290,75 @@ button:hover {
   fill: var(--fg);
   pointer-events: none;
 }
+
+/* The roll: notes fall onto the number they belong to. */
+.roll-panel {
+  padding-bottom: 10px;
+}
+
+.roll-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.roll-head h2 {
+  margin: 0;
+}
+
+.small {
+  font-size: 12px;
+}
+
+#roll {
+  width: 100%;
+  height: 170px;
+  display: block;
+  margin: 6px 0 0;
+}
+
+.keys {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  gap: 5px;
+  margin-top: 6px;
+}
+
+.keys .key {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  height: 40px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--bg);
+  color: var(--muted);
+  font: inherit;
+  padding: 0;
+  cursor: pointer;
+}
+
+.keys .key strong {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.keys .key span {
+  font-size: 10px;
+}
+
+.keys .key.lit {
+  background: color-mix(in srgb, var(--accent) 62%, var(--surface));
+  border-color: var(--accent);
+}
+
+.keys .key.lit span,
+.keys .key.lit strong {
+  color: var(--bg);
+}

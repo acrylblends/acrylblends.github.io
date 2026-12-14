@@ -1,11 +1,16 @@
 /* ACRYL Composer — the page, in numbers. No framework, no build step. */
 
+import { barsFor, endsAt, fromMidiNotes, fromNumbers, laneOf, soundingLanes } from './roll.js'
+
 const BASE = window.__BASE__ ?? ''
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
 const nameOf = (n) => NAMES[(((n - 1) % 12) + 12) % 12]
 const $ = (id) => document.getElementById(id)
 
 const state = { root: 1, mode: 'major', scaleId: 'major:0', sevenths: true, progression: [] }
+
+/** The falling-note roll: what is playing, when it started, and how long it lasts. */
+const roll = { items: null, label: '', startedAt: 0 }
 
 // ---------------------------------------------------------------------------------------------------------------
 // Fetching
@@ -46,27 +51,107 @@ function voice(context, midi, at, duration, gain = 0.16) {
   osc.stop(at + duration + 0.05)
 }
 
-function playChord(numbers, duration = 1.1) {
+function beginRoll(items, label, lead = 0.04) {
+  roll.items = items
+  roll.label = label
+  roll.startedAt = performance.now() / 1000 + lead
+}
+
+function playChord(numbers, label) {
   const context = actx()
   const at = context.currentTime + 0.02
+  const duration = 1.1
   numbers.forEach((n, i) => voice(context, midiOf(n), at + i * 0.006, duration, 0.12))
+  beginRoll(fromNumbers(numbers, duration), label ?? `${numbers.map(nameOf).join(' ')} · ${numbers.join(' ')}`)
 }
 
-function playSequence(chords, gap = 1.05) {
+function playSequence(chords, gap = 1.05, label) {
   const context = actx()
-  let at = context.currentTime + 0.05
-  for (const numbers of chords) {
-    numbers.forEach((n, i) => voice(context, midiOf(n), at + i * 0.004, gap * 0.9, 0.1))
-    at += gap
-  }
+  const at = context.currentTime + 0.05
+  const items = []
+  chords.forEach((numbers, index) => {
+    numbers.forEach((n, i) => voice(context, midiOf(n), at + index * gap + i * 0.004, gap * 0.9, 0.1))
+    for (const n of numbers) items.push({ lane: laneOf(n - 1), start: index * gap, duration: gap * 0.9 })
+  })
+  beginRoll(items, label ?? `${chords.length} notes`)
 }
 
-function playTimeline(notes, tempoScale = 1) {
+function playTimeline(notes, tempoScale = 1, label) {
   const context = actx()
   const start = context.currentTime + 0.05
   for (const note of notes) {
     voice(context, note.midi, start + note.time * tempoScale, Math.max(0.08, note.duration * tempoScale), 0.1)
   }
+  const items = fromMidiNotes(notes)
+  beginRoll(items, label ?? `pack file · ${items.length} notes`)
+}
+
+/** Light the twelve number keys under the roll for the notes sounding now. */
+function lightKeys(lanes) {
+  const keys = $('keys12')
+  if (!keys) return
+  for (let i = 0; i < 12; i++) keys.children[i]?.classList.toggle('lit', lanes.has(i))
+}
+
+/** Draw the roll: lanes, falling bars, the playhead, and the keys. */
+function drawRoll() {
+  const canvas = $('roll')
+  if (!canvas || !roll.items) {
+    requestAnimationFrame(drawRoll)
+    return
+  }
+  const context = canvas.getContext('2d')
+  const ratio = window.devicePixelRatio || 1
+  const width = canvas.clientWidth || 900
+  const height = 170
+  if (canvas.width !== Math.round(width * ratio) || canvas.height !== Math.round(height * ratio)) {
+    canvas.width = Math.round(width * ratio)
+    canvas.height = Math.round(height * ratio)
+  }
+  context.setTransform(ratio, 0, 0, ratio, 0, 0)
+  context.clearRect(0, 0, width, height)
+
+  const style = getComputedStyle(document.documentElement)
+  const accent = style.getPropertyValue('--accent').trim() || '#60a5fa'
+  const border = style.getPropertyValue('--border').trim() || '#374151'
+
+  const lane = width / 12
+  context.strokeStyle = border
+  context.globalAlpha = 0.45
+  context.lineWidth = 1
+  for (let i = 1; i < 12; i++) {
+    context.beginPath()
+    context.moveTo(i * lane, 0)
+    context.lineTo(i * lane, height)
+    context.stroke()
+  }
+  context.globalAlpha = 1
+
+  const now = performance.now() / 1000 - roll.startedAt
+  for (const bar of barsFor(roll.items, now, width, height)) {
+    context.globalAlpha = bar.sounding ? 0.95 : 0.5
+    context.fillStyle = accent
+    context.beginPath()
+    context.roundRect(bar.x, bar.y, bar.width, bar.height, 4)
+    context.fill()
+  }
+  context.globalAlpha = 1
+
+  context.strokeStyle = accent
+  context.lineWidth = 2
+  context.beginPath()
+  context.moveTo(0, height - 1)
+  context.lineTo(width, height - 1)
+  context.stroke()
+
+  lightKeys(soundingLanes(roll.items, now))
+  $('roll-label').textContent = `· ${roll.label}`
+  if (now > endsAt(roll.items) + 0.9) {
+    roll.items = null
+    lightKeys(new Set())
+    $('roll-label').textContent = '· nothing yet'
+  }
+  requestAnimationFrame(drawRoll)
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -111,7 +196,7 @@ function renderWheel() {
     const ly = cy + ((outer + majorInner) / 2) * Math.sin(mid)
     const mx = cx + ((minorOuter + minorInner) / 2) * Math.cos(mid)
     const my = cy + ((minorOuter + minorInner) / 2) * Math.sin(mid)
-    parts.push(`<text x="${lx.toFixed(1)}" y="${(ly + 4).toFixed(1)}" class="lbl major">${nameOf(majorNumber)}<tspan class="num">${majorNumber}</tspan></text>`)
+    parts.push(`<text x="${lx.toFixed(1)}" y="${(ly + 4).toFixed(1)}" class="lbl major">${nameOf(majorNumber)}<tspan class="num" dx="2">${majorNumber}</tspan></text>`)
     parts.push(`<text x="${mx.toFixed(1)}" y="${(my + 4).toFixed(1)}" class="lbl minor">${majorNumber === minorNumber ? '' : nameOf(minorNumber)}m</text>`)
   }
   parts.push(`<text x="${cx}" y="${cy + 4}" class="hub">${nameOf(state.root)} ${state.root}</text>`)
@@ -206,12 +291,17 @@ async function loadPack(extra = '') {
     (found.entries ?? [])
       .slice(0, 40)
       .map(
-        (entry) => `<div class="hit">
+        (entry) => {
+          const degree = entry.degree === null ? '' : `${entry.degree} · `
+          const key = `key ${entry.key}${entry.mode === 'minor' ? 'm' : ''}`
+          const named = entry.name !== null && entry.name !== entry.symbol ? ` = ${entry.name}` : ''
+          return `<div class="hit">
           <button type="button" class="play" data-file="${encodeURIComponent(entry.id)}">▶</button>
-          <span class="grow"><strong>${entry.degree ?? '—'} ${entry.symbol}</strong> <span class="muted">${entry.name ? `= ${entry.name}` : ''}</span></span>
+          <span class="grow"><strong>${entry.symbol}</strong>${named} <span class="muted">${degree}${key}</span></span>
           <span class="mono">${entry.numbers.join(' ')}</span>
           <button type="button" class="add" data-add="${entry.numbers.join(',')}" data-label="${entry.symbol}">+</button>
-        </div>`,
+        </div>`
+        },
       )
       .join('')
 }
@@ -315,6 +405,15 @@ function midiFile(chords) {
 // Wiring
 // ---------------------------------------------------------------------------------------------------------------
 
+/** The twelve number keys under the roll: the app's notation, and a way to hear a pitch class. */
+function buildKeys() {
+  const keys = $('keys12')
+  if (!keys) return
+  keys.innerHTML = Array.from({ length: 12 }, (_, i) =>
+    `<button type="button" class="key" data-key="${i + 1}"><strong>${i + 1}</strong><span>${nameOf(i + 1)}</span></button>`,
+  ).join('')
+}
+
 function fillSelects() {
   $('root').innerHTML = Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}">${i + 1} ${nameOf(i + 1)}</option>`).join('')
   $('root').value = String(state.root)
@@ -366,13 +465,15 @@ function wire() {
   })
   $('play-scale').addEventListener('click', async () => {
     const key = await getJSON(`${BASE}/harmony/scale?root=${state.root}&id=${encodeURIComponent(state.scaleId)}`).catch(() => null)
-    if (key) playSequence(key.numbers.map((n) => [n]))
+    if (key) playSequence(key.numbers.map((n) => [n]), 0.3, `scale · ${nameOf(state.root)}`)
   })
   $('play-chord').addEventListener('click', async () => {
     const key = await getJSON(`${BASE}/harmony/key?root=${state.root}&mode=${state.mode}&id=${encodeURIComponent(state.scaleId)}`).catch(() => null)
     if (key) playChord(key.triads[0].numbers)
   })
-  $('play-prog').addEventListener('click', () => playSequence(state.progression.map((item) => item.numbers), 1.0))
+  $('play-prog').addEventListener('click', () =>
+    playSequence(state.progression.map((item) => item.numbers), 1.0, `progression · ${state.progression.length} chords`),
+  )
   $('clear-prog').addEventListener('click', () => {
     state.progression = []
     saveProgression()
@@ -393,6 +494,10 @@ function wire() {
     const target = event.target.closest('button')
     if (!target) return
     if (target.dataset.play) playChord(target.dataset.play.split(',').map(Number))
+    if (target.dataset.key) {
+      const number = Number(target.dataset.key)
+      playChord([number], `key ${number} · ${nameOf(number)}`)
+    }
     if (target.dataset.add) addToProgression(target.dataset.label ?? '', target.dataset.add.split(',').map(Number))
     if (target.dataset.remove !== undefined) {
       state.progression.splice(Number(target.dataset.remove), 1)
@@ -401,7 +506,7 @@ function wire() {
     }
     if (target.dataset.prog) {
       const chords = target.dataset.prog.split('|').map((group) => group.split(',').map(Number))
-      playSequence(chords, 1.0)
+      playSequence(chords, 1.0, target.textContent.trim())
     }
     if (target.dataset.file) {
       const notes = await getJSON(`${BASE}/pack/notes?id=${target.dataset.file}`).catch(() => null)
@@ -427,9 +532,11 @@ function start() {
     state.progression = []
   }
   fillSelects()
+  buildKeys()
   wire()
   renderProgression()
   refresh()
+  drawRoll()
 }
 
 start()
