@@ -109,9 +109,15 @@ function shell(base: string): string {
 
   <section class="panel wide">
     <h2>Progression <span id="prog-count" class="muted"></span></h2>
+    <div id="moods" class="chips mood-chips"></div>
     <div id="progression" class="chips"></div>
     <div class="row">
       <button id="play-prog" type="button">Play</button>
+      <button id="stop-prog" type="button">Stop</button>
+      <button id="surprise" type="button">Surprise me</button>
+      <label class="ctl"><input id="loop" type="checkbox"> loop</label>
+      <label class="ctl"><input id="metronome" type="checkbox"> metronome</label>
+      <label class="ctl">BPM <input id="bpm" type="number" min="40" max="200" step="1" value="100"></label>
       <button id="clear-prog" type="button">Clear</button>
       <button id="export-prog" type="button">Export MIDI</button>
     </div>
@@ -150,6 +156,9 @@ export function apply(ctx: Context): void {
     )
     .get(`${PAGE}/roll.js`, async (c) =>
       c.body(await asset('roll.js'), 200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store' }),
+    )
+    .get(`${PAGE}/moods.js`, async (c) =>
+      c.body(await asset('moods.js'), 200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store' }),
     )
     .get(`${PAGE}/app.css`, async (c) =>
       c.body(await asset('app.css'), 200, { 'content-type': 'text/css; charset=utf-8', 'cache-control': 'no-store' }),

@@ -419,3 +419,18 @@ button:hover {
 .ctl select {
   padding: 2px 6px;
 }
+
+/* Mood chips: a mode, a tempo and a progression in one click. */
+.mood-chips {
+  margin-bottom: 8px;
+}
+
+.chip.mood {
+  border-style: solid;
+  font-weight: 600;
+}
+
+.chip.mood:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}

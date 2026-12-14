@@ -33,6 +33,10 @@
       "caption": "Drop any MIDI file: its notes as numbers, and the scales that fit them"
     },
     {
+      "file": "moods.png",
+      "caption": "A mood sets the mode, the tempo and the progression — here Sad: Aeolian at 72, i–VI–iv–v"
+    },
+    {
       "file": "demo.mp4",
       "poster": "roll.png",
       "caption": "A pass through a key: hear its chord and its scale, then a file from the pack falling onto the numbers"
