@@ -113,6 +113,8 @@ export const registrySources: Record<string, Source> = {
   },
   "acryl.sde": repo("05-acryl-sde"),
   "acrylblends.action-rpg": repo("41-action-rpg"),
+  "acrylblends.composer": repo("13-acryl-composer"),
+
   "acrylblends.airspace": repo("41-airspace"),
   "acrylblends.corridor": repo("41-corridor"),
   "acrylblends.small-crm-eb": {
