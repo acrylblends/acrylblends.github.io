@@ -5,6 +5,7 @@ import { MOODS, barSeconds, clampBpm, chordsFor, randomChoice } from './moods.js
 import { borrowed, duplicate, melodyKeys, move, quantize, remove } from './arrange.js'
 import { STYLES, barEvents, styleById } from './patterns.js'
 import { syllables, toMidi, variations } from './hooks.js'
+import { createPiano } from './piano.js'
 
 const BASE = window.__BASE__ ?? ''
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
@@ -40,14 +41,27 @@ const post = (url, body) =>
 // ---------------------------------------------------------------------------------------------------------------
 
 let audio
+/** The sampled piano, loaded on the first sound. Until it is ready, the synth answers. */
+let piano = null
+
+async function loadPiano(context) {
+  if (piano !== null) return piano
+  piano = createPiano(context, `${BASE}/piano`)
+  piano.load()
+  return piano
+}
+
 function actx() {
   audio ??= new (window.AudioContext || window.webkitAudioContext)()
+  if (audio.state === 'suspended') audio.resume().catch(() => undefined)
+  loadPiano(audio).catch(() => undefined)
   return audio
 }
 const frequency = (midi) => 440 * Math.pow(2, (midi - 69) / 12)
 const midiOf = (number) => 59 + number
 
 function voice(context, midi, at, duration, gain = 0.16) {
+  if (piano !== null && piano.ready() && piano.play(midi, at, duration, gain * 3)) return
   const osc = context.createOscillator()
   const amp = context.createGain()
   osc.type = 'triangle'
