@@ -57,6 +57,7 @@ export const registryPlacement: Record<string, Placement> = {
   "acrylblends.uptime": { category: "Networking", subcategory: "Network management" },
   "acrylblends.photo-gallery": { category: "Media", subcategory: "Graphics" },
   "acrylblends.composer": { category: "Media", subcategory: "Music" },
+  "acrylblends.daw": { category: "Media", subcategory: "Music" },
   "acrylblends.content-machine": { category: "Media", subcategory: "Content creation" },
   "acrylblends.moodboard": { category: "3D / CAD / Design", subcategory: "3D" },
   "acrylblends.lab-notebook": { category: "Scientific & Engineering", subcategory: "Science" },

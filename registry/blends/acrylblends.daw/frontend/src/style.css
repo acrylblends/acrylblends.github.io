@@ -1,0 +1,251 @@
+@import "tailwindcss";
+
+/* Inter, served from this app (public/fonts, SIL OFL). The page makes no request to any third-party server. */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: swap;
+  src: url('/fonts/inter-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: swap;
+  src: url('/fonts/inter-cyrillic.woff2') format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+
+/*
+ * Dark-only theme, matching the accent gradient + status-color language both
+ * original per-model UIs already used (purple->pink accent, yellow=queued,
+ * purple=running, green=done, red=failed, gray=cancelled).
+ */
+@theme {
+  --color-bg: #0f0f14;
+  --color-panel: #1a1a22;
+  --color-panel-2: #20202b;
+  --color-border: #2e2e3a;
+  /* Range-slider track: the border tone is ~1.2:1 against the panels, this is ~3:1. */
+  --color-slider-track: #6b6b82;
+  --color-text: #e4e4ec;
+  --color-text-dim: #9a9aab;
+  --color-accent1: #a855f7;
+  --color-accent2: #ec4899;
+  /* Plain accent, a light text color: the clip M/S/W toggles and the unsaved
+   * dot (text-accent, bg-accent/20). Without this token those classes
+   * generate no CSS at all. Lighter than accent1 so small text stays above
+   * 4.5:1 on panel, panel-2, the clip header and its own /20 tint, where
+   * accent1 drops to about 3:1. Too light for a fill behind white text. */
+  --color-accent: #d8b4fe;
+  /* Fills behind white text (filled buttons, the accent gradient): white on accent1 is 3.96:1 and on accent2
+   * 3.53:1, under AA's 4.5:1. These darker ones give 5.38:1 (#9333ea) and 4.60:1 (#db2777). accent1/accent2
+   * stay for text, borders, lights and the waveform. */
+  --color-accent1-strong: #9333ea;
+  --color-accent2-strong: #db2777;
+  /* Accent-coloured text such as a link: accent1 is 4.37:1 on the panel; this one is 5.82:1 on the page (#0f0f14),
+   * 5.27:1 on the panel (#1a1a22) and 4.91:1 on panel-2 (#20202b). */
+  --color-accent1-text: #b46bf8;
+  --color-status-queued: #eab308;
+  --color-status-running: #38bdf8;
+  --color-status-done: #22c55e;
+  --color-status-failed: #ef4444;
+  --color-status-cancelled: #6b7280;
+}
+
+html {
+  color-scheme: dark;
+}
+
+body {
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: 15px/1.5 'Inter', system-ui, 'Segoe UI', Roboto, sans-serif;
+}
+
+/* Chinese, Japanese, Korean: the regional font first, so each gets its own glyph forms. */
+html:lang(zh-CN) body {
+  font-family: 'Inter', system-ui, 'Microsoft YaHei UI', 'PingFang SC', 'Noto Sans CJK SC', sans-serif;
+}
+html:lang(zh-TW) body {
+  font-family: 'Inter', system-ui, 'Microsoft JhengHei UI', 'PingFang TC', 'Noto Sans CJK TC', sans-serif;
+}
+html:lang(ja) body {
+  font-family: 'Inter', system-ui, 'Hiragino Sans', 'Yu Gothic UI', 'Meiryo', 'Noto Sans CJK JP', sans-serif;
+}
+html:lang(ko) body {
+  font-family: 'Inter', system-ui, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans CJK KR', sans-serif;
+}
+
+#app {
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Browsers default <button> to cursor: default (unlike <a>) and Tailwind's
+   Preflight deliberately leaves that as-is, so most of this app's ~100
+   buttons showed the arrow cursor instead of a hand unless individually
+   given cursor-pointer. Fix it once, globally, except while disabled. */
+button:not(:disabled) {
+  cursor: pointer;
+}
+
+/* The strong tones: the gradient is mostly a fill behind white text (Create, the play buttons, the logo tile). */
+.accent-gradient {
+  background-image: linear-gradient(135deg, var(--color-accent1-strong), var(--color-accent2-strong));
+}
+
+/* Page fade transition */
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity 0.15s ease;
+}
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
+}
+
+/* Collapsible slide transition */
+.slide-enter-active,
+.slide-leave-active {
+  transition: max-height 0.2s ease, opacity 0.2s ease;
+  max-height: 400px;
+  overflow: hidden;
+}
+.slide-enter-from,
+.slide-leave-to {
+  max-height: 0;
+  opacity: 0;
+  overflow: hidden;
+}
+/* Custom Range Sliders */
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+input[type="range"]::-webkit-slider-runnable-track {
+  background: var(--color-slider-track);
+  height: 4px;
+  border-radius: 99px;
+  transition: background 0.2s;
+}
+
+input[type="range"]:hover::-webkit-slider-runnable-track {
+  background: color-mix(in srgb, var(--color-slider-track) 70%, white);
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  margin-top: -4px;
+  background-color: var(--color-text);
+  height: 12px;
+  width: 12px;
+  border-radius: 50%;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+  transition: transform 0.1s, box-shadow 0.2s, background-color 0.2s;
+}
+
+input[type="range"]:hover::-webkit-slider-thumb {
+  background-color: var(--color-accent1);
+  box-shadow: 0 0 8px var(--color-accent1);
+  transform: scale(1.1);
+}
+
+input[type="range"]:active::-webkit-slider-thumb {
+  transform: scale(1.2);
+  background-color: var(--color-accent2);
+}
+
+/* Mouse focus stays quiet; keyboard focus gets a ring and a lit thumb, otherwise
+ * tabbing through the mixer gives no indication of which slider is active. */
+input[type="range"]:focus:not(:focus-visible) {
+  outline: none;
+}
+
+input[type="range"]:focus-visible {
+  outline: 2px solid var(--color-accent1);
+  outline-offset: 3px;
+  border-radius: 99px;
+}
+
+input[type="range"]:focus-visible::-webkit-slider-thumb {
+  background-color: var(--color-accent1);
+  box-shadow: 0 0 8px var(--color-accent1);
+}
+
+/* Custom Scrollbars */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: rgba(0, 0, 0, 0.2);
+  border-radius: 8px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--color-border);
+  border-radius: 8px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-text-dim);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* A field the idea line just filled in (or put back on undo): a soft accent ring that fades out. The form removes the class after 1.6 s. */
+.idea-flash {
+  border-radius: 0.5rem;
+  animation: idea-flash 1.6s ease-out forwards;
+}
+
+@keyframes idea-flash {
+  0% {
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-accent1) 70%, transparent), 0 0 16px color-mix(in srgb, var(--color-accent2) 35%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 2px transparent, 0 0 16px transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .idea-flash {
+    animation: none;
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-accent1) 60%, transparent);
+  }
+}
+
+/* Reduced motion: the page fade and the collapsible slide happen at once, and the sliders' thumb does not grow.
+ * Last in the file, so it wins over the rules above of the same weight. */
+@media (prefers-reduced-motion: reduce) {
+  .fade-enter-active,
+  .fade-leave-active,
+  .slide-enter-active,
+  .slide-leave-active {
+    transition: none;
+  }
+  input[type="range"]::-webkit-slider-runnable-track,
+  input[type="range"]::-webkit-slider-thumb {
+    transition: none;
+  }
+  input[type="range"]:hover::-webkit-slider-thumb,
+  input[type="range"]:active::-webkit-slider-thumb {
+    transform: none;
+  }
+}
