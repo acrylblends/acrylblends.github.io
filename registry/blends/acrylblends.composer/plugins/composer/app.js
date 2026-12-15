@@ -1328,6 +1328,10 @@ function harmonizeTake(index) {
   const scale = state.key?.scale?.numbers ?? [1, 3, 5, 6, 8, 10, 12]
   const melody = take.notes.map((note) => note.degree + 1)
   state.harmony = harmonize(melody, scale, 4)
+  // Write the harmonised line into the progression, the same way adding a chord does.
+  state.progression = state.harmony.map((line) => ({ numbers: line.chord, root: line.chord[0] }))
+  saveProgression()
+  renderProgression()
   $('harmony').innerHTML =
     `<p class="muted">${take.label} · one chord per note · key ${state.root} ${nameOf(state.root)}</p>` +
     state.harmony
@@ -1340,7 +1344,7 @@ function harmonizeTake(index) {
         </div>`,
       )
       .join('') +
-    `<p class="muted small">Each chord plays from its ▶. Add the ones you want to the progression with the + beside a chord row.</p>`
+    `<p class="muted small">This is your progression now — press Play. Each chord also plays from its ▶.</p>`
 }
 
 function start() {
