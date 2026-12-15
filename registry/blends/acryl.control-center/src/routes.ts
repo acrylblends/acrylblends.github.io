@@ -52,17 +52,18 @@ const homePage = (name: string, widgets: string): string => `<!doctype html>
   </body>
 </html>`
 
-const launcherPage = (): string => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>ACRYL Control Center</title><style>html,body{margin:0;background:#151517}</style></head><body><div id="acryl-launcher" data-base="/app"></div><script src="/app/launcher.js"></script></body></html>`
+/** `base` is where these routes are mounted: '' on the app's own server, {@link FRAME_MOUNT_PREFIX} in the frame. The page and its script use it, never a second guess. */
+const launcherPage = (base: string): string => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>ACRYL Control Center</title><style>html,body{margin:0;background:#151517}</style></head><body><div id="acryl-launcher" data-base="${escapeHtml(base)}"></div><script src="${escapeHtml(base)}/launcher.js"></script></body></html>`
 
 /**
  * The app's own pages and routes, mountable at any prefix: the standalone server mounts it at the root, the frame host at {@link FRAME_MOUNT_PREFIX}.
  * The first screen shows the widgets of the app's plugins (`ctx.home`), read at each request, so a plugin switched on or off shows at the next load.
  */
-export function makeApp(home: Home, name: () => string = () => APP_NAME): Acryl {
+export function makeApp(home: Home, name: () => string = () => APP_NAME, base = ''): Acryl {
   return (
     new Acryl()
       // A browser gets the first screen; an API client gets the JSON hello.
-      .get('/', (c) => c.html(launcherPage()))
+      .get('/', (c) => c.html(launcherPage(base)))
       .get('/launcher.js', (c) => c.body(launcherScript(), 200, { 'content-type': 'text/javascript; charset=utf-8' }))
       // The template's own first screen, kept at /home.
       .get('/home', async (c) =>
@@ -84,7 +85,7 @@ export const routes = {
     // The name the app has now (Settings > App renames it), else the one the scaffold was made with.
     ctx.router.route(
       prefix === '' ? '/' : prefix,
-      makeApp(ctx.home, () => ctx.get('appInstance')?.name ?? APP_NAME),
+      makeApp(ctx.home, () => ctx.get('appInstance')?.name ?? APP_NAME, prefix),
     )
   },
 }

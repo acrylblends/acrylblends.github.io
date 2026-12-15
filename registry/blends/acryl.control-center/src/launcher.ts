@@ -10,7 +10,7 @@ import { acrylRoot, personHome } from '@acryldev/instance/storage'
 import * as launcher from '@acryldev/launcher-desktop'
 
 export const name = 'acryl-launcher-desktop'
-export const inject = ['appInstance', 'router', 'routerHttp']
+export const inject = ['appInstance', 'router']
 
 export function apply(ctx: Context): void {
   const root = acrylRoot(process.platform, process.env, personHome(process.env, process.platform))

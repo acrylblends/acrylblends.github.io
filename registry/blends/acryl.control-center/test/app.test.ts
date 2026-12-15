@@ -196,3 +196,23 @@ test('the launcher is the @acryldev/launcher-desktop package: its row is in the 
     assert.equal(await page.text(), shipped, 'the page is read from the package, not a copy')
   }, { prefix: FRAME_MOUNT_PREFIX })
 })
+
+test('the launcher page takes its base from where it is mounted: the script path it writes answers 200 at / and at /app', async () => {
+  const shipped = readFileSync(join(projectRoot, 'node_modules', '@acryldev', 'launcher-desktop', 'lib', 'page.js'), 'utf8')
+  for (const { base, options } of [
+    { base: '', options: {} },
+    { base: FRAME_MOUNT_PREFIX, options: { prefix: FRAME_MOUNT_PREFIX } },
+  ] as const) {
+    await withApp(async (app) => {
+      const page = await app.root.router.request(base === '' ? '/' : base)
+      assert.equal(page.status, 200)
+      const html = await page.text()
+      assert.ok(html.includes(`id="acryl-launcher" data-base="${base}"`), `the page tells the launcher its base "${base}"`)
+      const script = /<script src="([^"]+)">/.exec(html)?.[1] ?? ''
+      assert.equal(script, `${base}/launcher.js`)
+      const response = await app.root.router.request(script)
+      assert.equal(response.status, 200, `${script} answers 200`)
+      assert.equal(await response.text(), shipped)
+    }, options)
+  }
+})
