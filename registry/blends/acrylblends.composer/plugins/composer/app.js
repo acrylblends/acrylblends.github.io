@@ -939,6 +939,26 @@ function wire() {
     playSong()
   })
   $('chart-roadmap').addEventListener('click', (event) => {
+    const bar = event.target.closest('.bar-edit')
+    if (bar) {
+      const section = bar.dataset.section
+      const index = Number(bar.dataset.bar)
+      const input = document.createElement('input')
+      input.type = 'text'
+      input.value = bar.textContent
+      input.className = 'bar-input'
+      bar.replaceWith(input)
+      input.focus()
+      input.select()
+      const commit = () => editBar(section, index, input.value.trim() || bar.textContent)
+      input.addEventListener('blur', commit)
+      input.addEventListener('keydown', (key) => {
+        if (key.key === 'Enter') input.blur()
+        if (key.key === 'Escape') input.replaceWith(bar)
+      })
+      return
+    }
+
     const section = event.target.closest('[data-goto]')
     if (section) playSong(section.dataset.goto)
   })
@@ -1267,11 +1287,39 @@ function renderRoadmap() {
     .map(
       (section) => `<div class="section" data-goto="${section.label}">
         <strong>${section.label}</strong>
-        <span>${section.bars.length} bars</span><br>
-        <span class="muted">${section.bars.map((bar) => bar.text).join(' | ').slice(0, 46)}</span>
+        <span class="muted small">${section.bars.length} bars</span>
+        <div class="bars">${section.bars
+          .map(
+            (bar, index) => `<button type="button" class="bar-edit" data-bar="${index}" data-section="${section.label}" title="edit this bar">${bar.text}</button>`,
+          )
+          .join('')}</div>
       </div>`,
     )
     .join('')
+}
+
+/** The chart text is the source of truth: an edit writes it back and reads the chart again. */
+function editBar(sectionLabel, index, text) {
+  const chart = state.chart
+  const section = chart?.sections.find((candidate) => candidate.label === sectionLabel)
+  if (!section) return
+  const lines = [...$('chart-input').value.split(/\r?\n/)]
+  let cursor = 0
+  let edited = false
+  for (let line = 0; line < lines.length && !edited; line++) {
+    if (!lines[line].includes(`[${sectionLabel}]`)) continue
+    const parts = lines[line].split('|')
+    // parts[0] is the marker, parts[1..] are the bars of that line
+    const at = index - cursor + 1
+    if (at > 0 && at < parts.length) {
+      parts[at] = ` ${text} `
+      lines[line] = parts.join('|')
+      edited = true
+    }
+  }
+  if (!edited) return
+  $('chart-input').value = lines.join('\n')
+  readChart()
 }
 
 /** Play every bar of the chart, in order, at the tempo and with the style's kit. */
