@@ -185,6 +185,16 @@ function shell(base: string): string {
   </section>
 
   <section class="panel wide">
+    <h2>Hook lab <span class="muted small">a lyric line becomes a rhythm; the key turns it into numbers</span></h2>
+    <div class="row">
+      <input id="lyric" type="text" placeholder="a lyric line — its syllables drive the rhythm">
+      <label class="ctl">bars <input id="hook-bars" type="number" min="1" max="8" value="2"></label>
+      <button id="hook-go" type="button">Generate</button>
+    </div>
+    <div id="hooks" class="results"></div>
+  </section>
+
+  <section class="panel wide">
     <h2>Progression <span id="prog-count" class="muted"></span></h2>
     <div id="moods" class="chips mood-chips"></div>
     <div id="progression" class="chips"></div>
@@ -254,7 +264,7 @@ export function apply(ctx: Context): void {
     })
     .get(`${PAGE}/:file`, async (c) => {
       const file = c.req.param('file') ?? ''
-      const allowed = new Set(['app.js', 'app.css', 'roll.js', 'moods.js', 'arrange.js', 'patterns.js'])
+      const allowed = new Set(['app.js', 'app.css', 'roll.js', 'moods.js', 'arrange.js', 'patterns.js', 'hooks.js'])
       if (!allowed.has(file)) return c.json({ error: 'no such file' }, 404)
       const type = file.endsWith('.css') ? 'text/css' : 'text/javascript'
       return c.body(await asset(file), 200, { 'content-type': `${type}; charset=utf-8`, 'cache-control': 'no-store' })
