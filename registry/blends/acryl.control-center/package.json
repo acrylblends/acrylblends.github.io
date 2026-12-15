@@ -1,6 +1,6 @@
 {
   "name": "ACRYL",
-  "version": "0.2.35",
+  "version": "0.2.36",
   "private": true,
   "type": "module",
   "imports": {
@@ -38,7 +38,7 @@
     "@acryldev/desktop-shell": "0.1.16",
     "@acryldev/instance": "0.1.5",
     "@acryldev/launcher": "0.2.3",
-    "@acryldev/launcher-desktop": "0.2.9",
+    "@acryldev/launcher-desktop": "0.2.10",
     "@acryldev/plugin-admin": "0.2.3",
     "@acryldev/plugin-hub-core": "0.2.5",
     "@acryldev/settings": "0.2.2",
