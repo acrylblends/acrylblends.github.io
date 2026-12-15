@@ -432,6 +432,84 @@ export function dawTools(ctx: Context): Array<ReturnType<typeof defineTool>> {
           return { id: (saved as { id: number }).id, sections: sectionsOf(saved as { data?: Record<string, unknown> }) }
         }, exec.signal),
     }),
+    defineTool({
+      name: 'daw_analyse',
+      description: 'What a rendered track sounds like, measured: peak and RMS in dBFS, an estimated integrated loudness, how many samples clip, the band balance (low to high) and the loudness second by second. With no track id it analyses the newest render in the library. Use two calls to compare two mixes or two sections.',
+      parameters: {
+        track: { type: 'integer', description: 'The library track id; the newest editor render when absent.' },
+      },
+      output,
+      execute: (args, exec) =>
+        withEngine(async (url) => {
+          let trackId = typeof args.track === 'number' ? Math.round(args.track) : undefined
+          if (trackId === undefined) {
+            const library = await dawJson<{ data: Array<{ id: number; model: string; created_at: string }> }>(url, '/api/tracks', { signal: exec.signal })
+            const renders = library.data.filter((track) => track.model === 'editor')
+            if (renders.length === 0) throw new Error('there is no render in the library yet: export the mix as WAV first')
+            trackId = renders[0].id
+          }
+          const a = await dawJson<{
+            track: { id: number; title: string }; seconds: number; peakDbfs: number | null; rmsDbfs: number | null
+            lufsEstimate: number | null; clippedSamples: number; bands: Array<{ band: string; hz: number; db: number | null }>
+            shape: Array<{ t: number; rmsDb: number | null }>
+          }>(url, `/api/analyze/${trackId}`, { signal: exec.signal })
+          const loudest = [...a.shape].sort((x, y) => (y.rmsDb ?? -999) - (x.rmsDb ?? -999))[0]
+          const quietest = [...a.shape].sort((x, y) => (x.rmsDb ?? 999) - (y.rmsDb ?? 999))[0]
+          return {
+            track: a.track,
+            seconds: a.seconds,
+            peakDbfs: a.peakDbfs,
+            rmsDbfs: a.rmsDbfs,
+            lufsEstimate: a.lufsEstimate,
+            clippedSamples: a.clippedSamples,
+            bands: a.bands,
+            loudestSecond: loudest,
+            quietestSecond: quietest,
+            sentence: `${a.track.title}: peaks at ${a.peakDbfs} dBFS, average ${a.rmsDbfs} dBFS (about ${a.lufsEstimate} LUFS), ${a.clippedSamples} clipped samples; the loudest second is ${loudest?.t}s, the quietest ${quietest?.t}s.`,
+          }
+        }, exec.signal),
+    }),
+
+    defineTool({
+      name: 'daw_move_section',
+      description: 'Move a section along the timeline by a number of bars (positive later, negative earlier), taking the clips that start inside it. The section keeps its length; a negative move stops at bar 1.',
+      parameters: {
+        project: { type: 'integer', required: true, description: 'The project id.' },
+        section: { type: 'string', required: true, description: 'The section id from daw_sections.' },
+        bars: { type: 'integer', required: true, description: 'How many bars to move it (can be negative).' },
+      },
+      output,
+      execute: (args, exec) =>
+        withEngine(async (url) => {
+          const current = await dawJson<{ id: number; name: string; data?: Record<string, unknown> }>(url, `/api/projects/${String(args.project)}`, { signal: exec.signal })
+          const data = current.data ?? {}
+          const bpm = typeof data.bpm === 'number' && data.bpm > 0 ? data.bpm : 120
+          const barSec = (60 / bpm) * 4
+          const delta = Math.round(Number(args.bars)) * barSec
+          const sections = Array.isArray(data.sections) ? (data.sections as Array<Record<string, unknown>>) : []
+          const target = sections.find((section) => String(section.id) === String(args.section))
+          if (!target) throw new Error('no section with that id; daw_sections lists them')
+          const start = Number(target.startSec ?? 0)
+          const end = Number(target.endSec ?? 0)
+          const shift = Math.max(delta, -start)
+          target.startSec = start + shift
+          target.endSec = end + shift
+          const lanes = Array.isArray(data.lanes) ? (data.lanes as Array<Record<string, unknown>>) : []
+          for (const lane of lanes) {
+            const clips = Array.isArray(lane.clips) ? (lane.clips as Array<Record<string, unknown>>) : []
+            for (const clip of clips) {
+              const at = Number(clip.timelineStart ?? 0)
+              if (at >= start && at < end) clip.timelineStart = Math.max(0, at + shift)
+            }
+          }
+          const saved = await dawJson(url, `/api/projects/${String(args.project)}`, {
+            method: 'PUT',
+            body: { data: { ...data, lanes, sections } },
+            signal: exec.signal,
+          })
+          return { id: (saved as { id: number }).id, movedBars: Math.round(shift / barSec), sections: sectionsOf(saved as { data?: Record<string, unknown> }) }
+        }, exec.signal),
+    }),
   ]
 }
 

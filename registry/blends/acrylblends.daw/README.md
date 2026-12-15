@@ -59,7 +59,7 @@ A GPU is strongly recommended (CUDA or Apple Metal); the header shows what is fr
 
 * **Create** — one prompt, or lyrics and a style. Pick the engine, length, takes and tempo; the queue runs locally and the takes land in the library.
 * **Library** — every track: generated, uploaded, from the editor. Favourites, collections, tags, search, trash.
-* **Editor** — a multitrack timeline with **sections** (Intro, Verse, Chorus) that name the parts of a song and loop on a click; cut, trim, split, duplicate and erase clips; snap, loop, tempo, warp; stems; the AI arranger writes new parts into the project; a channel strip and a master with EQ, compressor, filter, drive, chorus, delay, reverb and bitcrush; export WAV/MP3 and stems.
+* **Editor** — a multitrack timeline with **sections** (Intro, Verse, Chorus) that name the parts of a song and loop on a click; cut, trim, split, duplicate and erase clips; snap, loop, tempo, warp; stems; the AI arranger writes new parts into the project; a channel strip and a master with EQ, compressor, filter, drive, chorus, delay, reverb and bitcrush, and **channel presets**; export WAV/MP3 and stems.
 * **Notes** — the score YuE2 and ACE Music sing, editable, exported as MIDI or MusicXML.
 * **Models and settings** — what is installed, what is downloading, downloads and deletions, the assistant's model, the interface language.
 
@@ -69,7 +69,7 @@ The app is built to be driven, and the agent lives in the ACRYL frame, not in th
 
 What the chat gets is the studio:
 
-* **tools** — `daw_status`, `daw_projects`, `daw_project`, `daw_create_project`, `daw_rename_project`, `daw_tracks`, `daw_jobs`, `daw_generate`, `daw_sketch`, `daw_set_tempo`, `daw_open_editor`, `daw_sections`, `daw_add_section`, `daw_set_section`: read the engine, create, rename, retune and open arrangements, search the library, watch the queue, submit an ACE-Step request, write a whole arrangement from one sentence (no model needed), and name, add and move the sections of a song;
+* **tools** — `daw_status`, `daw_projects`, `daw_project`, `daw_create_project`, `daw_rename_project`, `daw_tracks`, `daw_jobs`, `daw_generate`, `daw_sketch`, `daw_set_tempo`, `daw_open_editor`, `daw_sections`, `daw_add_section`, `daw_set_section`, `daw_move_section`, `daw_analyse`: read the engine, create, rename, retune and open arrangements, search the library, watch the queue, submit an ACE-Step request, write a whole arrangement from one sentence (no model needed), name, add and move the sections of a song, and measure a render (peak, RMS, loudness, bands) to describe it.
 * **the door** — `.acryl/bin/acryl look`, `act`, `frame` and `window`, which read the open page as text and click, type, navigate, play and switch the frame like a person. The same verbs are tools in the chat (`door_look`, `door_act`), so "press play" works;
 * **the canvas picker** — Select in the frame bar turns a click on the studio into a "Selected: …" chip the next message carries.
 

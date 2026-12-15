@@ -23,7 +23,9 @@ Two themes and a system default (`data-theme="dark" | "light"`, absent = system)
 
 ## Shape and depth
 
-- Radius: 8 px on controls, 10–12 px on panels. Borders 1 px at `--color-border`; separation comes from tone, not shadow.
+- Radius: **3 / 5 / 6 / 8 / 10 / 12 px** (`sm … 3xl`), 6 px on controls, 8 px on panels. GarageBand-sized corners: a key, not a card.
+- **Segmented controls** (`.seg`): one frame, 1 px dividers, the active segment filled with the signal colour and near-black text. Toggles that stand alone use `.tg` and fill when on. No pills, no glow.
+- Borders 1 px at `--color-border`; separation comes from tone, not shadow.
 - Shadow only on popovers and modals. No inner glow, no frosted glass except the header's 90% backdrop.
 - Icons: stroke 1.8–2, 16–18 px, monochrome `currentColor`; never emoji.
 
