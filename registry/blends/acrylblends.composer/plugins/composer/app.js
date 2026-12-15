@@ -809,6 +809,16 @@ function wire() {
     if (key) playChord(key.triads[0].numbers)
   })
   $('stop-prog').addEventListener('click', () => stopBacking())
+  $('chart-go').addEventListener('click', () => readChart())
+  $('chart-play').addEventListener('click', async () => {
+    if (state.chart === undefined || state.chart === null) await readChart()
+    playSong()
+  })
+  $('chart-roadmap').addEventListener('click', (event) => {
+    const section = event.target.closest('[data-goto]')
+    if (section) playSong(section.dataset.goto)
+  })
+
   $('hook-go').addEventListener('click', () => generateHooks())
   $('lyric').addEventListener('keydown', (event) => {
     if (event.key === 'Enter') generateHooks()
@@ -1074,6 +1084,107 @@ function keepHook(index) {
   if (state.progression.length > 0) startBacking(state.loop)
 }
 
+// ---------------------------------------------------------------------------------------------------------------
+// Screens
+// ---------------------------------------------------------------------------------------------------------------
+
+const SCREENS = ['compose', 'identify', 'hook', 'chart', 'pack']
+
+function showScreen(name) {
+  const screen = SCREENS.includes(name) ? name : 'compose'
+  for (const section of document.querySelectorAll('.screen')) section.classList.toggle('on', section.dataset.screen === screen)
+  for (const link of document.querySelectorAll('#screens a')) link.classList.toggle('on', link.dataset.screen === screen)
+  if (screen === 'pack') loadPack()
+}
+
+function route() {
+  const name = location.hash.replace(/^#\/?/, '') || 'compose'
+  showScreen(name)
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// A chart: sections of bars, played as a song
+// ---------------------------------------------------------------------------------------------------------------
+
+async function readChart() {
+  const chart = $('chart-input').value
+  const response = await fetch(`${BASE}/harmony/chart`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ chart }),
+  })
+  const data = await response.json().catch(() => ({}))
+  if (!response.ok) {
+    $('chart-count').textContent = `\u00b7 ${data.error ?? 'cannot read that chart'}`
+    return
+  }
+  state.chart = data
+  renderRoadmap()
+  return data
+}
+
+function renderRoadmap() {
+  const chart = state.chart
+  if (!chart) return
+  $('chart-count').textContent = `\u00b7 ${chart.sections.length} sections \u00b7 ${chart.bars} bars`
+  $('chart-roadmap').innerHTML = chart.sections
+    .map(
+      (section) => `<div class="section" data-goto="${section.label}">
+        <strong>${section.label}</strong>
+        <span>${section.bars.length} bars</span><br>
+        <span class="muted">${section.bars.map((bar) => bar.text).join(' | ').slice(0, 46)}</span>
+      </div>`,
+    )
+    .join('')
+}
+
+/** Play every bar of the chart, in order, at the tempo and with the style's kit. */
+function playSong(fromLabel = null) {
+  const chart = state.chart
+  if (!chart || chart.sections.length === 0) return
+  stopBacking()
+  const context = actx()
+  const beat = 60 / clampBpm(state.bpm)
+  const barLength = beat * 4
+  const style = styleById(state.style)
+  const t0 = context.currentTime + 0.15
+  let at = t0
+  let barNumber = 0
+  const items = []
+  let started = fromLabel === null
+
+  for (const section of chart.sections) {
+    if (!started && section.label !== fromLabel) continue
+    started = true
+    for (const bar of section.bars) {
+      const events = barEvents(style, barNumber)
+      const slots = bar.chords.length === 2 ? [0, 2] : [0]
+      slots.forEach((offset, index) => {
+        const chord = bar.chords[index]
+        if (!chord) return
+        const length = bar.chords.length === 2 ? 2 : 4
+        for (const n of chord.numbers) {
+          voice(context, midiOf(n) + state.transpose, at + offset * beat, length * beat * 0.95, 0.3)
+          items.push({ lane: laneOf(n - 1 + state.transpose), start: at + offset * beat - t0, duration: length * beat * 0.95 })
+        }
+        voice(context, midiOf(chord.numbers[0]) - 12 + state.transpose, at + offset * beat, length * beat * 0.95, 0.4)
+      })
+      for (const offset of events.kick) drumHit(context, 'kick', at + offset * beat)
+      for (const offset of events.snare) drumHit(context, 'snare', at + offset * beat)
+      for (const offset of events.hat) drumHit(context, 'hat', at + offset * beat, 0.6)
+      if (state.metronome) for (let b = 0; b < 4; b++) clickAt(context, at + b * beat, b === 0)
+      at += barLength
+      barNumber += 1
+    }
+  }
+
+  beginRoll(items, `song \u00b7 ${barNumber} bars`, 0.15)
+  const end = at - context.currentTime
+  backing = setInterval(() => {
+    if (context.currentTime - t0 > end + 0.4) stopBacking()
+  }, 250)
+}
+
 function start() {
   try {
     state.progression = JSON.parse(localStorage.getItem('composer.progression') ?? '[]')
@@ -1091,6 +1202,8 @@ function start() {
   renderProgression()
   refresh()
   drawRoll()
+  route()
+  addEventListener('hashchange', route)
   watchCommands()
 }
 

@@ -6,6 +6,7 @@
  */
 import { Acryl } from '@acryldev/blends'
 import { type N, SCALES, toNumber } from './engine.ts'
+import { parseChart } from './chart.ts'
 import { type Harmony, INTERVAL_NAMES } from './index.ts'
 
 /** A number from a query string, or `undefined` when it is not one of 1–12. */
@@ -152,6 +153,21 @@ export function harmonyApi(harmony: Harmony): Acryl {
       const wanted = nums(c.req.query('numbers'))
       if (wanted === null) return bad(c, 'give numbers (1–12) or chords (symbols)')
       return c.json({ numbers: wanted, keys: harmony.keysFor(wanted) })
+    })
+    .post('/chart', async (c) => {
+      const body = (await c.req.json().catch(() => ({}))) as { chart?: unknown }
+      const parsed = parseChart(typeof body.chart === 'string' ? body.chart : '')
+      return c.json({
+        bars: parsed.bars,
+        sections: parsed.sections.map((section) => ({
+          label: section.label,
+          bars: section.bars.map((bar) => ({
+            text: bar.text,
+            repeat: bar.repeat,
+            chords: bar.chords.map((chord) => ({ symbol: chord.symbol, numbers: chord.numbers })),
+          })),
+        })),
+      })
     })
     .get('/circle', (c) => {
       const root = num(c.req.query('root')) ?? 1

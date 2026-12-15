@@ -77,13 +77,13 @@ body {
   color: var(--muted);
 }
 
-.grid {
+.grid-table {
   width: 100%;
   border-collapse: collapse;
   font-size: 13px;
 }
 
-.grid th {
+.grid-table th {
   text-align: left;
   color: var(--muted);
   font-weight: 600;
@@ -93,7 +93,7 @@ body {
   padding: 4px 6px;
 }
 
-.grid td {
+.grid-table td {
   padding: 4px 6px;
   border-top: 1px solid var(--border);
   vertical-align: middle;
@@ -483,4 +483,154 @@ button.rec.on {
   height: 30px;
   border-radius: 7px;
   display: block;
+}
+
+/* The shell: a rail of screens on the left, the screen in the middle, the transport under both. */
+.shell {
+  display: grid;
+  grid-template-columns: 196px minmax(0, 1fr);
+  min-height: calc(100vh - 58px);
+}
+
+.side {
+  border-right: 1px solid var(--border);
+  padding: 14px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  position: sticky;
+  top: 0;
+  height: calc(100vh - 58px);
+}
+
+.side-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  color: var(--fg);
+  text-decoration: none;
+  font-size: 14px;
+}
+
+#screens {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+#screens a {
+  padding: 8px 10px;
+  border-radius: 7px;
+  color: var(--muted);
+  text-decoration: none;
+  font-size: 14px;
+}
+
+#screens a:hover {
+  background: var(--surface);
+  color: var(--fg);
+}
+
+#screens a.on {
+  background: color-mix(in srgb, var(--accent) 16%, var(--surface));
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.side-docs {
+  margin-top: auto;
+  color: var(--muted);
+  text-decoration: none;
+  font-size: 13px;
+}
+
+#screens-main {
+  padding: 18px 22px 90px;
+  min-width: 0;
+}
+
+.screen {
+  display: none;
+}
+
+.screen.on {
+  display: block;
+}
+
+.screen-head h1 {
+  font-size: 22px;
+  margin: 2px 0 2px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(330px, 1fr));
+  gap: 14px;
+  margin-top: 14px;
+}
+
+.transport {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 58px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 16px;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  z-index: 20;
+  overflow-x: auto;
+}
+
+.transport .primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--bg);
+  font-weight: 600;
+  min-width: 64px;
+}
+
+.roadmap {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+
+.roadmap .section {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 10px;
+  min-width: 132px;
+  background: var(--bg);
+  cursor: pointer;
+}
+
+.roadmap .section strong {
+  display: block;
+  font-size: 11px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.roadmap .section span {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  color: var(--fg);
+}
+
+textarea {
+  width: 100%;
+  font: 13px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace;
+  background: var(--bg);
+  color: var(--fg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px;
+  resize: vertical;
 }

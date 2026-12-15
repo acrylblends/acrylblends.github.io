@@ -2,68 +2,23 @@
   "screens": [
     {
       "file": "screenshot.png",
-      "caption": "The wheel, the key, the pack and the roll on one screen: 1 = C … 12 = B, sharps only"
+      "caption": "Compose: the wheel, the key, the progression and the roll"
     },
     {
-      "file": "roll.png",
-      "caption": "A file from the pack: notes fall onto the number they belong to, and the keys light while they sound"
-    },
-    {
-      "file": "key.png",
-      "caption": "Key 4 (D#/Eb): the scale in numbers, and its chords with Roman numerals and root-relative numbers"
-    },
-    {
-      "file": "modes.png",
-      "caption": "The seven modes on that root, each with the key it belongs to"
-    },
-    {
-      "file": "pack.png",
-      "caption": "The Unison pack searched by shape: the same chord in every key, auditioned and added to the progression"
-    },
-    {
-      "file": "scales.png",
-      "caption": "Scales for a chord: 11 3 6 9 gives 40 scales, the chord's own root first"
-    },
-    {
-      "file": "progression.png",
-      "caption": "A progression built from the key: played, cleared, exported as a MIDI file"
-    },
-    {
-      "file": "drop.png",
-      "caption": "Drop any MIDI file: its notes as numbers, and the scales that fit them"
-    },
-    {
-      "file": "moods.png",
-      "caption": "A mood sets the mode, the tempo and the progression — here Sad: Aeolian at 72, i–VI–iv–v"
+      "file": "chart.png",
+      "caption": "Chart: a pasted chart becomes sections and bars, and plays as a song"
     },
     {
       "file": "identify.png",
-      "caption": "Pick notes on the twelve keys: the chord is named and the keys are ranked, with Roman numerals"
-    },
-    {
-      "file": "arrange.png",
-      "caption": "Edit the progression: move, duplicate, remove, borrow bVI, add a bass, record a melody"
-    },
-    {
-      "file": "style.png",
-      "caption": "A rhythm section from a style: pop, ballad or drive, with a fill every fourth bar"
-    },
-    {
-      "file": "sketch.png",
-      "caption": "One sentence to the agent — “dark 8-bar verse” — and the page has a section: key, tempo, style, chords with a borrowed bVI, and a motif"
-    },
-    {
-      "file": "docs.png",
-      "caption": "The documentation portal: every function, a sidebar, and fuzzy search"
+      "caption": "Identify: a chord and the keys it fits, from numbers or chord symbols"
     },
     {
       "file": "hook.png",
-      "caption": "Hook lab: the syllables of a lyric set the rhythm, the key turns degrees into numbers, four takes to choose from"
+      "caption": "Hook: the syllables of a lyric set the rhythm, four takes to keep"
     },
     {
-      "file": "demo.mp4",
-      "poster": "roll.png",
-      "caption": "A pass through a key: hear its chord and its scale, then a file from the pack falling onto the numbers"
+      "file": "pack.png",
+      "caption": "Pack: the Unison chord pack, searched by shape"
     }
   ]
 }
