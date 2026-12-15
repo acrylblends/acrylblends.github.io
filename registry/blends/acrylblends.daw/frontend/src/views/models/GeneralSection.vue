@@ -9,6 +9,7 @@ import { useCoversStore } from '../../stores/covers'
 import { DOWNLOAD_FORMATS, downloadFormat, setDownloadFormat } from '../../composables/useTrackDownload'
 import { LOCALES, setLocale, type LocaleCode } from '../../i18n'
 import GearIcon from '../../components/shared/icons/GearIcon.vue'
+import { setTheme, themeChoice, type ThemeChoice } from '../../theme'
 
 const { t, locale } = useI18n()
 const settings = useSettingsStore()
@@ -36,6 +37,13 @@ async function pickLocale(code: string) {
   await setLocale(c)
   locale.value = c
 }
+
+// ---- the theme: System, Dark or Light (the one control the instrument's look needs) ----
+const THEMES: { id: ThemeChoice; label: string }[] = [
+  { id: 'system', label: 'themeSystem' },
+  { id: 'dark', label: 'themeDark' },
+  { id: 'light', label: 'themeLight' },
+]
 
 const SWITCH = 'inline-flex h-7 shrink-0 items-center rounded-full px-0.5 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-accent1'
 </script>
@@ -119,6 +127,22 @@ const SWITCH = 'inline-flex h-7 shrink-0 items-center rounded-full px-0.5 disabl
         >
           <option v-for="l in LOCALES" :key="l.code" :value="l.code">{{ l.name }}</option>
         </select>
+      </div>
+      <!-- the theme: system, dark or light; applied before the next paint and remembered here -->
+      <div class="grid gap-2 py-4 sm:grid-cols-[14rem_minmax(0,1fr)] sm:gap-6">
+        <div>
+          <span class="text-sm font-medium text-text">{{ t('models.general.theme') }}</span>
+          <p class="mt-0.5 text-xs leading-relaxed text-text-dim">{{ t('models.general.themeHint') }}</p>
+        </div>
+        <div class="flex flex-wrap gap-2 self-start" role="radiogroup" :aria-label="t('models.general.theme')">
+          <button
+            v-for="option in THEMES" :key="option.id" type="button" role="radio"
+            :aria-checked="themeChoice === option.id"
+            class="rounded-lg border px-3 py-2 text-sm transition-colors"
+            :class="themeChoice === option.id ? 'border-accent1/70 bg-accent1/10 text-text' : 'border-border text-text-dim hover:bg-panel-2'"
+            @click="setTheme(option.id)"
+          >{{ t(`models.general.${option.label}`) }}</button>
+        </div>
       </div>
     </div>
   </section>

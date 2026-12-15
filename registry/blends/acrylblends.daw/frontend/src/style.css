@@ -24,40 +24,88 @@
  * purple=running, green=done, red=failed, gray=cancelled).
  */
 @theme {
-  --color-bg: #0f0f14;
-  --color-panel: #1a1a22;
-  --color-panel-2: #20202b;
-  --color-border: #2e2e3a;
-  /* Range-slider track: the border tone is ~1.2:1 against the panels, this is ~3:1. */
-  --color-slider-track: #6b6b82;
-  --color-text: #e4e4ec;
-  --color-text-dim: #9a9aab;
-  --color-accent1: #a855f7;
-  --color-accent2: #ec4899;
-  /* Plain accent, a light text color: the clip M/S/W toggles and the unsaved
-   * dot (text-accent, bg-accent/20). Without this token those classes
-   * generate no CSS at all. Lighter than accent1 so small text stays above
-   * 4.5:1 on panel, panel-2, the clip header and its own /20 tint, where
-   * accent1 drops to about 3:1. Too light for a fill behind white text. */
-  --color-accent: #d8b4fe;
-  /* Fills behind white text (filled buttons, the accent gradient): white on accent1 is 3.96:1 and on accent2
-   * 3.53:1, under AA's 4.5:1. These darker ones give 5.38:1 (#9333ea) and 4.60:1 (#db2777). accent1/accent2
-   * stay for text, borders, lights and the waveform. */
-  --color-accent1-strong: #9333ea;
-  --color-accent2-strong: #db2777;
-  /* Accent-coloured text such as a link: accent1 is 4.37:1 on the panel; this one is 5.82:1 on the page (#0f0f14),
-   * 5.27:1 on the panel (#1a1a22) and 4.91:1 on panel-2 (#20202b). */
-  --color-accent1-text: #b46bf8;
-  --color-status-queued: #eab308;
-  --color-status-running: #38bdf8;
-  --color-status-done: #22c55e;
-  --color-status-failed: #ef4444;
-  --color-status-cancelled: #6b7280;
+  /* An instrument, not a demo: warm graphite surfaces, one amber signal colour, and the instrument conventions
+     for play (green) and record (red). No violet, no gradient in the chrome — the logo keeps its own. */
+  --color-bg: #121110;
+  --color-panel: #1a1816;
+  --color-panel-2: #221f1c;
+  --color-border: #36322c;
+  /* Range-slider track: visible against the panels without becoming a control itself. */
+  --color-slider-track: #7a7267;
+  --color-text: #f2ede4;
+  --color-text-dim: #a9a196;
+  --color-accent1: #e0a252;
+  --color-accent2: #6f9b6a;
+  /* Plain accent, light enough for small text on any panel. */
+  --color-accent: #f0c283;
+  /* Fills behind white text: white on amber is unreadable, so the strong tone is dark amber (5.4:1 with white). */
+  --color-accent1-strong: #9a5b12;
+  --color-accent2-strong: #4e7a55;
+  /* Accent-coloured text such as a link. */
+  --color-accent1-text: #e8b26a;
+  --color-status-queued: #d9a441;
+  --color-status-running: #5aa7d6;
+  --color-status-done: #5aa06b;
+  --color-status-failed: #d2624f;
+  --color-status-cancelled: #7d766b;
 }
 
 html {
   color-scheme: dark;
 }
+
+/*
+ * Themes. The app is an instrument first, so the palette is warm graphite and paper rather than blue-black and
+ * neon: surfaces are neutral, the chrome carries one flat accent, and the only gradient left is the logo.
+ * `data-theme` is set before paint (see src/theme.ts): "dark", "light", or absent for the system's choice.
+ */
+html[data-theme='light'] {
+  color-scheme: light;
+  --color-bg: #f5f2ea;
+  --color-panel: #fffcf5;
+  --color-panel-2: #ece7dc;
+  --color-border: #d6cfc2;
+  --color-slider-track: #a89f90;
+  --color-text: #1f1c17;
+  --color-text-dim: #5d574c;
+  --color-accent1: #a5650f;
+  --color-accent2: #4e7a55;
+  --color-accent: #8a5410;
+  --color-accent1-strong: #8a5410;
+  --color-accent2-strong: #3d6647;
+  --color-accent1-text: #8a5410;
+  --color-status-queued: #8a6510;
+  --color-status-running: #125e84;
+  --color-status-done: #2f6b3c;
+  --color-status-failed: #a5311f;
+  --color-status-cancelled: #6b655b;
+}
+
+/* The system's choice when the person has not picked one: the same light palette, applied by the media query. */
+@media (prefers-color-scheme: light) {
+  html:not([data-theme='dark']) {
+    color-scheme: light;
+    --color-bg: #f5f2ea;
+    --color-panel: #fffcf5;
+    --color-panel-2: #ece7dc;
+    --color-border: #d6cfc2;
+    --color-slider-track: #a89f90;
+    --color-text: #1f1c17;
+    --color-text-dim: #5d574c;
+    --color-accent1: #a5650f;
+    --color-accent2: #4e7a55;
+    --color-accent: #8a5410;
+    --color-accent1-strong: #8a5410;
+    --color-accent2-strong: #3d6647;
+    --color-accent1-text: #8a5410;
+    --color-status-queued: #8a6510;
+    --color-status-running: #125e84;
+    --color-status-done: #2f6b3c;
+    --color-status-failed: #a5311f;
+    --color-status-cancelled: #6b655b;
+  }
+}
+
 
 body {
   margin: 0;
@@ -68,16 +116,16 @@ body {
 
 /* Chinese, Japanese, Korean: the regional font first, so each gets its own glyph forms. */
 html:lang(zh-CN) body {
-  font-family: 'Inter', system-ui, 'Microsoft YaHei UI', 'PingFang SC', 'Noto Sans CJK SC', sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Microsoft YaHei UI', 'PingFang SC', 'Noto Sans CJK SC', sans-serif;
 }
 html:lang(zh-TW) body {
-  font-family: 'Inter', system-ui, 'Microsoft JhengHei UI', 'PingFang TC', 'Noto Sans CJK TC', sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Microsoft JhengHei UI', 'PingFang TC', 'Noto Sans CJK TC', sans-serif;
 }
 html:lang(ja) body {
-  font-family: 'Inter', system-ui, 'Hiragino Sans', 'Yu Gothic UI', 'Meiryo', 'Noto Sans CJK JP', sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Hiragino Sans', 'Yu Gothic UI', 'Meiryo', 'Noto Sans CJK JP', sans-serif;
 }
 html:lang(ko) body {
-  font-family: 'Inter', system-ui, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans CJK KR', sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans CJK KR', sans-serif;
 }
 
 #app {
@@ -94,9 +142,11 @@ button:not(:disabled) {
   cursor: pointer;
 }
 
-/* The strong tones: the gradient is mostly a fill behind white text (Create, the play buttons, the logo tile). */
+/* A flat fill behind white text. It used to be a purple→pink gradient, which is the house style of every AI demo
+   and is what made the app read as one; the instrument keeps a single, quiet accent. The logo keeps its gradient. */
 .accent-gradient {
-  background-image: linear-gradient(135deg, var(--color-accent1-strong), var(--color-accent2-strong));
+  background-image: none;
+  background-color: var(--color-accent1-strong);
 }
 
 /* Page fade transition */

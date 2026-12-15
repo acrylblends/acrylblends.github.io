@@ -11,53 +11,53 @@ export interface TrackColorTheme {
 
 export const TRACK_COLORS: TrackColorTheme[] = [
   {
-    id: 'purple', name: 'Purple', baseHex: '#a855f7',
-    rmsLight: 'rgba(192, 132, 252, 0.9)', rmsMain: 'rgba(168, 85, 247, 0.95)', rmsDark: 'rgba(126, 34, 206, 0.5)',
-    peakLight: 'rgba(216, 180, 254, 0.35)', peakMain: 'rgba(168, 85, 247, 0.4)'
+    id: 'purple', name: 'Plum', baseHex: '#8a6b8f',
+    rmsLight: 'rgba(170, 148, 174, 0.9)', rmsMain: 'rgba(138, 107, 143, 0.95)', rmsDark: 'rgba(89, 69, 92, 0.5)',
+    peakLight: 'rgba(190, 173, 193, 0.35)', peakMain: 'rgba(138, 107, 143, 0.4)'
   },
   {
-    id: 'blue', name: 'Blue', baseHex: '#3b82f6',
-    rmsLight: 'rgba(96, 165, 250, 0.9)', rmsMain: 'rgba(59, 130, 246, 0.95)', rmsDark: 'rgba(29, 78, 216, 0.5)',
-    peakLight: 'rgba(147, 197, 253, 0.35)', peakMain: 'rgba(59, 130, 246, 0.4)'
+    id: 'blue', name: 'Steel', baseHex: '#4f7396',
+    rmsLight: 'rgba(128, 154, 179, 0.9)', rmsMain: 'rgba(79, 115, 150, 0.95)', rmsDark: 'rgba(51, 74, 97, 0.5)',
+    peakLight: 'rgba(158, 178, 197, 0.35)', peakMain: 'rgba(79, 115, 150, 0.4)'
   },
   {
-    id: 'cyan', name: 'Cyan', baseHex: '#06b6d4',
-    rmsLight: 'rgba(34, 211, 238, 0.9)', rmsMain: 'rgba(6, 182, 212, 0.95)', rmsDark: 'rgba(14, 116, 144, 0.5)',
-    peakLight: 'rgba(103, 232, 249, 0.35)', peakMain: 'rgba(6, 182, 212, 0.4)'
+    id: 'cyan', name: 'Teal', baseHex: '#4d8f96',
+    rmsLight: 'rgba(126, 174, 179, 0.9)', rmsMain: 'rgba(77, 143, 150, 0.95)', rmsDark: 'rgba(50, 92, 97, 0.5)',
+    peakLight: 'rgba(157, 193, 197, 0.35)', peakMain: 'rgba(77, 143, 150, 0.4)'
   },
   {
-    id: 'emerald', name: 'Emerald', baseHex: '#10b981',
-    rmsLight: 'rgba(52, 211, 153, 0.9)', rmsMain: 'rgba(16, 185, 129, 0.95)', rmsDark: 'rgba(4, 120, 87, 0.5)',
-    peakLight: 'rgba(110, 231, 183, 0.35)', peakMain: 'rgba(16, 185, 129, 0.4)'
+    id: 'emerald', name: 'Moss', baseHex: '#5c8c62',
+    rmsLight: 'rgba(137, 172, 141, 0.9)', rmsMain: 'rgba(92, 140, 98, 0.95)', rmsDark: 'rgba(59, 91, 63, 0.5)',
+    peakLight: 'rgba(165, 191, 168, 0.35)', peakMain: 'rgba(92, 140, 98, 0.4)'
   },
   {
-    id: 'green', name: 'Green', baseHex: '#22c55e',
-    rmsLight: 'rgba(74, 222, 128, 0.9)', rmsMain: 'rgba(34, 197, 94, 0.95)', rmsDark: 'rgba(21, 128, 61, 0.5)',
-    peakLight: 'rgba(134, 239, 172, 0.35)', peakMain: 'rgba(34, 197, 94, 0.4)'
+    id: 'green', name: 'Olive', baseHex: '#7d8f4f',
+    rmsLight: 'rgba(161, 174, 128, 0.9)', rmsMain: 'rgba(125, 143, 79, 0.95)', rmsDark: 'rgba(81, 92, 51, 0.5)',
+    peakLight: 'rgba(183, 193, 158, 0.35)', peakMain: 'rgba(125, 143, 79, 0.4)'
   },
   {
-    id: 'yellow', name: 'Yellow', baseHex: '#eab308',
-    rmsLight: 'rgba(250, 204, 21, 0.9)', rmsMain: 'rgba(234, 179, 8, 0.95)', rmsDark: 'rgba(161, 98, 7, 0.5)',
-    peakLight: 'rgba(253, 224, 71, 0.35)', peakMain: 'rgba(234, 179, 8, 0.4)'
+    id: 'yellow', name: 'Brass', baseHex: '#b08a3e',
+    rmsLight: 'rgba(198, 170, 116, 0.9)', rmsMain: 'rgba(176, 138, 62, 0.95)', rmsDark: 'rgba(114, 89, 40, 0.5)',
+    peakLight: 'rgba(211, 190, 148, 0.35)', peakMain: 'rgba(176, 138, 62, 0.4)'
   },
   {
-    id: 'orange', name: 'Orange', baseHex: '#f97316',
-    rmsLight: 'rgba(251, 146, 60, 0.9)', rmsMain: 'rgba(249, 115, 22, 0.95)', rmsDark: 'rgba(194, 65, 12, 0.5)',
-    peakLight: 'rgba(253, 186, 116, 0.35)', peakMain: 'rgba(249, 115, 22, 0.4)'
+    id: 'orange', name: 'Clay', baseHex: '#b06a4e',
+    rmsLight: 'rgba(198, 147, 127, 0.9)', rmsMain: 'rgba(176, 106, 78, 0.95)', rmsDark: 'rgba(114, 68, 50, 0.5)',
+    peakLight: 'rgba(211, 173, 157, 0.35)', peakMain: 'rgba(176, 106, 78, 0.4)'
   },
   {
-    id: 'red', name: 'Red', baseHex: '#ef4444',
-    rmsLight: 'rgba(248, 113, 113, 0.9)', rmsMain: 'rgba(239, 68, 68, 0.95)', rmsDark: 'rgba(185, 28, 28, 0.5)',
-    peakLight: 'rgba(252, 165, 165, 0.35)', peakMain: 'rgba(239, 68, 68, 0.4)'
+    id: 'red', name: 'Rust', baseHex: '#a85747',
+    rmsLight: 'rgba(192, 134, 122, 0.9)', rmsMain: 'rgba(168, 87, 71, 0.95)', rmsDark: 'rgba(109, 56, 46, 0.5)',
+    peakLight: 'rgba(207, 162, 153, 0.35)', peakMain: 'rgba(168, 87, 71, 0.4)'
   },
   {
-    id: 'pink', name: 'Pink', baseHex: '#ec4899',
-    rmsLight: 'rgba(244, 114, 182, 0.9)', rmsMain: 'rgba(236, 72, 153, 0.95)', rmsDark: 'rgba(190, 24, 93, 0.5)',
-    peakLight: 'rgba(249, 168, 212, 0.35)', peakMain: 'rgba(236, 72, 153, 0.4)'
+    id: 'pink', name: 'Rose', baseHex: '#a87a72',
+    rmsLight: 'rgba(192, 159, 153, 0.9)', rmsMain: 'rgba(168, 122, 114, 0.95)', rmsDark: 'rgba(109, 79, 74, 0.5)',
+    peakLight: 'rgba(207, 181, 177, 0.35)', peakMain: 'rgba(168, 122, 114, 0.4)'
   },
   {
-    id: 'slate', name: 'Slate', baseHex: '#64748b',
-    rmsLight: 'rgba(148, 163, 184, 0.9)', rmsMain: 'rgba(100, 116, 139, 0.95)', rmsDark: 'rgba(51, 65, 85, 0.5)',
-    peakLight: 'rgba(203, 213, 225, 0.35)', peakMain: 'rgba(100, 116, 139, 0.4)'
+    id: 'slate', name: 'Slate', baseHex: '#6b7580',
+    rmsLight: 'rgba(148, 155, 163, 0.9)', rmsMain: 'rgba(107, 117, 128, 0.95)', rmsDark: 'rgba(69, 76, 83, 0.5)',
+    peakLight: 'rgba(173, 179, 185, 0.35)', peakMain: 'rgba(107, 117, 128, 0.4)'
   }
 ]
