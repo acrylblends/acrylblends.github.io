@@ -9,6 +9,7 @@ import { createPiano } from './piano.js'
 import { barLength, beatSeconds, faderGain, loopRange, signatureOf, tapTempo } from './session.js'
 import { voicingsFor } from './voicings.js'
 import { substitutions } from './reharmonize.js'
+import { harmonize } from './harmonize.js'
 
 const BASE = window.__BASE__ ?? ''
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
@@ -528,10 +529,10 @@ function startBacking(loop) {
   }
   const startAt = next
 
-  const items = chords.flatMap((numbers, i) =>
+  const items = played.flatMap((numbers, i) =>
     numbers.map((n) => ({ lane: laneOf(n - 1 + state.transpose), start: i * bar, duration: bar * 0.9 })),
   )
-  beginRoll(items, `progression · ${chords.length} chords`, 0.12)
+  beginRoll(items, `progression · ${played.length} chords`, 0.12)
 
   const style = styleById(state.style)
   let barNumber = 0
@@ -638,7 +639,7 @@ function renderProgression() {
   $('prog-count').textContent = state.progression.length === 0 ? '\u00b7 empty' : `\u00b7 ${state.progression.length}`
   $('progression').innerHTML = state.progression
     .map(
-      (item, index) => `<span class="chip static"><strong>${item.label}</strong> <span class="mono muted">${item.numbers.join(' ')}</span>
+      (item, index) => `<span class="chip static"><strong>${item.label ?? item.numbers.map((n) => nameOf(n)).join(' ')}</strong> <span class="mono muted">${item.numbers.join(' ')}</span>
         <button type="button" class="x" data-left="${index}" aria-label="move left">\u2039</button>
         <button type="button" class="x" data-right="${index}" aria-label="move right">\u203a</button>
         <button type="button" class="x" data-dup="${index}" aria-label="duplicate">\u29c9</button>
@@ -923,6 +924,15 @@ function wire() {
     if (row) selectChord(Number(row.dataset.select))
   })
 
+  // Document-level, so it also works for markup rendered after wire() ran.
+  document.addEventListener('click', (event) => {
+    const button = event.target.closest('button[data-use-harmony]')
+    if (!button || !Array.isArray(state.harmony)) return
+    state.progression = state.harmony.map((line) => ({ numbers: line.chord, root: line.chord[0] }))
+    refresh()
+    startBacking(true)
+  })
+
   $('chart-go').addEventListener('click', () => readChart())
   $('chart-play').addEventListener('click', async () => {
     if (state.chart === undefined || state.chart === null) await readChart()
@@ -1073,6 +1083,16 @@ function wire() {
       renderProgression()
     }
     if (target.dataset.notes) playChord(target.dataset.notes.split(',').map(Number), 'voicing')
+    if (target.dataset.harmonize !== undefined) harmonizeTake(Number(target.dataset.harmonize))
+    if (target.dataset.harmony !== undefined) {
+      const line = state.harmony?.[Number(target.dataset.harmony)]
+      if (line) playChord(line.chord.map((n) => midiOf(n) + state.transpose), 'harmony')
+    }
+    if (target.id === 'use-harmony' && Array.isArray(state.harmony)) {
+      state.progression = state.harmony.map((line) => ({ numbers: line.chord, root: line.chord[0] }))
+      refresh()
+      startBacking(true)
+    }
     if (target.dataset.hook !== undefined) keepHook(Number(target.dataset.hook))
     if (target.dataset.borrow) {
       state.progression.push({ label: target.dataset.borrow, numbers: target.dataset.numbers.split(',').map(Number) })
@@ -1183,6 +1203,7 @@ function generateHooks() {
       .map(
         (take, index) =>
           `<div class="hit"><button type="button" class="play" data-hook="${index}">use</button>
+            <button type="button" data-harmonize="${index}">harmonize</button>
             <span class="grow"><strong>${take.label}</strong></span>
             <span class="mono muted">${take.notes.map((note) => note.degree + 1).join(' ')}</span></div>`,
       )
@@ -1298,6 +1319,28 @@ function playSong(fromLabel = null) {
   backing = setInterval(() => {
     if (context.currentTime - t0 > end + 0.4) stopBacking()
   }, 250)
+}
+
+/** Put a chord under every note of a take, stacked in the key. */
+function harmonizeTake(index) {
+  const take = state.hookTakes?.[index]
+  if (!take) return
+  const scale = state.key?.scale?.numbers ?? [1, 3, 5, 6, 8, 10, 12]
+  const melody = take.notes.map((note) => note.degree + 1)
+  state.harmony = harmonize(melody, scale, 4)
+  $('harmony').innerHTML =
+    `<p class="muted">${take.label} · one chord per note · key ${state.root} ${nameOf(state.root)}</p>` +
+    state.harmony
+      .map(
+        (line, i) => `<div class="hit">
+          <span class="mono muted" style="width:2.2em">${line.note}</span>
+          <span class="mono grow">${line.chord.join(' ')}</span>
+          ${line.inScale ? '' : '<span class="muted small">outside</span>'}
+          <button type="button" class="play" data-harmony="${i}">▶</button>
+        </div>`,
+      )
+      .join('') +
+    `<p class="muted small">Each chord plays from its ▶. Add the ones you want to the progression with the + beside a chord row.</p>`
 }
 
 function start() {
