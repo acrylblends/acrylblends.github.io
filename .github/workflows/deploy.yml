@@ -1,7 +1,8 @@
 name: Deploy to GitHub Pages
 
 # On each push, by hand, and every hour. The hour is how a Blend published in its own repository (topic acrylblends-blend, a tag or release)
-# appears on /blends without anyone pushing here: scripts/sync-blends.ts finds it and writes registry/discovered.json before the build.
+# or in a public repository of the acrylblends organization (its default branch's commit when it has no tag) appears on /blends without anyone
+# pushing here: scripts/sync-blends.ts finds it and writes registry/discovered.json before the build.
 on:
   push:
     branches: [main]

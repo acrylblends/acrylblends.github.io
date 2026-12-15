@@ -6,6 +6,9 @@ export interface Official { owners: { login: string; id: number }[]; reservedIdP
 export interface Blocklist { owners: string[]; repositories: string[] }
 export interface Placement { category: string; subcategory?: string }
 
+/** An official owner's repository without a release or tag is listed at its default branch's commit; a community one needs its own release or tag. */
+export const usesDefaultBranchHead = (origin: Origin, fork: boolean): boolean => origin === "official" && !fork;
+
 /** Official when the repository's owner, by its numeric GitHub id (a login can be renamed and taken), is one of ours. Nothing the author writes changes it. */
 export const originOf = (ownerId: number | undefined, official: Official): Origin =>
   official.owners.some(owner => owner.id === ownerId) ? "official" : "community";

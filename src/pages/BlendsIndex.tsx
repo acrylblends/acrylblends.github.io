@@ -19,9 +19,9 @@ export default function BlendsIndex() {
       </>}
     />
     <CoreBlend/>
+    <Categories/>
     <RegistryStarters/>
     <FrameworkMap/>
-    <Categories/>
   </SiteLayout>;
 }
 
