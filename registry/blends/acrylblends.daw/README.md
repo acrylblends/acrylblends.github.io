@@ -6,7 +6,10 @@
 
 A local-first music studio that runs as an [ACRYL Blend](https://acrylblends.github.io/blends/media/music): generate songs with models on your own machine, arrange them on a timeline, mix, score, and let an agent read and drive the whole session. No cloud, no account, no upload.
 
-![The ACRYLDAW editor: two lanes, a pad and a drum loop, on the timeline](docs/screenshots/editor.png)
+<p align="center">
+  <a href="docs/demo.mp4"><img src="docs/demo.gif" alt="A 37-second tour: the home page, Create, the library, a project playing, the mixer, a sketch the agent wrote, the Samples panel and the chat" width="900"></a>
+</p>
+<p align="center"><i>▶ 37 seconds, recorded from the running studio — <a href="docs/demo.mp4">the mp4</a></i></p>
 
 ## What it is
 
