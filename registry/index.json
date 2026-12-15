@@ -26,6 +26,18 @@
       "origin": "official"
     },
     {
+      "id": "acryl.beatmaker",
+      "name": "ACRYL Beat Maker",
+      "kind": "Blueprint",
+      "version": "0.1.0",
+      "path": "blends/acryl.beatmaker",
+      "license": "MIT",
+      "category": "media",
+      "description": "ACRYL Beat Maker: a browser drum machine you play by talking to it - 8 or 16 steps, four synthesized tracks, tempo, saved patterns. No audio files; the drum machine is the app, and it changes as the agent works.",
+      "runtime": "acrylblends",
+      "origin": "official"
+    },
+    {
       "id": "acryl.control-center",
       "name": "ACRYL Control Center",
       "kind": "Blueprint",

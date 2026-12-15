@@ -56,6 +56,7 @@ export const registryPlacement: Record<string, Placement> = {
   "acrylblends.deploy-board": { category: "DevOps", subcategory: "CI/CD" },
   "acrylblends.uptime": { category: "Networking", subcategory: "Network management" },
   "acrylblends.photo-gallery": { category: "Media", subcategory: "Graphics" },
+  "acryl.beatmaker": { category: "Media", subcategory: "Music" },
   "acrylblends.composer": { category: "Media", subcategory: "Music" },
   "acrylblends.daw": { category: "Media", subcategory: "Music" },
   "acrylblends.content-machine": { category: "Media", subcategory: "Content creation" },
