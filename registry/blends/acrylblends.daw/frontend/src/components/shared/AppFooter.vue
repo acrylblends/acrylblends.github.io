@@ -2,6 +2,7 @@
 // The footer: who made it, the app's promise (generation runs on this computer) and the licenses,
 // which the user otherwise never sees - the YuE2-3B weights are non-commercial, and the license of a
 // generated track is the model's, not ACRYLDAW's.
+import mark from '../../assets/acryldaw-mark.png'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
@@ -52,11 +53,7 @@ const rows: LicenseRow[] = [
   <footer class="border-t border-border/60">
     <div class="mx-auto flex w-full flex-col items-center gap-3 px-4 py-5 text-xs text-text-dim sm:flex-row sm:gap-6 sm:px-6" :class="wide ? 'max-w-[1920px] 2xl:px-8' : 'max-w-7xl'">
       <div class="flex items-center gap-2">
-        <span class="accent-gradient flex h-5 w-5 shrink-0 items-center justify-center rounded-md">
-          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="white" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M5 19 12 5l7 14M8.2 14.5h7.6" />
-          </svg>
-        </span>
+        <img :src="mark" alt="" width="20" height="20" class="h-5 w-5 shrink-0 object-contain" />
         <span><span class="font-medium text-text">ACRYLDAW</span> · © {{ year }} {{ t('footer.author') }}</span>
       </div>
 

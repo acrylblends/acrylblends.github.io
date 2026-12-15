@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import mark from '../../assets/acryldaw-mark.png'
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
@@ -83,11 +84,13 @@ const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visi
         :class="FOCUS"
         aria-label="ACRYLDAW"
       >
-        <span class="accent-gradient flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] shadow-md shadow-accent1/20">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="white" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M5 19 12 5l7 14M8.2 14.5h7.6" />
-          </svg>
-        </span>
+        <img
+          :src="mark"
+          alt=""
+          width="36"
+          height="36"
+          class="h-9 w-9 shrink-0 object-contain drop-shadow-[0_2px_6px_rgba(168,85,247,0.35)]"
+        />
         <!-- the name over the motto, together as tall as the mark (20 + 16 px); 12px, not smaller: at 10px grey on
              dark Windows' smoothing made it look blurred -->
         <span class="hidden flex-col whitespace-nowrap xl:flex" aria-hidden="true">
