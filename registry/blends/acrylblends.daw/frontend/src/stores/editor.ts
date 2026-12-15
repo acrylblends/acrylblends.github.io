@@ -353,6 +353,26 @@ export const useEditorStore = defineStore('editor', {
       if (this.selectedLaneId === laneId) this.selectedLaneId = null
       this.snapshot()
     },
+    /** A section names a span; clips stay where they are, so a section can never break playback. */
+    addSection(name: string, startSec: number, endSec: number) {
+      const sections = [...(this.project.sections ?? [])]
+      sections.push({ id: crypto.randomUUID(), name, startSec: Math.max(0, startSec), endSec: Math.max(startSec + 0.1, endSec) })
+      sections.sort((a, b) => a.startSec - b.startSec)
+      this.project.sections = sections
+      this.snapshot()
+    },
+    renameSection(id: string, name: string) {
+      const section = this.project.sections?.find((s) => s.id === id)
+      if (!section) return
+      section.name = name
+      this.snapshot()
+    },
+    removeSection(id: string) {
+      if (!this.project.sections) return
+      this.project.sections = this.project.sections.filter((s) => s.id !== id)
+      this.snapshot()
+    },
+
     updateLaneColor(laneId: string, colorId: string) {
       const lane = this.project.lanes.find((l) => l.id === laneId)
       if (lane) {

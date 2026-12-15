@@ -59,7 +59,7 @@ A GPU is strongly recommended (CUDA or Apple Metal); the header shows what is fr
 
 * **Create** — one prompt, or lyrics and a style. Pick the engine, length, takes and tempo; the queue runs locally and the takes land in the library.
 * **Library** — every track: generated, uploaded, from the editor. Favourites, collections, tags, search, trash.
-* **Editor** — a multitrack timeline: cut, trim, split, duplicate and erase clips; snap, loop, tempo, warp; stems; the AI arranger writes new parts into the project; a channel strip and a master with EQ, compressor, filter, drive, chorus, delay, reverb and bitcrush; export WAV/MP3 and stems.
+* **Editor** — a multitrack timeline with **sections** (Intro, Verse, Chorus) that name the parts of a song and loop on a click; cut, trim, split, duplicate and erase clips; snap, loop, tempo, warp; stems; the AI arranger writes new parts into the project; a channel strip and a master with EQ, compressor, filter, drive, chorus, delay, reverb and bitcrush; export WAV/MP3 and stems.
 * **Notes** — the score YuE2 and ACE Music sing, editable, exported as MIDI or MusicXML.
 * **Models and settings** — what is installed, what is downloading, downloads and deletions, the assistant's model, the interface language.
 

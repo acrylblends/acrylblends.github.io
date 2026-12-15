@@ -9,7 +9,7 @@ import { getSharedAudioCtx } from '../../composables/audioPlayback'
 import { decodeStem, defaultMasterSettings, defaultChannelSettings } from '../../audio/mixerEngine'
 import type { ChannelSettings } from '../../audio/mixerEngine'
 import { clipDuration, stretchFactor, warpKey } from '../../audio/timelineTypes'
-import type { Clip, EditorTool } from '../../audio/timelineTypes'
+import type { Clip, EditorTool, Section } from '../../audio/timelineTypes'
 import { encodeWav } from '../../audio/wavEncoder'
 import { encodeMp3 } from '../../audio/mp3Encoder'
 import { exportForDaw } from '../../utils/dawExport'
@@ -454,6 +454,46 @@ function readRulerMode(): RulerMode {
   }
 }
 const rulerMode = ref<RulerMode>(readRulerMode())
+
+// ---- sections: named spans of the song (Intro, Verse, Chorus) ----
+const sections = computed(() => store.project.sections ?? [])
+const selectedSectionId = ref<string | null>(null)
+const renamingSectionId = ref<string | null>(null)
+const sectionDraft = ref('')
+
+/** Clicking a section loops it and puts the playhead at its start: the part is now the thing everything acts on. */
+function onSectionClick(section: Section): void {
+  selectedSectionId.value = section.id
+  store.project.loopRegion = { start: section.startSec, end: section.endSec, enabled: true }
+  store.playheadSec = section.startSec
+  store.snapshot()
+}
+
+function startRename(section: Section): void {
+  renamingSectionId.value = section.id
+  sectionDraft.value = section.name
+}
+
+function commitRename(): void {
+  const id = renamingSectionId.value
+  renamingSectionId.value = null
+  if (id) store.renameSection(id, sectionDraft.value.trim() || 'Section')
+}
+
+/** A new section starts at the bar under the playhead, four bars long, and never overlaps what is after it. */
+function addSection(): void {
+  const bar = barSec.value
+  const start = Math.max(0, Math.floor(store.playheadSec / bar) * bar)
+  const end = start + bar * 4
+  store.addSection(`Section ${sections.value.length + 1}`, start, end)
+  store.project.loopRegion = { start, end, enabled: true }
+  store.playheadSec = start
+}
+
+function removeSection(section: Section): void {
+  if (selectedSectionId.value === section.id) selectedSectionId.value = null
+  store.removeSection(section.id)
+}
 function toggleRulerMode(): void {
   rulerMode.value = rulerMode.value === 'bars' ? 'time' : 'bars'
   try {
@@ -1498,8 +1538,40 @@ onBeforeRouteLeave((_to, _from, next) => {
             @pointerdown="onTimelinePointerDown"
           >
             <div class="min-w-max min-h-full flex flex-col relative">
+              <!-- Sections: the parts of the song, above the bars they name -->
+              <div class="flex border-b border-border/60 bg-panel/70 sticky top-0 z-20">
+                <div class="w-56 shrink-0 border-r border-border/60 bg-panel-2/90 sticky left-0 z-30 flex items-center justify-between gap-2 px-2">
+                  <span class="text-[10px] font-medium tracking-wide text-text-dim uppercase">{{ t('editor.sections') }}</span>
+                  <button
+                    type="button" class="rounded border border-border px-1.5 text-xs leading-4 text-text-dim hover:text-text hover:border-accent1/60"
+                    :title="t('editor.addSection')" :aria-label="t('editor.addSection')" @click="addSection"
+                  >+</button>
+                </div>
+                <div class="relative h-7 flex-1 ml-3" :style="{ minWidth: timelineWidthPx + 'px' }">
+                  <div
+                    v-for="s in sections" :key="s.id"
+                    class="absolute inset-y-0.5 flex items-center overflow-hidden rounded-sm border px-1.5"
+                    :class="selectedSectionId === s.id ? 'border-accent1/70 bg-accent1/15 text-text' : 'border-border/70 bg-panel-2/60 text-text-dim hover:bg-panel-2'"
+                    :style="{ left: s.startSec * store.project.pxPerSecond + 'px', width: ((s.endSec - s.startSec) * store.project.pxPerSecond - 2) + 'px' }"
+                    :title="`${s.name} · ${Math.round((s.endSec - s.startSec) / barSec)} bars`"
+                  >
+                    <input
+                      v-if="renamingSectionId === s.id"
+                      v-model="sectionDraft" type="text" autofocus
+                      class="w-full min-w-0 rounded bg-bg px-1 text-xs text-text outline-none"
+                      @keydown.enter.prevent="commitRename" @keydown.esc.prevent="renamingSectionId = null" @blur="commitRename"
+                    >
+                    <button v-else type="button" class="w-full min-w-0 truncate text-left text-[11px] font-medium" @click="onSectionClick(s)" @dblclick="startRename(s)">{{ s.name }}</button>
+                    <button
+                      v-if="selectedSectionId === s.id" type="button" class="ms-1 shrink-0 text-xs text-text-dim hover:text-status-failed"
+                      :aria-label="t('editor.removeSection')" :title="t('editor.removeSection')" @click.stop="removeSection(s)"
+                    >×</button>
+                  </div>
+                  <span v-if="!sections.length" class="absolute inset-y-0 left-1 flex items-center text-[11px] text-text-dim">{{ t('editor.noSections') }}</span>
+                </div>
+              </div>
               <!-- Timeline Ruler -->
-              <div class="flex border-b border-border/60 bg-panel/60 backdrop-blur-md sticky top-0 z-20">
+              <div class="flex border-b border-border/60 bg-panel/60 backdrop-blur-md sticky top-7 z-20">
                 <!-- Left empty corner (above track headers) -->
                 <!-- the selected track's colours; with none selected the corner stays quiet (the hint is its tooltip) -->
                 <div

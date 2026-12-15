@@ -35,6 +35,17 @@ export interface TimelineLane {
   colorId?: string
 }
 
+/**
+ * A named span of the song: Intro, Verse, Chorus. It owns no clips — a section moves the clips that start inside it
+ * — and it can carry a loop and, later, its own mix overrides.
+ */
+export interface Section {
+  id: string
+  name: string
+  startSec: number
+  endSec: number
+}
+
 export interface TimelineProject {
   version: 1
   lanes: TimelineLane[]
@@ -43,6 +54,7 @@ export interface TimelineProject {
   bpm: number
   snapEnabled: boolean
   loopRegion?: { start: number; end: number; enabled: boolean }
+  sections?: Section[]
 }
 
 /**

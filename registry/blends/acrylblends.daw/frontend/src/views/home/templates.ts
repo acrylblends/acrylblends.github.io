@@ -121,6 +121,12 @@ function project(bpm: number, bars: number, shape: Shape): Record<string, unknow
     bpm,
     snapEnabled: true,
     loopRegion: { start: 0, end: seconds, enabled: true },
+    // Three parts, so the first thing a person opens already shows what a song is made of.
+    sections: [
+      { id: crypto.randomUUID(), name: 'Intro', startSec: 0, endSec: barSec * Math.max(1, Math.round(bars * 0.25)) },
+      { id: crypto.randomUUID(), name: 'Verse', startSec: barSec * Math.max(1, Math.round(bars * 0.25)), endSec: barSec * Math.max(2, Math.round(bars * 0.625)) },
+      { id: crypto.randomUUID(), name: 'Chorus', startSec: barSec * Math.max(2, Math.round(bars * 0.625)), endSec: seconds },
+    ],
   }
 }
 

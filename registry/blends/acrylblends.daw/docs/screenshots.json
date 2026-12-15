@@ -14,6 +14,10 @@
       "caption": "The home page: describe a song, or start from an example; the recent tracks and projects beside it"
     },
     {
+      "file": "sections.png",
+      "caption": "Sections: Intro, Verse and Chorus name the parts of the song; a click loops one and the playhead jumps to it"
+    },
+    {
       "file": "create.png",
       "caption": "Create: pick an engine, a description or your own lyrics, a length and takes — the session fills as the engine works"
     },
