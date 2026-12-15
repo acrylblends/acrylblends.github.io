@@ -108,59 +108,27 @@ async function inEnvironment(
   }
 }
 
-const asking = (app: App) =>
-  app.root.router.request('/ask', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ question: 'add 2 3' }),
-  })
-
-test('in production the agent and the builder are left out and the extensions are read-only: no /ask, no live install, no approve route; the page and /health stay', () =>
-  inEnvironment({ NODE_ENV: 'production', ACRYL_PRODUCTION_KEEP: undefined }, async (app) => {
+test('in production the studio page and /health stay, and nothing of the old agent is mounted', () =>
+  inEnvironment({ NODE_ENV: 'production' }, async (app) => {
     assert.equal((await app.root.router.request('/health')).status, 200)
     assert.equal((await app.root.router.request('/', { headers: { accept: 'text/html' } })).status, 200)
     for (const [path, method] of [
       ['/ask', 'POST'],
       ['/extensions', 'GET'],
-      ['/extensions/approve', 'POST'],
       ['/tasks', 'GET'],
     ] as const) {
       const response = await app.root.router.request(path, { method })
       assert.equal(response.status, 404, `${method} ${path} answered ${response.status}`)
       await response.body?.cancel()
     }
-    assert.equal((app.root as unknown as { agent?: unknown }).agent, undefined)
-    // The service is there (it starts what plugins/ holds, once) and refuses every change.
-    const service = (
-      app.root as unknown as { extensions?: { install(source: string): Promise<unknown> } }
-    ).extensions
-    assert.ok(service, 'the extensions service starts read-only in production')
-    await assert.rejects(service.install('/anywhere'), /read-only here \(production\)/)
   }))
 
-test('ACRYL_PRODUCTION_KEEP keeps the named rows in production and says so at start; a name it does not know is reported', () =>
-  inEnvironment(
-    { NODE_ENV: 'production', ACRYL_PRODUCTION_KEEP: 'agent,extensions,nope' },
-    async (app, warnings) => {
-      const answer = await asking(app)
-      assert.equal(answer.status, 200)
-      assert.equal(((await answer.json()) as { status: string }).status, 'completed')
-      assert.equal((await app.root.router.request('/extensions')).status, 200)
-      assert.ok(
-        warnings.some((line) => line.includes('"agent" row runs in production')),
-        warnings.join('\n'),
-      )
-      assert.ok(warnings.some((line) => line.includes('"extensions" row runs in production')))
-      assert.ok(!warnings.some((line) => line.includes('"builder" row runs in production')))
-      assert.ok(warnings.some((line) => line.includes('names "nope"')))
-    },
-  ))
-
-test('outside production nothing changes: the agent answers and the extensions route is there', () =>
-  inEnvironment({ NODE_ENV: 'test', ACRYL_PRODUCTION_KEEP: undefined }, async (app, warnings) => {
-    assert.equal((await asking(app)).status, 200)
-    assert.equal((await app.root.router.request('/extensions')).status, 200)
-    assert.deepEqual(warnings, [])
+test('the extensions row starts its own plugins read-only in production', () =>
+  inEnvironment({ NODE_ENV: 'production' }, async (app) => {
+    // The service is there (it starts what plugins/ holds, once) and refuses every change.
+    const service = (app.root as unknown as { extensions?: { install(source: string): Promise<unknown> } }).extensions
+    assert.ok(service, 'the extensions service starts read-only in production')
+    await assert.rejects(service.install('/anywhere'), /read-only here \(production\)/)
   }))
 
 test('the app has a /settings page with the appearance setting, and the home page applies it', () =>

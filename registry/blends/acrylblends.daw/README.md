@@ -17,7 +17,7 @@ Two parts that ship together:
 | **The studio** | A Vue 3 interface served by the blend: Create, Library, Editor, Models, Notes. |
 | **The engine** | A local FastAPI process (`backend/`) that keeps projects, stores audio, runs the generation queue and starts the model engines. |
 
-The blend is the app: `blend.yaml` lists the plugins, `npm start` runs them on one port, and the studio's pages and its `/api` are served by the `daw` plugin. The engine is optional in the sense that the interface still loads without it — it says the engine is offline — and required for generating and for the project library.
+The blend is the app: `blend.yaml` lists the plugins, and the studio's pages and its `/api` are served by the `daw` plugin. The engine is optional in the sense that the interface still loads without it — it says the engine is offline — and required for generating and for the project library.
 
 ## Quick start
 
@@ -25,10 +25,12 @@ The blend is the app: `blend.yaml` lists the plugins, `npm start` runs them on o
 git clone https://github.com/acrylblends/13-acryl-daw.git
 cd 13-acryl-daw
 npm install
-npm start
+npm run dev
 ```
 
-Open the address it prints. On first run the studio starts the engine by itself when `backend/.venv` exists; to make it:
+`npm run dev` opens the ACRYL frame: the studio in the centre, the branches and versions on the left, and the agent's chat on the right — that chat is how the app is driven, and it gets the studio's tools. Open the address it prints, and connect a model once in **Settings → Models**.
+
+`npm start` serves the same studio on its own, at the root, with no frame and no chat: the page for someone who only wants to compose. On first run the studio starts the engine by itself when `backend/.venv` exists; to make it:
 
 ```sh
 backend/run.sh          # creates backend/.venv, installs requirements, serves on 127.0.0.1:9123
@@ -60,11 +62,13 @@ A GPU is strongly recommended (CUDA or Apple Metal); the header shows what is fr
 
 ## The agent
 
-The app is built to be driven. An agent gets:
+The app is built to be driven, and the agent lives in the ACRYL frame, not in the page: in `npm run dev` the right-hand panel is the frame's chat (Chat, Claude Code, Codex, Pi, Terminal, Files, Git), with its model chosen once in **Settings → Models**. There is no agent UI inside the studio.
 
-* **tools** — `daw_status`, `daw_projects`, `daw_project`, `daw_create_project`, `daw_rename_project`, `daw_tracks`, `daw_jobs`, `daw_generate`, `daw_sketch`: read the engine, create and rename arrangements, search the library, watch the queue, submit an ACE-Step request, and write a whole arrangement from one sentence (no model needed);
-* **the door** — `.acryl/bin/acryl look` and `act`, which read the open page as text and click, type and navigate it like a person;
-* **the panel** — the chat beside the app (`Ask the agent`), which runs the app's own agent and can change the app while it runs.
+What the chat gets is the studio:
+
+* **tools** — `daw_status`, `daw_projects`, `daw_project`, `daw_create_project`, `daw_rename_project`, `daw_tracks`, `daw_jobs`, `daw_generate`, `daw_sketch`, `daw_set_tempo`, `daw_open_editor`: read the engine, create, rename, retune and open arrangements, search the library, watch the queue, submit an ACE-Step request, and write a whole arrangement from one sentence (no model needed);
+* **the door** — `.acryl/bin/acryl look`, `act`, `frame` and `window`, which read the open page as text and click, type, navigate, play and switch the frame like a person. The same verbs are tools in the chat (`door_look`, `door_act`), so "press play" works;
+* **the canvas picker** — Select in the frame bar turns a click on the studio into a "Selected: …" chip the next message carries.
 
 `daw_sketch` is the writing one: “dark 8-bar intro, night train” becomes A minor at 84 BPM, `i–VI–III–VII`, three MIDI lanes — a chord pad, a bass and a melody — in a saved project the editor opens and plays. It needs no engine and no model, so it works before anything is downloaded.
 
@@ -75,16 +79,15 @@ A new project the agent creates opens with two lanes, a master and a tempo, so i
 | Row | What it does |
 | --- | --- |
 | `daw-backend` | Starts the Python engine when it is not answering, stops it with the app. |
-| `daw` | Serves the built interface and forwards `/api/*` to the engine. |
-| `daw-tools` | The agent's tools above. |
-| `agent`, `tools`, `tasks`, `model`, `memory` | The agent and its run records. |
-| `acryl-state`, `sandbox`, `extensions`, `builder`, `plugin-share`, `save` | Live state, installable plugins, versions. |
-| `agent-panel`, `routes`, `acryl-node-server`, `acryl-door` | The chat panel, the app's routes, the server, the door. |
+| `daw` | Serves the built interface, `/docs`, and `/api/*` forwarded to the engine. |
+| `daw-tools` | The studio's eleven tools for the frame's chat (DSH `defineTool`). |
+| `sandbox`, `extensions`, `plugin-share` | The sandbox installed plugins run in, the plugins themselves, sharing. |
+| `routes`, `acryl-node-server`, `acryl-door`, `home`, `router` | The app's own pages, the server, the door, home widgets, routing. |
 
 ## Development
 
 ```sh
-npm run dev        # the app in the ACRYL frame at /app (chat, panels, Settings)
+npm run dev        # the ACRYL frame at /app: chat, panels, Settings — the development surface
 npm test           # node:test, including the studio row and the agent's tools
 npm run check      # tsc --noEmit
 npm run lock       # record what the app is built from

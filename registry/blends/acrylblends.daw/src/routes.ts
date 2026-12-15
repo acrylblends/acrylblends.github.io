@@ -1,9 +1,6 @@
 import type { Context } from '@deepseek-ai/cordis'
-import type {} from '../plugins/agent/index.ts'
 import type {} from '../plugins/extensions/index.ts'
 import { Acryl } from '../plugins/router/src/index.ts'
-import { bodyLimit } from '../plugins/router/src/middleware/index.ts'
-import type {} from '../plugins/tasks/index.ts'
 
 export const APP_NAME = 'acryldaw'
 
@@ -11,10 +8,8 @@ export const APP_NAME = 'acryldaw'
 export const FRAME_MOUNT_PREFIX = '/app'
 
 /**
- * The app's own routes on the router. Always: the page and `GET /health`. While the agent, the extensions and the task recorder run: `POST /ask` for the agent; `GET /extensions`
- * (and `POST /extensions/approve` and `/deny`) and `GET /tasks` to observe and steer what it did (every run is a durable task owning one task per tool call); `POST /tasks/cancel`.
- * What changes is also streamed: `GET /api/state/tasks/events` and `GET /api/state/extensions/events` (a page follows them with `watch` of `/api/state/client.js`, over one WebSocket). In production `src/app.ts` leaves the agent and builder rows out
- * and starts the extensions read-only (unless `ACRYL_PRODUCTION_KEEP` names them), and then those routes are not mounted at all. The mounts are removed when the plugin is disposed.
+ * The app's own routes: `GET /health`, `/settings` (the appearance) and `/appearance.js`. The studio's pages are the
+ * daw row's; the agent's chat and its tools belong to the ACRYL frame, not to this row.
  */
 /**
  * The app's look: the person's choice from /settings (kept in this browser), as `GET /appearance.js`. One script tag in a page's head (`<script src="/appearance.js"></script>`) applies it
@@ -78,58 +73,9 @@ export function makeApp(prefix = ''): Acryl {
 export const routes = {
   name: 'routes',
   inject: ['router'],
-  apply(ctx: Context, options: { readonly prefix?: string; readonly agentRoutes?: boolean } = {}) {
+  apply(ctx: Context, options: { readonly prefix?: string } = {}) {
     const prefix = options.prefix ?? ''
-    // A body here is a name, an id or a question; anything bigger is refused before it is read.
-    const json = async (c: {
-      req: { json(): Promise<unknown> }
-    }): Promise<Record<string, unknown>> => {
-      const body = await c.req.json().catch(() => undefined)
-      return typeof body === 'object' && body !== null ? (body as Record<string, unknown>) : {}
-    }
-    const limit = bodyLimit({ maxSize: 64 * 1024 })
-    // The app's own page and routes at the one prefix; the agent routes below mount at the same prefix.
-    ctx.router.route(
-      prefix === '' ? '/' : prefix,
-      makeApp(prefix),
-    )
-    // The routes that give a visitor the agent: mounted only while the agent, the extensions and the tasks run (see the header).
-    // `agentRoutes: false` (the production Assistant) keeps them unmounted although the agent runs.
-    if (options.agentRoutes === false) return
-    ctx.inject(['agent', 'extensions', 'tasks'], (inner) => {
-      const app = new Acryl().use('/ask', limit).get('/extensions', (c) =>
-        c.json({
-          installed: inner.extensions.list(),
-          notInstalled: inner.extensions.pending(),
-          waitingForApproval: inner.extensions.approvals(),
-        }),
-      )
-      // The owner's decision on an install that is waiting (the `approval` parameter in blend.yaml).
-      for (const [path, decide] of [
-        ['/extensions/approve', (name: string) => inner.extensions.approve(name)],
-        ['/extensions/deny', (name: string) => inner.extensions.deny(name)],
-      ] as const) {
-        app.post(path, async (c) => {
-          const { name } = await json(c)
-          if (typeof name !== 'string') return c.json({ error: 'name must be a string' }, 400)
-          return c.json(await decide(name))
-        })
-      }
-      app
-        .get('/tasks', (c) => c.json(inner.tasks.list().slice(0, 100)))
-        .post('/tasks/cancel', async (c) => {
-          const { id } = await json(c)
-          if (typeof id !== 'string' || !inner.tasks.get(id))
-            return c.json({ error: 'no such task' }, 404)
-          return c.json({ cancelled: inner.tasks.cancel(id) })
-        })
-        .post('/ask', async (c) => {
-          const { question } = await json(c)
-          if (typeof question !== 'string')
-            return c.json({ error: 'question must be a string' }, 400)
-          return c.json(await inner.agent.run(question))
-        })
-      inner.router.route(prefix === '' ? '/' : prefix, app)
-    })
+    // The studio's pages are served by the daw row at the same prefix; this row adds the small pages of its own.
+    ctx.router.route(prefix === '' ? '/' : prefix, makeApp(prefix))
   },
 }

@@ -166,8 +166,9 @@
       <pre><code>git clone https://github.com/acrylblends/13-acryl-daw.git
 cd 13-acryl-daw
 npm install
-npm start</code></pre>
-      <p>The last line prints the address. The studio also needs the engine; it starts it by itself when <code>backend/.venv</code> exists. To make it:</p>
+npm run dev</code></pre>
+      <p><code>npm run dev</code> opens the <b>ACRYL frame</b>: the studio in the centre, the branches and versions on the left, and the agent's chat on the right. That chat is how the app is driven, and it is where you ask for things. <code>npm start</code> serves the same studio on its own, with no frame and no chat, for someone who only wants to compose.</p>
+      <p>The studio also needs the engine; it starts it by itself when <code>backend/.venv</code> exists. To make it:</p>
       <pre><code>backend/run.sh     # creates backend/.venv, installs the requirements, listens on 127.0.0.1:9123</code></pre>
       <p>The app finds the engine at <code>ACRYLDAW_API</code> (default <code>http://127.0.0.1:9123</code>). If it is not there, the interface still opens and says so — everything except generating and the project library works.</p>
       <h3>Development</h3>
@@ -238,29 +239,33 @@ npm start</code></pre>
       </table>
     </section>
 
-    <section id="agent" data-title="The agent: tools, chat and the door" data-group="The agent">
-      <h2><span class="num">09</span>The agent: tools, chat and the door</h2>
-      <p>This is the point of the Blend. An agent does not have to guess what the studio holds: the <code>daw-tools</code> plugin gives it the engine.</p>
+    <section id="agent" data-title="The agent: the frame, its tools and the door" data-group="The agent">
+      <h2><span class="num">09</span>The agent: the frame, its tools and the door</h2>
+      <p>The agent is not a widget inside the page. In <code>npm run dev</code> the app runs inside the <b>ACRYL frame</b>, whose right-hand panel is the chat (Chat, Claude Code, Codex, Pi, Terminal, Files, Git). Connect a model once in <b>Settings → Models</b>; after that the chat is one keystroke from the studio.</p>
+      <figure><img class="shot" src="screenshots/frame.png" alt="The ACRYL frame with the studio in the canvas and the chat on the right"><figcaption>The frame: versions on the left, the studio in the canvas, the chat on the right. No agent UI sits inside the page.</figcaption></figure>
+      <h3>What the chat gets</h3>
+      <p>The <code>daw-tools</code> plugin registers eleven tools on DSH's tool registry, which is the registry the frame's chat reads. They are ordinary tool calls: the model names them and the plugin answers from the engine.</p>
       <table>
         <tr><th>Tool</th><th>Answers</th></tr>
         <tr><td><code>daw_status</code></td><td>Is the engine up, which engines are ready, GPU and RAM, what the queue is doing.</td></tr>
         <tr><td><code>daw_projects</code> · <code>daw_project</code></td><td>The arrangements, and one with every lane and clip.</td></tr>
         <tr><td><code>daw_create_project</code> · <code>daw_rename_project</code></td><td>A new arrangement with two lanes, a master and a tempo; a rename.</td></tr>
+        <tr><td><code>daw_set_tempo</code></td><td>Retune a project and save it, 40 to 240 BPM.</td></tr>
+        <tr><td><code>daw_open_editor</code></td><td>Navigate the open canvas to <code>/editor/&lt;id&gt;</code>, through the door.</td></tr>
         <tr><td><code>daw_tracks</code></td><td>The library, newest first; filter by title, tag or lyric.</td></tr>
         <tr><td><code>daw_jobs</code></td><td>The queue: status, progress, errors.</td></tr>
         <tr><td><code>daw_generate</code></td><td>Submit an ACE-Step request: prompt, lyrics, length, tempo, key.</td></tr>
-        <tr><td><code>daw_sketch</code></td><td>Write an arrangement from one sentence: mode, tempo, four bars of progression, and three MIDI lanes. No model needed.</td></tr>
+        <tr><td><code>daw_sketch</code></td><td>Write an arrangement from one sentence. No model needed.</td></tr>
       </table>
       <h3>A sketch, from one sentence</h3>
       <p>“dark 8-bar intro, night train” reaches the engine as <code>daw_sketch { brief, root }</code> and comes back as a saved project: A minor at 84, <code>i–VI–III–VII</code>, a chord pad, a bass line and a melody, with the loop over the whole eight bars. The notes are written, not generated, so it works on a machine with nothing downloaded.</p>
       <figure><img class="shot" src="screenshots/sketch.png" alt="A project written by daw_sketch: chords, bass and melody lanes"><figcaption>daw_sketch: A minor at 84, i–VI–III–VII, three MIDI lanes the transport plays.</figcaption></figure>
-      <figure><img class="shot" src="screenshots/agent.png" alt="The agent panel open beside the studio"><figcaption>The chat panel beside the app: it runs the app's own agent and can change the app while it runs.</figcaption></figure>
       <h3>The door</h3>
-      <p>In development the app writes <code>.acryl/bin/acryl</code>. <code>look</code> reads the open page as text with refs; <code>act</code> clicks, types, scrolls and navigates it; <code>window</code> and <code>menu</code> drive the desktop build. That is how an agent uses a timeline it cannot see as numbers.</p>
+      <p>In development the app writes <code>.acryl/bin/acryl</code>. <code>look</code> reads the open page as text with refs; <code>act</code> clicks, types, scrolls, navigates and plays; <code>frame</code> opens the panels and switches Build/Preview; <code>window</code> and <code>menu</code> drive the desktop build. The same verbs are tools in the chat (<code>door_look</code>, <code>door_act</code>), which is how “press play” becomes a real click on the transport.</p>
       <pre><code>.acryl/bin/acryl look
 .acryl/bin/acryl act click --ref 4.2
-.acryl/bin/acryl act navigate --path /editor/1</code></pre>
-      <div class="note"><b>Ask plainly.</b> “What is in the library?”, “Make an arrangement called Tuesday and give it two tracks”, “What is downloading?” — all three are answered from the engine, not from a screenshot.</div>
+.acryl/bin/acryl frame open right</code></pre>
+      <div class="note"><b>Select.</b> The frame bar's <b>Select</b> turns a click on the studio into a “Selected: …” chip; the next message carries the page and the CSS selector, so “make this louder” has a target.</div>
     </section>
 
     <section id="blend" data-title="How the Blend is built" data-group="Building">
@@ -271,8 +276,9 @@ npm start</code></pre>
         <tr><td><code>daw-backend</code></td><td>Probes the engine, starts it from <code>backend/.venv</code>, stops it with the app.</td></tr>
         <tr><td><code>daw</code></td><td>The built interface at its routes and assets, <code>/docs</code>, and <code>/api/*</code> forwarded to the engine.</td></tr>
         <tr><td><code>daw-tools</code></td><td>The eight tools above.</td></tr>
-        <tr><td><code>agent</code> · <code>tools</code> · <code>tasks</code> · <code>model</code> · <code>memory</code></td><td>The agent, its registry, its run records, the model it asks.</td></tr>
-        <tr><td><code>agent-panel</code> · <code>routes</code> · <code>acryl-node-server</code> · <code>acryl-door</code></td><td>The chat panel, the app's own routes, the server, the door.</td></tr>
+        <tr><td><code>daw-tools</code></td><td>The eleven tools the frame's chat calls.</td></tr>
+        <tr><td><code>sandbox</code> · <code>extensions</code> · <code>plugin-share</code></td><td>The sandbox an installed plugin runs in, the plugins, sharing.</td></tr>
+        <tr><td><code>routes</code> · <code>acryl-node-server</code> · <code>acryl-door</code> · <code>home</code> · <code>router</code></td><td>The app's own pages, the server, the door, home widgets, routing.</td></tr>
       </table>
       <pre><code>plugins/
   daw/           the interface, the /api bridge, /docs
@@ -291,6 +297,8 @@ backend/         the Python engine (projects, tracks, queue, models)</code></pre
       <p><code>backend/run.sh</code>; the app prints <code>[daw-backend] …</code> lines saying whether it found one or started one. <code>ACRYLDAW_API</code> moves it; <code>ACRYLDAW_AUTOSTART=off</code> stops the app from starting one.</p>
       <h3>A generation says the engine is not ready</h3>
       <p>The model's parts are not downloaded: open Models, pick the engine, download its parts. A GPU is required for most of them; Stable Audio can run on the CPU.</p>
+      <h3>The chat says it has no API key</h3>
+      <p>Connect a model once in the frame's <b>Settings → Models</b>. The frame's chat is not the app's: nothing in the studio needs a key, and <code>npm start</code> has no chat at all.</p>
       <h3>Nothing plays</h3>
       <p>Browsers start audio only after a click. Press play once; the transport then keeps its audio context.</p>
     </section>

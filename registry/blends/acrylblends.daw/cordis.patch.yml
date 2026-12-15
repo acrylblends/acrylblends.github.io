@@ -9,7 +9,7 @@
         appBase: /app
     - id: app-plugins
       name: ./frame/app-plugins.mjs
-      isolate: {"agent":true,"extensions":true,"home":true,"memory":true,"model":true,"sandbox":true,"state":true,"tasks":true,"tools":true}
+      isolate: {"extensions":true,"home":true,"sandbox":true}
     - id: app-routes
       name: ./src/frame.ts
     - id: acryl-router

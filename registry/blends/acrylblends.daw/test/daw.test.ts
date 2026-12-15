@@ -12,6 +12,8 @@ import { fileURLToPath } from 'node:url'
 import { pinnedInstance, withPort } from '@acryldev/instance'
 import { type App, createApp } from '../src/app.ts'
 import { SPA_ROUTES } from '../plugins/daw/index.ts'
+import { dawTools } from '../plugins/daw-tools/index.ts'
+import type { Context } from '@deepseek-ai/cordis'
 
 const scratch = join(fileURLToPath(new URL('..', import.meta.url)), '.acrylblends', 'test')
 mkdirSync(scratch, { recursive: true })
@@ -82,23 +84,33 @@ test('forwards /api to the engine, and reports the engine offline with a way to 
     assert.match(body.hint, /backend\/run\.sh/u)
   }))
 
-test('the agent has the studio’s tools', () =>
-  withApp(async (app) => {
-    const names = app.root.tools.list().map((tool) => tool.name)
-    for (const name of [
-      'daw_status',
-      'daw_projects',
-      'daw_project',
-      'daw_create_project',
-      'daw_rename_project',
-      'daw_tracks',
-      'daw_jobs',
-      'daw_generate',
-      'daw_sketch',
-    ])
-      assert.ok(names.includes(name), `${name} is registered`)
-    for (const tool of app.root.tools.list().filter((entry) => entry.name.startsWith('daw_'))) {
-      assert.match(tool.description, /engine|library|project|queue|ACE-Step|studio/u)
-      assert.equal(tool.parameters?.type, 'object', tool.name)
-    }
-  }))
+test('the frame’s agent gets the studio’s tools, as DSH definitions', () => {
+  // The definitions are built without a service: `dawTools` is pure, so the test can read their names and parameters
+  // without mounting DSH's tools registry (which only the frame host provides).
+  const tools = dawTools({ get: () => undefined } as unknown as Context)
+  const names = tools.map((tool) => tool.name)
+  for (const name of [
+    'daw_status',
+    'daw_projects',
+    'daw_project',
+    'daw_create_project',
+    'daw_rename_project',
+    'daw_tracks',
+    'daw_jobs',
+    'daw_generate',
+    'daw_sketch',
+    'daw_set_tempo',
+    'daw_open_editor',
+  ])
+    assert.ok(names.includes(name), `${name} is registered`)
+  for (const tool of tools) {
+    assert.equal(typeof tool.execute, 'function', `${tool.name} has an execute`)
+    assert.ok(tool.description.length > 20, `${tool.name} says what it does`)
+    assert.equal(tool.output?.schema?.type, 'string', `${tool.name} answers with a string`)
+  }
+  // `parameters` is the JSON Schema DSH derives from the definition's map: the required fields are named there.
+  const sketchTool = tools.find((tool) => tool.name === 'daw_sketch')!
+  assert.deepEqual((sketchTool.parameters as { required?: string[] }).required ?? [], [])
+  const tempo = tools.find((tool) => tool.name === 'daw_set_tempo')!
+  assert.deepEqual((tempo.parameters as { required?: string[] }).required, ['project', 'bpm'])
+})

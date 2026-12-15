@@ -7,42 +7,13 @@
   "origin": {
     "id": "acrylblends.daw",
     "kind": "Blueprint",
-    "version": "0.2.0",
-    "digest": "cafdd86930e5297bf2e2b70ca350e65b7b077941d73266d743d83e8070c6f457"
+    "version": "0.3.0",
+    "digest": "023dd822cbe1a01e204cbe84f28a5617bcd0fa298ffecd4404529eebd64f85f7"
   },
   "parameters": {
-    "approval": false,
-    "hostname": "127.0.0.1",
-    "steps": 12,
-    "taskStore": "jsonl"
+    "hostname": "127.0.0.1"
   },
   "rows": [
-    {
-      "id": "tasks",
-      "name": "tasks",
-      "config": {
-        "store": "jsonl"
-      }
-    },
-    {
-      "id": "model",
-      "name": "model"
-    },
-    {
-      "id": "tools",
-      "name": "tools"
-    },
-    {
-      "id": "memory",
-      "name": "memory"
-    },
-    {
-      "id": "agent",
-      "name": "agent",
-      "config": {
-        "steps": 12
-      }
-    },
     {
       "id": "router",
       "name": "acryl-router"
@@ -52,39 +23,20 @@
       "name": "home"
     },
     {
-      "id": "daw-backend",
-      "name": "daw-backend"
-    },
-    {
-      "id": "state",
-      "name": "acryl-state"
-    },
-    {
       "id": "sandbox",
       "name": "sandbox"
     },
     {
-      "id": "extensions",
-      "name": "extensions",
-      "config": {
-        "approval": false
-      }
+      "id": "daw-backend",
+      "name": "daw-backend"
     },
     {
-      "id": "builder",
-      "name": "builder"
+      "id": "extensions",
+      "name": "extensions"
     },
     {
       "id": "plugin-share",
       "name": "plugin-share"
-    },
-    {
-      "id": "save",
-      "name": "save"
-    },
-    {
-      "id": "agent-panel",
-      "name": "agent-panel"
     },
     {
       "id": "daw-tools",
@@ -118,27 +70,9 @@
       "source": "plugins/extensions"
     },
     {
-      "name": "agent",
-      "origin": "local",
-      "digest": "sha256:b8b0d47dd0aa7e4f6e78e68926cb63829fe9e85e94afb496538aad03b209cdd6",
-      "source": "plugins/agent"
-    },
-    {
-      "name": "agent-panel",
-      "origin": "local",
-      "digest": "sha256:d3719d96819254b0739972532fd70d13353c0ddf81acdfead792777dd8c18555",
-      "source": "plugins/agent-panel"
-    },
-    {
-      "name": "builder",
-      "origin": "local",
-      "digest": "sha256:0f5a27b195cd9a52088552bd426392f41045a727008397b39927f830a918f1e0",
-      "source": "plugins/builder"
-    },
-    {
       "name": "daw",
       "origin": "local",
-      "digest": "sha256:e4f0dc89966bc95f44b617b68209c438bcaeb385a35287b13335ec193b1aa5be",
+      "digest": "sha256:8281d2dbf20e607d841c05f752fddb846d6a6d6aea0328dc753c9fbee29a5be4",
       "source": "plugins/daw"
     },
     {
@@ -150,7 +84,7 @@
     {
       "name": "daw-tools",
       "origin": "local",
-      "digest": "sha256:9bb10ff92338414dc3c830dcd9f795b5c09a30047ae9c141d22eee097e025807",
+      "digest": "sha256:f37b5e116bca41687a2c24a842ea92007e9404372a0f6687826b2aabb33bf80a",
       "source": "plugins/daw-tools"
     },
     {
@@ -158,12 +92,6 @@
       "origin": "local",
       "digest": "sha256:dd2af0cce111c6315eb48dd7f0a2d33c6fdfcda1145ae683d7c44a6dddd52645",
       "source": "plugins/door"
-    },
-    {
-      "name": "drivers",
-      "origin": "local",
-      "digest": "sha256:a1eca1adb8719c89e1fd3cf77f79c869b52fa503bda0feb37b53ddf3890e1997",
-      "source": "plugins/drivers"
     },
     {
       "name": "home",
@@ -182,12 +110,6 @@
       "origin": "local",
       "digest": "sha256:d7c5ae195e783f4ad12cf7b9fb72aa008a7bbd0ee4880dc6fe97cfe8c33b0876",
       "source": "plugins/node-server"
-    },
-    {
-      "name": "openai",
-      "origin": "local",
-      "digest": "sha256:b6207ea2227dde77441bd15293a53d4ba1dedfb417cb2292bb01551c89461d63",
-      "source": "plugins/openai"
     },
     {
       "name": "page",
@@ -218,18 +140,6 @@
       "origin": "local",
       "digest": "sha256:2a6e3a83562087492264697cc7d5b74bd18e0ecc15a54b8a7f4ad3cfa4cdae23",
       "source": "plugins/save"
-    },
-    {
-      "name": "state",
-      "origin": "local",
-      "digest": "sha256:5d524e313089d2ed76d29899de17a59b595bde8786c2d89c07aa88cf01112002",
-      "source": "plugins/state"
-    },
-    {
-      "name": "tasks",
-      "origin": "local",
-      "digest": "sha256:4599137c20daaf3c44f1c20a2ab90db4396711bb27e03aa85ac55bd80f4bb748",
-      "source": "plugins/tasks"
     },
     {
       "name": "web-server",
