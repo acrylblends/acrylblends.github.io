@@ -156,7 +156,22 @@
       <p>Loop repeats the progression; metronome clicks on every beat, accented on the first. Tempo is 40–200 BPM.</p>
     </section>
 
-    <section id="export" data-title="Export">
+    <section id="hook" data-title="Hook lab">
+      <h2>Hook lab</h2>
+      <p>A lyric line becomes a melody. The syllables set how many notes and which rhythm skeleton; the key turns each degree into a number; the contour decides where the line rises.</p>
+      <img src="hook.png" alt="Hook lab: four takes on a lyric">
+      <p>Type a line, choose the bars, press <strong>Generate</strong>. Four takes are offered — arch, rising, falling, wave — on straight eighths, syncopated, dotted or quarters. Press <strong>use</strong> on one and it becomes the melody track, playing over the progression.</p>
+      <p>Under the surface it is deterministic: one seed gives one hook, so a take you like can be found again, and the same lyric in another key is the same shape moved by addition.</p>
+      <table>
+        <tr><th>Input</th><th>What it decides</th></tr>
+        <tr><td>syllables</td><td>how many notes (one per syllable)</td></tr>
+        <tr><td>bars</td><td>the phrase length; the rhythm repeats bar by bar</td></tr>
+        <tr><td>key + scale</td><td>which numbers the degrees map to</td></tr>
+        <tr><td>contour</td><td>the shape of the line</td></tr>
+      </table>
+    </section>
+
+<section id="export" data-title="Export">
       <h2>Export</h2>
       <p><strong>Export MIDI</strong> writes a format-1 file at the current tempo: one track per part — chords, bass (if on), drums (if a style is chosen, on channel 10) and the melody (if recorded).</p>
       <ul>

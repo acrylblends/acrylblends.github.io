@@ -4,6 +4,7 @@ import { barsFor, endsAt, fromMidiNotes, fromNumbers, laneOf, rateItems, shiftIt
 import { MOODS, barSeconds, clampBpm, chordsFor, randomChoice } from './moods.js'
 import { borrowed, duplicate, melodyKeys, move, quantize, remove } from './arrange.js'
 import { STYLES, barEvents, styleById } from './patterns.js'
+import { syllables, toMidi, variations } from './hooks.js'
 
 const BASE = window.__BASE__ ?? ''
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
@@ -794,6 +795,10 @@ function wire() {
     if (key) playChord(key.triads[0].numbers)
   })
   $('stop-prog').addEventListener('click', () => stopBacking())
+  $('hook-go').addEventListener('click', () => generateHooks())
+  $('lyric').addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') generateHooks()
+  })
   $('style').addEventListener('change', (event) => {
     state.style = event.target.value
   })
@@ -929,6 +934,7 @@ function wire() {
       saveProgression()
       renderProgression()
     }
+    if (target.dataset.hook !== undefined) keepHook(Number(target.dataset.hook))
     if (target.dataset.borrow) {
       state.progression.push({ label: target.dataset.borrow, numbers: target.dataset.numbers.split(',').map(Number) })
       saveProgression()
@@ -1023,6 +1029,35 @@ async function watchCommands() {
   } catch {
     // No state service (the app's own server without the row): the page still works, the agent just cannot drive it.
   }
+}
+
+/** Three takes on the lyric, on the current key, offered as buttons. */
+function generateHooks() {
+  const line = $('lyric').value
+  const count = Math.max(2, Math.min(32, syllables(line) || 6))
+  const bars = Math.max(1, Math.min(8, Number($('hook-bars').value) || 2))
+  const scale = state.key?.scale?.numbers ?? [1, 3, 5, 6, 8, 10, 12]
+  state.hookTakes = variations({ count, bars, scaleSize: scale.length })
+  $('hooks').innerHTML =
+    `<p class="muted">${count} syllables \u00b7 ${bars} bars \u00b7 key ${state.root} ${nameOf(state.root)}</p>` +
+    state.hookTakes
+      .map(
+        (take, index) =>
+          `<div class="hit"><button type="button" class="play" data-hook="${index}">use</button>
+            <span class="grow"><strong>${take.label}</strong></span>
+            <span class="mono muted">${take.notes.map((note) => note.degree + 1).join(' ')}</span></div>`,
+      )
+      .join('')
+}
+
+/** Keep a take: it becomes the melody track and plays over the progression. */
+function keepHook(index) {
+  const take = state.hookTakes?.[index]
+  if (!take) return
+  const scale = state.key?.scale?.numbers ?? [1, 3, 5, 6, 8, 10, 12]
+  state.melody = toMidi(take.notes, scale)
+  renderProgression()
+  if (state.progression.length > 0) startBacking(state.loop)
 }
 
 function start() {
