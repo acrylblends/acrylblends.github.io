@@ -6,7 +6,7 @@ kind: Blueprint
 metadata:
   id: acrylblends.composer
   name: "ACRYL Composer"
-  version: 0.7.2
+  version: 0.7.3
   category: media
   description: "A composer's harmony workstation: pick a key, browse chords, scales and modes, find the scales for a chord and the chords for a scale, hear them, and drop them from the Unison MIDI chord pack into a progression."
   license: MIT
