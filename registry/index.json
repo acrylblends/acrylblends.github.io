@@ -101,11 +101,11 @@
       "id": "acrylblends.agent",
       "name": "An app that builds itself",
       "kind": "Blueprint",
-      "version": "0.1.4",
+      "version": "0.1.5",
       "path": "blends/acrylblends.agent",
       "license": "MIT",
       "category": "starter",
-      "description": "A small app with an offline agent and live plugin install: ask for a feature and the agent writes it into the running app, through the door. Development only: production leaves the agent out.",
+      "description": "An app that builds itself: a small app with the ACRYL frame chat and live plugin install: ask for a feature and the chat writes a plugin into the running app, through the door. Development only: the frame is the development surface.",
       "runtime": "acrylblends",
       "origin": "official"
     },

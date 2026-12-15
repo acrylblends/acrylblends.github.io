@@ -1,5 +1,5 @@
 {
   "name": "An app that builds itself",
-  "description": "A small app with an offline agent and live plugin install: ask for a feature and the agent writes it into the running app, through the door. Development only: production leaves the agent out.",
+  "description": "An app that builds itself: a small app with the ACRYL frame chat and live plugin install: ask for a feature and the chat writes a plugin into the running app, through the door. Development only: the frame is the development surface.",
   "plugins": []
 }
