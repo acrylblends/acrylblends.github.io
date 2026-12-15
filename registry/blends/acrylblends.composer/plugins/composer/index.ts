@@ -122,103 +122,159 @@ function shell(base: string): string {
 <script>window.__BASE__ = ${JSON.stringify(base)}</script>
 </head>
 <body>
-<header class="bar">
-  <h1><img class="logo" src="${b}/logo.png" alt="" width="30" height="30"> ACRYL Composer</h1>
-  <p class="hint">1 = C … 12 = B, sharps only. Click the wheel to pick a key; everything else follows. <a class="docs-link" href="docs">documentation →</a></p>
-</header>
-<main class="layout">
-  <section class="panel wide roll-panel">
-    <div class="roll-head">
-      <h2>Now playing <span id="roll-label" class="muted">· nothing yet</span></h2>
-      <span class="muted small">notes fall onto the number they belong to</span>
-    </div>
-    <canvas id="roll" height="170"></canvas>
-    <div id="keys12" class="keys"></div>
-    <div id="picked" class="chips picked"></div>
-    <div class="roll-foot">
-      <div id="drop" class="drop">Drop a <code>.mid</code> to hear it in numbers, or <label class="pick">choose a file<input id="midi-file" type="file" accept=".mid,.midi" hidden></label></div>
-      <div class="roll-controls">
-        <button id="pick" type="button" class="pick-notes">pick notes</button>
-        <label class="ctl" for="tempo">Tempo <input id="tempo" type="range" min="50" max="150" step="5" value="100"><span id="tempo-value">100%</span></label>
-        <label class="ctl" for="transpose">Transpose <select id="transpose"><option value="-6">−6</option><option value="-5">−5</option><option value="-4">−4</option><option value="-3">−3</option><option value="-2">−2</option><option value="-1">−1</option><option value="0" selected>0</option><option value="1">+1</option><option value="2">+2</option><option value="3">+3</option><option value="4">+4</option><option value="5">+5</option><option value="6">+6</option></select></label>
+<div class="shell">
+  <aside class="side">
+    <a class="side-brand" href="#/compose"><img class="logo" src="${b}/logo.png" alt="" width="26" height="26"> ACRYL Composer</a>
+    <nav id="screens" aria-label="Screens">
+      <a href="#/compose" data-screen="compose">Compose</a>
+      <a href="#/identify" data-screen="identify">Identify</a>
+      <a href="#/hook" data-screen="hook">Hook</a>
+      <a href="#/chart" data-screen="chart">Chart</a>
+      <a href="#/pack" data-screen="pack">Pack</a>
+    </nav>
+    <a class="side-docs" href="docs">Documentation →</a>
+  </aside>
+
+  <main id="screens-main">
+    <section class="screen" data-screen="compose">
+      <header class="screen-head">
+        <h1>Compose</h1>
+        <p class="hint">Pick a key on the wheel, read its chords and modes, play them, and keep what you like in the progression.</p>
+      </header>
+      <section class="panel wide roll-panel">
+        <div class="roll-head">
+          <h2>Now playing <span id="roll-label" class="muted">· nothing yet</span></h2>
+          <span class="muted small">notes fall onto the number they belong to</span>
+        </div>
+        <canvas id="roll" height="170"></canvas>
+        <div id="keys12" class="keys"></div>
+        <div id="picked" class="chips picked"></div>
+        <div class="roll-foot">
+          <div id="drop" class="drop">Drop a <code>.mid</code> to hear it in numbers, or <label class="pick">choose a file<input id="midi-file" type="file" accept=".mid,.midi" hidden></label></div>
+          <button id="pick" type="button" class="pick-notes">pick notes</button>
+        </div>
+      </section>
+
+      <div class="grid">
+        <section class="panel wheel-panel">
+          <h2>Circle of fifths</h2>
+          <div id="wheel"></div>
+          <div class="row">
+            <label>Key <select id="root"></select></label>
+            <label>Mode <select id="mode"><option value="major">major</option><option value="minor">minor</option></select></label>
+          </div>
+          <div id="keyline" class="keyline"></div>
+          <div class="row">
+            <button id="play-scale" type="button">Play the scale</button>
+            <button id="play-chord" type="button">Play the tonic chord</button>
+          </div>
+        </section>
+
+        <section class="panel key-panel">
+          <h2>The key <span id="key-title" class="muted"></span></h2>
+          <div class="row">
+            <label class="toggle"><input id="sevenths" type="checkbox" checked> sevenths</label>
+            <label>Scale <select id="scale"></select></label>
+          </div>
+          <table id="chords" class="grid-table"><thead><tr><th>deg</th><th>chord</th><th>numbers</th><th>from root</th><th></th></tr></thead><tbody></tbody></table>
+          <h3>Modes on this root</h3>
+          <table id="modes" class="grid-table"><thead><tr><th>deg</th><th>mode</th><th>root</th><th>parent</th></tr></thead><tbody></tbody></table>
+          <h3>Progressions</h3>
+          <div id="progressions" class="chips"></div>
+        </section>
+
+        <section class="panel progression-panel">
+          <h2>Progression <span id="prog-count" class="muted"></span></h2>
+          <div id="moods" class="chips mood-chips"></div>
+          <div id="progression" class="chips"></div>
+          <div id="borrow" class="chips borrow"></div>
+          <div class="row">
+            <label class="ctl"><input id="bass" type="checkbox"> bass</label>
+            <button id="record" type="button" class="rec">● record melody</button>
+            <button id="clear-melody" type="button">clear melody</button>
+            <span id="melody-count" class="muted small"></span>
+            <button id="surprise" type="button">Surprise me</button>
+            <button id="clear-prog" type="button">Clear</button>
+            <button id="export-prog" type="button">Export MIDI</button>
+          </div>
+        </section>
       </div>
-    </div>
-  </section>
-  <section class="panel wheel-panel">
-    <h2>Circle of fifths</h2>
-    <div id="wheel"></div>
-    <div class="row">
-      <label>Key <select id="root"></select></label>
-      <label>Mode <select id="mode"><option value="major">major</option><option value="minor">minor</option></select></label>
-    </div>
-    <div id="keyline" class="keyline"></div>
-    <div class="row">
-      <button id="play-scale" type="button">Play the scale</button>
-      <button id="play-chord" type="button">Play the tonic chord</button>
-    </div>
-  </section>
+    </section>
 
-  <section class="panel">
-    <h2>The key <span id="key-title" class="muted"></span></h2>
-    <div class="row">
-      <label class="toggle"><input id="sevenths" type="checkbox" checked> sevenths</label>
-      <label>Scale <select id="scale"></select></label>
-    </div>
-    <table id="chords" class="grid"><thead><tr><th>deg</th><th>chord</th><th>numbers</th><th>from root</th><th></th></tr></thead><tbody></tbody></table>
-    <h3>Modes on this root</h3>
-    <table id="modes" class="grid"><thead><tr><th>deg</th><th>mode</th><th>root</th><th>parent</th></tr></thead><tbody></tbody></table>
-    <h3>Progressions</h3>
-    <div id="progressions" class="chips"></div>
-  </section>
+    <section class="screen" data-screen="identify">
+      <header class="screen-head">
+        <h1>Identify</h1>
+        <p class="hint">Name a chord from its notes, or find the key of a progression. Pick notes on the Compose screen, or type numbers or chord symbols here.</p>
+      </header>
+      <section class="panel">
+        <div class="row">
+          <input id="chord-input" type="text" placeholder="1,5,8,12 or C, Am, F, G">
+          <button id="chord-go" type="button">Identify</button>
+        </div>
+        <div id="chord-scales" class="results"></div>
+      </section>
+    </section>
 
-  <section class="panel">
-    <h2>Pack</h2>
-    <div class="row">
-      <input id="pack-search" type="search" placeholder="numbers (1,5,8,12) or a name (Bb7)">
-      <button id="pack-go" type="button">Find</button>
-    </div>
-    <p id="pack-status" class="muted"></p>
-    <div id="pack-results" class="results"></div>
-    <h3>Scales for a chord</h3>
-    <div class="row">
-      <input id="chord-input" type="text" placeholder="1,5,8,12 or Bb7">
-      <button id="chord-go" type="button">Scales</button>
-    </div>
-    <div id="chord-scales" class="results"></div>
-  </section>
+    <section class="screen" data-screen="hook">
+      <header class="screen-head">
+        <h1>Hook</h1>
+        <p class="hint">A lyric line becomes a rhythm; the key turns degrees into numbers. Four takes, one click to keep.</p>
+      </header>
+      <section class="panel">
+        <div class="row">
+          <input id="lyric" type="text" placeholder="a lyric line — its syllables drive the rhythm">
+          <label class="ctl">bars <input id="hook-bars" type="number" min="1" max="8" value="2"></label>
+          <button id="hook-go" type="button">Generate</button>
+        </div>
+        <div id="hooks" class="results"></div>
+      </section>
+    </section>
 
-  <section class="panel wide">
-    <h2>Hook lab <span class="muted small">a lyric line becomes a rhythm; the key turns it into numbers</span></h2>
-    <div class="row">
-      <input id="lyric" type="text" placeholder="a lyric line — its syllables drive the rhythm">
-      <label class="ctl">bars <input id="hook-bars" type="number" min="1" max="8" value="2"></label>
-      <button id="hook-go" type="button">Generate</button>
-    </div>
-    <div id="hooks" class="results"></div>
-  </section>
+    <section class="screen" data-screen="chart">
+      <header class="screen-head">
+        <h1>Chart</h1>
+        <p class="hint">Paste a chart — <code>[A] | Fmaj7 Dm7 | Gm7 C7 |</code> — and play it. <code>%</code> repeats the bar before.</p>
+      </header>
+      <section class="panel">
+        <textarea id="chart-input" rows="8" spellcheck="false">[A] | Fmaj7 Dm7 | Gm7 C7 | Am7 D7 | Gm7 C7 |
+[B] | Bbmaj7 | Abm7 Db7 | Gbmaj7 | Em7 A7 |
+[A] | Fmaj7 Dm7 | Gm7 C7 | Fmaj7 | Fmaj7 |</textarea>
+        <div class="row">
+          <button id="chart-go" type="button">Read chart</button>
+          <button id="chart-play" type="button">Play the song</button>
+          <span id="chart-count" class="muted small"></span>
+        </div>
+        <div id="chart-roadmap" class="roadmap"></div>
+      </section>
+    </section>
 
-  <section class="panel wide">
-    <h2>Progression <span id="prog-count" class="muted"></span></h2>
-    <div id="moods" class="chips mood-chips"></div>
-    <div id="progression" class="chips"></div>
-    <div id="borrow" class="chips borrow"></div>
-    <div class="row">
-      <label class="ctl">style <select id="style"></select></label>
-      <button id="play-prog" type="button">Play</button>
-      <button id="stop-prog" type="button">Stop</button>
-      <button id="surprise" type="button">Surprise me</button>
-      <label class="ctl"><input id="loop" type="checkbox"> loop</label>
-      <label class="ctl"><input id="metronome" type="checkbox"> metronome</label>
-      <label class="ctl">BPM <input id="bpm" type="number" min="40" max="200" step="1" value="100"></label>
-      <label class="ctl"><input id="bass" type="checkbox"> bass</label>
-      <button id="record" type="button" class="rec">&#9679; record melody</button>
-      <button id="clear-melody" type="button">clear melody</button>
-      <span id="melody-count" class="muted small"></span>
-      <button id="clear-prog" type="button">Clear</button>
-      <button id="export-prog" type="button">Export MIDI</button>
-    </div>
-  </section>
-</main>
+    <section class="screen" data-screen="pack">
+      <header class="screen-head">
+        <h1>Pack</h1>
+        <p class="hint">The Unison MIDI Chord Pack, indexed by shape: search by numbers or by name, hear it, add it.</p>
+      </header>
+      <section class="panel">
+        <div class="row">
+          <input id="pack-search" type="search" placeholder="numbers (1,5,8,12) or a name (Bb7)">
+          <button id="pack-go" type="button">Find</button>
+        </div>
+        <p id="pack-status" class="muted"></p>
+        <div id="pack-results" class="results"></div>
+      </section>
+    </section>
+  </main>
+</div>
+
+<footer class="transport">
+  <button id="play-prog" type="button" class="primary">Play</button>
+  <button id="stop-prog" type="button">Stop</button>
+  <label class="ctl">style <select id="style"></select></label>
+  <label class="ctl"><input id="loop" type="checkbox"> loop</label>
+  <label class="ctl"><input id="metronome" type="checkbox"> metronome</label>
+  <label class="ctl">BPM <input id="bpm" type="number" min="40" max="200" step="1" value="100"></label>
+  <label class="ctl">tempo <input id="tempo" type="range" min="50" max="150" step="5" value="100"><span id="tempo-value">100%</span></label>
+  <label class="ctl">transpose <select id="transpose"><option value="-6">−6</option><option value="-5">−5</option><option value="-4">−4</option><option value="-3">−3</option><option value="-2">−2</option><option value="-1">−1</option><option value="0" selected>0</option><option value="1">+1</option><option value="2">+2</option><option value="3">+3</option><option value="4">+4</option><option value="5">+5</option><option value="6">+6</option></select></label>
+</footer>
 <script type="module" src="${b}${PAGE}/app.js"></script>
 </body>
 </html>`
