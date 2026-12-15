@@ -252,6 +252,14 @@ export function apply(ctx: Context): void {
       }
     })
     // One route for the page's own modules, whitelisted: a new module is a name in the list, not another route to forget.
+    .get('/piano/:file', async (c) => {
+      const file = c.req.param('file') ?? ''
+      if (!/^[A-G][s]?[0-9]\.mp3$/.test(file)) return c.json({ error: 'no such sample' }, 404)
+      return c.body((await readFile(new URL(`piano/${file}`, assetsDir))) as never, 200, {
+        'content-type': 'audio/mpeg',
+        'cache-control': 'public, max-age=604800',
+      })
+    })
     .get('/logo.png', async (c) => c.body((await readFile(new URL('logo.png', assetsDir))) as never, 200, { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' }))
     .get('/logo.svg', async (c) => c.body((await readFile(new URL('logo.svg', assetsDir))) as never, 200, { 'content-type': 'image/svg+xml', 'cache-control': 'public, max-age=86400' }))
     .get('/docs', async (c) => {
@@ -269,7 +277,7 @@ export function apply(ctx: Context): void {
     })
     .get(`${PAGE}/:file`, async (c) => {
       const file = c.req.param('file') ?? ''
-      const allowed = new Set(['app.js', 'app.css', 'roll.js', 'moods.js', 'arrange.js', 'patterns.js', 'hooks.js'])
+      const allowed = new Set(['app.js', 'app.css', 'roll.js', 'moods.js', 'arrange.js', 'patterns.js', 'hooks.js', 'piano.js'])
       if (!allowed.has(file)) return c.json({ error: 'no such file' }, 404)
       const type = file.endsWith('.css') ? 'text/css' : 'text/javascript'
       return c.body(await asset(file), 200, { 'content-type': `${type}; charset=utf-8`, 'cache-control': 'no-store' })

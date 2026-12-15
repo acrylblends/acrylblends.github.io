@@ -1,0 +1,15 @@
+Salamander Grand Piano — samples used by ACRYL Composer
+=======================================================
+
+The audio files in this folder are the Salamander Grand Piano, recorded by
+Alexander Holm (2012), released under the Creative Commons Attribution 3.0
+licence: https://creativecommons.org/licenses/by/3.0/
+
+Source: https://tonejs.github.io/audio/salamander/ (the Tone.js mirror of the
+original Salamander set).
+
+The samples are one every three semitones (A0, C1, D#1, F#1, A1 … A7, C8) and
+are pitch-shifted between by the app, which is why 30 files cover the keyboard.
+They are played as Web Audio buffers, so the app needs no network at runtime.
+
+If you redistribute this app, keep this attribution: the licence asks for it.

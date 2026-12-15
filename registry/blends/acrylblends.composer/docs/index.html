@@ -133,7 +133,21 @@
       </table>
     </section>
 
-    <section id="styles" data-title="Rhythm styles">
+    <section id="sound" data-title="The sound">
+      <h2>The sound</h2>
+      <p>Notes are played from a sampled grand piano — the <strong>Salamander Grand Piano</strong> — not from a synthetic tone. Thirty samples sit every three semitones across the keyboard and are pitch-shifted between, which is inaudible on a piano and keeps the download at about 2 MB.</p>
+      <p>The samples ship inside the app, so it plays offline: no CDN, no soundfont server. They are decoded once on the first sound and reused. If a sample cannot be fetched, the app falls back to its own oscillator so nothing goes silent.</p>
+      <table>
+        <tr><th>Part</th><th>How it sounds</th></tr>
+        <tr><td>chords, melody, scale</td><td>the sampled piano</td></tr>
+        <tr><td>bass</td><td>the piano an octave down</td></tr>
+        <tr><td>drums</td><td>synthesised: a sine drop for the kick, filtered noise for snare and hat</td></tr>
+        <tr><td>metronome</td><td>a short click, accented on the first beat</td></tr>
+      </table>
+      <p class="muted">Salamander Grand Piano by Alexander Holm, CC BY 3.0. The attribution travels with the samples in <code>assets/piano/ATTRIBUTION.txt</code>; keep it if you redistribute the app.</p>
+    </section>
+
+<section id="styles" data-title="Rhythm styles">
       <h2>Rhythm styles</h2>
       <p>A style turns the progression into a band: a kit, a bass line and comping, with a fill on the fourth bar of every four.</p>
       <img src="style.png" alt="A progression playing with the pop style">
@@ -222,7 +236,37 @@ what key is C Am F G?
 which scales contain 11 3 6 9?</code></pre>
     </section>
 
-    <section id="dev" data-title="For developers">
+    <section id="releasing" data-title="Releasing and updating copies">
+      <h2>Releasing and updating copies</h2>
+      <p>The app ships three ways, and each one updates from a different place. Getting them out of step is the usual cause of "why is my copy old?".</p>
+      <table>
+        <tr><th>Copy</th><th>Updates from</th><th>How</th></tr>
+        <tr><td>Store Blend (registry)</td><td><code>registry/index.json</code></td><td>its own <strong>Update to x.y.z</strong> action</td></tr>
+        <tr><td>WebBoxes box</td><td>the registry entry it was made from (<code>acryl.from</code>)</td><td><strong>Update to x.y.z</strong> on the box page, then restart the box</td></tr>
+        <tr><td>Control Center desktop app</td><td>the registry index</td><td><strong>Update to x.y.z</strong> in Control Center</td></tr>
+        <tr><td>Copy from this repository</td><td>its <code>vX.Y.Z</code> release tags</td><td><code>git tag vX.Y.Z &amp;&amp; git push origin vX.Y.Z</code></td></tr>
+      </table>
+      <h3>Cutting a release</h3>
+      <pre><code># 1. the version everywhere: blend.yaml, package.json, then the lock
+npm version 0.8.0 --no-git-tag-version
+sed -i '' 's/version: 0.7.3/version: 0.8.0/' blend.yaml
+npm run lock
+
+# 2. tests, then the commits
+npm test &amp;&amp; npm run check
+git commit -am "Cut 0.8.0: …"
+
+# 3. the tag a repository-sourced copy needs
+git tag -a v0.8.0 -m v0.8.0
+git push origin main &amp;&amp; git push origin v0.8.0</code></pre>
+      <p>Then sync the registry copy (its <code>blend.yaml</code> carries the same version), regenerate <code>registry/index.json</code>, build the site, and merge the pull request. The registry is what every box and desktop copy updates from.</p>
+      <h3>Identity</h3>
+      <p>This repository's <code>blend.yaml</code> and the registry entry must agree: <code>id: acrylblends.composer</code>, <code>visibility: public</code>, <code>license: MIT</code>. A copy made straight from the repository inherits whatever the file says, so a private or differently named id there would follow it around.</p>
+      <h3>Desktop copies</h3>
+      <p>The desktop surface needs Electron, which <code>@acryldev/desktop-shell</code> declares as a peer dependency; <code>npm run desktop</code> runs <code>scripts/ensure-electron.mjs</code> first, which installs the package and its binary if either is missing. It also clears <code>ELECTRON_RUN_AS_NODE</code>, which a host like Control Center passes down and which makes Electron behave as plain Node.</p>
+    </section>
+
+<section id="dev" data-title="For developers">
       <h2>For developers</h2>
       <p>Every part is a Cordis plugin under <code>plugins/</code>, mounted by a row in <code>blend.yaml</code>. The app is MIT.</p>
       <ul>
