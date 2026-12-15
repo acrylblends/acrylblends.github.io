@@ -101,6 +101,9 @@ test('the frame’s agent gets the studio’s tools, as DSH definitions', () => 
     'daw_sketch',
     'daw_set_tempo',
     'daw_open_editor',
+    'daw_sections',
+    'daw_add_section',
+    'daw_set_section',
   ])
     assert.ok(names.includes(name), `${name} is registered`)
   for (const tool of tools) {

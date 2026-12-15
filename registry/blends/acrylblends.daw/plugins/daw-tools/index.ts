@@ -80,6 +80,20 @@ function emptyProject(): Record<string, unknown> {
   }
 }
 
+/** The sections of a project, with their bars at the project's tempo. */
+function sectionsOf(project: { data?: Record<string, unknown> }): Array<{ id: string; name: string; startBar: number; endBar: number }> {
+  const data = project.data ?? {}
+  const bpm = typeof data.bpm === 'number' && data.bpm > 0 ? data.bpm : 120
+  const barSec = (60 / bpm) * 4
+  const sections = Array.isArray(data.sections) ? (data.sections as Array<Record<string, unknown>>) : []
+  return sections.map((section) => ({
+    id: String(section.id ?? ''),
+    name: String(section.name ?? 'Section'),
+    startBar: Math.round(Number(section.startSec ?? 0) / barSec) + 1,
+    endBar: Math.round(Number(section.endSec ?? 0) / barSec) + 1,
+  }))
+}
+
 export function dawTools(ctx: Context): Array<ReturnType<typeof defineTool>> {
   return [
     defineTool({
@@ -333,6 +347,90 @@ export function dawTools(ctx: Context): Array<ReturnType<typeof defineTool>> {
           return JSON.stringify({ open: path, note: `The page did not navigate: ${error instanceof Error ? error.message : String(error)}. Open ${path} yourself.` })
         }
       },
+    }),
+    defineTool({
+      name: 'daw_sections',
+      description: 'The named parts of a project (Intro, Verse, Chorus): name, id and the bars each one covers, at the project tempo.',
+      parameters: { project: { type: 'integer', required: true, description: 'The project id.' } },
+      output,
+      execute: (args, exec) =>
+        withEngine(async (url) => {
+          const project = await dawJson<{ id: number; name: string; data?: Record<string, unknown> }>(url, `/api/projects/${String(args.project)}`, { signal: exec.signal })
+          return { id: project.id, name: project.name, sections: sectionsOf(project) }
+        }, exec.signal),
+    }),
+
+    defineTool({
+      name: 'daw_add_section',
+      description: 'Add a named section to a project, in bars (1-based). Without bars it starts at the end of the last section and lasts four bars. The editor shows it above the timeline and looping it is one click.',
+      parameters: {
+        project: { type: 'integer', required: true, description: 'The project id.' },
+        name: { type: 'string', required: true, description: 'What the part is: Intro, Verse, Chorus, Bridge…' },
+        startBar: { type: 'integer', description: 'First bar, 1-based (default: after the last section).' },
+        bars: { type: 'integer', description: 'How many bars (default 4).' },
+      },
+      output,
+      execute: (args, exec) =>
+        withEngine(async (url) => {
+          const current = await dawJson<{ id: number; name: string; data?: Record<string, unknown> }>(url, `/api/projects/${String(args.project)}`, { signal: exec.signal })
+          const data = current.data ?? {}
+          const bpm = typeof data.bpm === 'number' && data.bpm > 0 ? data.bpm : 120
+          const barSec = (60 / bpm) * 4
+          const existing = Array.isArray(data.sections) ? (data.sections as Array<Record<string, unknown>>) : []
+          const lastEnd = existing.reduce((max, section) => Math.max(max, Number(section.endSec ?? 0)), 0)
+          const startBar = typeof args.startBar === 'number' ? Math.max(1, Math.round(args.startBar)) : Math.round(lastEnd / barSec) + 1
+          const bars = typeof args.bars === 'number' ? Math.max(1, Math.round(args.bars)) : 4
+          const sections = [...existing, {
+            id: crypto.randomUUID(),
+            name: String(args.name),
+            startSec: (startBar - 1) * barSec,
+            endSec: (startBar - 1 + bars) * barSec,
+          }].sort((a, b) => Number(a.startSec) - Number(b.startSec))
+          const saved = await dawJson(url, `/api/projects/${String(args.project)}`, {
+            method: 'PUT',
+            body: { data: { ...data, sections } },
+            signal: exec.signal,
+          })
+          return { id: (saved as { id: number }).id, sections: sectionsOf(saved as { data?: Record<string, unknown> }) }
+        }, exec.signal),
+    }),
+
+    defineTool({
+      name: 'daw_set_section',
+      description: 'Rename a section, or move its edges, by its id from daw_sections. Bars are 1-based and the end bar is exclusive.',
+      parameters: {
+        project: { type: 'integer', required: true, description: 'The project id.' },
+        section: { type: 'string', required: true, description: 'The section id from daw_sections.' },
+        name: { type: 'string', description: 'The new name.' },
+        startBar: { type: 'integer', description: 'New first bar, 1-based.' },
+        endBar: { type: 'integer', description: 'New end bar, 1-based (exclusive).' },
+      },
+      output,
+      execute: (args, exec) =>
+        withEngine(async (url) => {
+          const current = await dawJson<{ id: number; name: string; data?: Record<string, unknown> }>(url, `/api/projects/${String(args.project)}`, { signal: exec.signal })
+          const data = current.data ?? {}
+          const bpm = typeof data.bpm === 'number' && data.bpm > 0 ? data.bpm : 120
+          const barSec = (60 / bpm) * 4
+          const existing = Array.isArray(data.sections) ? (data.sections as Array<Record<string, unknown>>) : []
+          const sections = existing.map((section) => {
+            if (String(section.id) !== String(args.section)) return section
+            const startBar = typeof args.startBar === 'number' ? Math.max(1, Math.round(args.startBar)) : 0
+            const endBar = typeof args.endBar === 'number' ? Math.max(2, Math.round(args.endBar)) : 0
+            return {
+              ...section,
+              name: typeof args.name === 'string' && args.name.trim() !== '' ? args.name : section.name,
+              startSec: startBar ? (startBar - 1) * barSec : section.startSec,
+              endSec: endBar ? (endBar - 1) * barSec : section.endSec,
+            }
+          })
+          const saved = await dawJson(url, `/api/projects/${String(args.project)}`, {
+            method: 'PUT',
+            body: { data: { ...data, sections } },
+            signal: exec.signal,
+          })
+          return { id: (saved as { id: number }).id, sections: sectionsOf(saved as { data?: Record<string, unknown> }) }
+        }, exec.signal),
     }),
   ]
 }
