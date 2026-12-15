@@ -6,7 +6,7 @@ kind: Blueprint
 metadata:
   id: acrylblends.daw
   name: "ACRYLDAW"
-  version: 0.1.0
+  version: 0.2.0
   category: media
   description: "An agent-driven music studio: generate songs locally, arrange them on a timeline, mix, score, and let an agent run the whole session — the blend, not the desktop app."
   license: MIT
@@ -72,10 +72,6 @@ spec:
     # The app's own pages and API.
     - id: routes
       name: routes
-    # The studio itself: the built Vue interface at /, and /api/* forwarded to the engine. Last of the route rows, so
-    # its catch-all serves pages and nothing the rows above already answer.
-    - id: daw
-      name: daw
     - id: server
       name: acryl-node-server
       config:
@@ -83,3 +79,7 @@ spec:
     # The door: an agent working in this folder looks at the page and acts on it through .acryl/bin/acryl. Development only: src/app.ts leaves it out when NODE_ENV=production.
     - id: acryl-door
       name: acryl-door
+    # The studio itself: the built Vue interface at /, and /api/* forwarded to the engine. Last of all: its /api/* is
+    # a catch-all, so it must come after every row that answers under /api (the state, the panel, the door).
+    - id: daw
+      name: daw

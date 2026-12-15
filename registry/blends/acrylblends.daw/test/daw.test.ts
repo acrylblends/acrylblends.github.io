@@ -94,6 +94,7 @@ test('the agent has the studio’s tools', () =>
       'daw_tracks',
       'daw_jobs',
       'daw_generate',
+      'daw_sketch',
     ])
       assert.ok(names.includes(name), `${name} is registered`)
     for (const tool of app.root.tools.list().filter((entry) => entry.name.startsWith('daw_'))) {

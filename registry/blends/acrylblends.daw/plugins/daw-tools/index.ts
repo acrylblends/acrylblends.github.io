@@ -10,6 +10,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import type {} from '../agent/index.ts'
 import type { Tool } from '../agent/tools.ts'
 import { apiBase, dawJson, engineUp } from '../daw/api.ts'
+import { sketch, type SketchInput } from './sketch.ts'
 
 const OBJECT = (properties: Record<string, unknown>, required: string[] = []) => ({
   type: 'object',
@@ -251,6 +252,38 @@ export function dawTools(ctx: Context): Tool[] {
           }
         }),
     },
+    {
+      description:
+        'Write a sketch into the studio from one sentence: a real timeline project with a chord pad, a bass and a melody, in the mode and tempo the words ask for. Works with no model installed, because the notes are written, not generated. The studio opens it at /editor/<id>. Numbers are the tonic (1 = C … 12 = B, sharps only); "dark", "sad", "epic", "driving", "chill" and "bright" pick the mode and the tempo when no number is given.',
+      parameters: OBJECT({
+        brief: text('What to sketch, e.g. "dark 8-bar intro" or "bright chorus at 128".'),
+        root: { type: 'integer', minimum: 1, maximum: 12, description: 'The tonic: 1 = C, 2 = C#, … 12 = B. Default 1.' },
+        mode: { type: 'string', enum: ['major', 'minor'], description: 'Optional; the brief decides, else minor.' },
+        bpm: integer('Tempo, 40 to 240; the brief decides, else 100 (minor) / 120 (major).', 40, 240),
+        bars: integer('How many bars, 2 to 64 (default 8).', 2, 64),
+      }),
+      run: (input) =>
+        withEngine(async (url) => {
+          const built = sketch((input ?? {}) as SketchInput)
+          const created = (await dawJson(url, '/api/projects', {
+            method: 'POST',
+            body: { name: built.name, data: built.project },
+          })) as { id: number; name: string }
+          return {
+            id: created.id,
+            name: created.name,
+            open: `/editor/${created.id}`,
+            root: built.root,
+            mode: built.mode,
+            bpm: built.bpm,
+            bars: built.bars,
+            seconds: built.seconds,
+            progression: built.progressionLabel,
+            lanes: built.lanes.map((lane) => ({ name: lane.name, instrument: lane.instrument, notes: lane.notes.length })),
+            note: 'It is a saved project: open it at /editor/<id> (the agent panel can navigate there), press play, or ask for another sketch.',
+          }
+        }),
+    },
   ]
 }
 
@@ -270,6 +303,7 @@ export function apply(ctx: Context): void {
           'daw_tracks',
           'daw_jobs',
           'daw_generate',
+          'daw_sketch',
         ][index]!,
         tool,
       ),

@@ -7,8 +7,8 @@
   "origin": {
     "id": "acrylblends.daw",
     "kind": "Blueprint",
-    "version": "0.1.0",
-    "digest": "8826034f6c246a04b999b9c4a275ea03df0081b9cdf04135c4a142b414756f4e"
+    "version": "0.2.0",
+    "digest": "cafdd86930e5297bf2e2b70ca350e65b7b077941d73266d743d83e8070c6f457"
   },
   "parameters": {
     "approval": false,
@@ -95,10 +95,6 @@
       "name": "routes"
     },
     {
-      "id": "daw",
-      "name": "daw"
-    },
-    {
       "id": "server",
       "name": "acryl-node-server",
       "config": {
@@ -108,6 +104,10 @@
     {
       "id": "acryl-door",
       "name": "acryl-door"
+    },
+    {
+      "id": "daw",
+      "name": "daw"
     }
   ],
   "modules": [
@@ -138,7 +138,7 @@
     {
       "name": "daw",
       "origin": "local",
-      "digest": "sha256:d06bf555b9d4bf100513697e57b287a59f663a7ca2f54dc63537f4a69d1d1562",
+      "digest": "sha256:e4f0dc89966bc95f44b617b68209c438bcaeb385a35287b13335ec193b1aa5be",
       "source": "plugins/daw"
     },
     {
@@ -150,7 +150,7 @@
     {
       "name": "daw-tools",
       "origin": "local",
-      "digest": "sha256:b8f7e1c43caad63a54597625edbe6f4c72fd51c99bad95c0f21788a2ded1264f",
+      "digest": "sha256:9bb10ff92338414dc3c830dcd9f795b5c09a30047ae9c141d22eee097e025807",
       "source": "plugins/daw-tools"
     },
     {

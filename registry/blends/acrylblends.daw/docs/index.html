@@ -224,6 +224,9 @@ npm start</code></pre>
       <h2><span class="num">08</span>Models and settings</h2>
       <p>One page per engine, with its parts, sizes, and what is installed. Downloads run in the background, one at a time, and the page can be closed while they do. Also here: your artist name (written into downloaded tracks), the download format, the prompt assistant's model, and the interface language.</p>
       <figure><img class="shot" src="screenshots/models.png" alt="Models and settings"><figcaption>Models and settings: the engine rail on the left, the selected engine's settings on the right.</figcaption></figure>
+      <h3>Samples on the CPU</h3>
+      <p>The editor's <b>Samples</b> panel asks a second Stable Audio build that runs on the CPU, next to whatever holds the GPU: a kick does not unload the model that is loaded. The <code>-base</code> checkpoints are open, so this works without a licence click; the small models are 433M parameters and a two-second one-shot takes about twenty seconds on a ten-core machine.</p>
+      <figure><img class="shot" src="screenshots/samples.png" alt="The Samples panel and a generated kick on its lane"><figcaption>The Samples panel: one-shot, loop or texture, generated on the CPU and dropped on a lane.</figcaption></figure>
       <table>
         <tr><th>Engine</th><th>Makes</th></tr>
         <tr><td>ACE-Step 1.5</td><td>Songs and instrumentals from a description; covers, repaint, extract.</td></tr>
@@ -246,7 +249,11 @@ npm start</code></pre>
         <tr><td><code>daw_tracks</code></td><td>The library, newest first; filter by title, tag or lyric.</td></tr>
         <tr><td><code>daw_jobs</code></td><td>The queue: status, progress, errors.</td></tr>
         <tr><td><code>daw_generate</code></td><td>Submit an ACE-Step request: prompt, lyrics, length, tempo, key.</td></tr>
+        <tr><td><code>daw_sketch</code></td><td>Write an arrangement from one sentence: mode, tempo, four bars of progression, and three MIDI lanes. No model needed.</td></tr>
       </table>
+      <h3>A sketch, from one sentence</h3>
+      <p>“dark 8-bar intro, night train” reaches the engine as <code>daw_sketch { brief, root }</code> and comes back as a saved project: A minor at 84, <code>i–VI–III–VII</code>, a chord pad, a bass line and a melody, with the loop over the whole eight bars. The notes are written, not generated, so it works on a machine with nothing downloaded.</p>
+      <figure><img class="shot" src="screenshots/sketch.png" alt="A project written by daw_sketch: chords, bass and melody lanes"><figcaption>daw_sketch: A minor at 84, i–VI–III–VII, three MIDI lanes the transport plays.</figcaption></figure>
       <figure><img class="shot" src="screenshots/agent.png" alt="The agent panel open beside the studio"><figcaption>The chat panel beside the app: it runs the app's own agent and can change the app while it runs.</figcaption></figure>
       <h3>The door</h3>
       <p>In development the app writes <code>.acryl/bin/acryl</code>. <code>look</code> reads the open page as text with refs; <code>act</code> clicks, types, scrolls and navigates it; <code>window</code> and <code>menu</code> drive the desktop build. That is how an agent uses a timeline it cannot see as numbers.</p>
