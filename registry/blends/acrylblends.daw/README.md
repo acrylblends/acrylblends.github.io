@@ -73,6 +73,8 @@ What the chat gets is the studio:
 * **the door** — `.acryl/bin/acryl look`, `act`, `frame` and `window`, which read the open page as text and click, type, navigate, play and switch the frame like a person. The same verbs are tools in the chat (`door_look`, `door_act`), so "press play" works;
 * **the canvas picker** — Select in the frame bar turns a click on the studio into a "Selected: …" chip the next message carries.
 
+The home page opens on three templates — Lo-fi, Cinematic, Club — that are ordinary projects with their notes written, so the first thing a person can do works with nothing installed.
+
 `daw_sketch` is the writing one: “dark 8-bar intro, night train” becomes A minor at 84 BPM, `i–VI–III–VII`, three MIDI lanes — a chord pad, a bass and a melody — in a saved project the editor opens and plays. It needs no engine and no model, so it works before anything is downloaded.
 
 A new project the agent creates opens with two lanes, a master and a tempo, so it is a real arrangement and not a blank page.

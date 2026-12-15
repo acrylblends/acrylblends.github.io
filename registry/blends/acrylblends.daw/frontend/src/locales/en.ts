@@ -16,7 +16,7 @@ export default {
     home: 'Home',
     create: 'Create',
     library: 'Library',
-    gpuFree: 'GPU is free',
+    gpuFree: 'Engine idle',
     desc: {
       library: 'Every track: made, uploaded and from the editor',
       create: 'Songs, instrumentals and sounds',
@@ -232,6 +232,10 @@ export default {
   home: {
     title: 'What shall we make?',
     lead: 'Everything runs on this computer',
+    startTitle: 'Start with a template',
+    openTemplate: 'Open it',
+    showMe: 'Show me',
+    askTitle: 'Or describe it',
     phraseLabel: 'Describe the music',
     placeholderSound: 'rain on a tin roof at night, close and calm',
     kindLabel: 'What to make',

@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import type { Component } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRouter } from 'vue-router'
 import { useOrchestratorStore } from '../stores/orchestrator'
 import { useFeaturesStore } from '../stores/features'
 import { usePlayerStore } from '../stores/player'
@@ -26,6 +27,8 @@ import PulseIcon from '../components/shared/icons/PulseIcon.vue'
 import PlayIcon from '../components/shared/icons/PlayIcon.vue'
 import PauseIcon from '../components/shared/icons/PauseIcon.vue'
 import IdeaComposer from './home/IdeaComposer.vue'
+import { TEMPLATES, type Template } from './home/templates'
+import type { TimelineProject } from '../audio/timelineTypes'
 import StatusLed from './home/StatusLed'
 import type { HomeKind } from './home/useIdeaComposer'
 
@@ -35,11 +38,33 @@ import type { HomeKind } from './home/useIdeaComposer'
  * sent to the engine's queue, or opened in the engine's form on Create. An engine tile only opens Create.
  */
 const { t } = useI18n()
+const router = useRouter()
 const orchestrator = useOrchestratorStore()
 const features = useFeaturesStore()
 const player = usePlayerStore()
 const covers = useCoversStore()
 const composer = ref<InstanceType<typeof IdeaComposer> | null>(null)
+
+// ---- start here: a template, or the tour ----
+/** The template being saved; the cards stay inert while one is opening. */
+const opening = ref<string | null>(null)
+const templateError = ref('')
+const tourOpen = ref(false)
+
+/** A template becomes an ordinary project, so the editor opens it and the person owns it from the first note. */
+async function openTemplate(template: Template): Promise<void> {
+  if (opening.value) return
+  opening.value = template.id
+  templateError.value = ''
+  try {
+    const created = await projectsApi.createProject(`${template.name} template`, template.build() as unknown as TimelineProject)
+    await router.push(`/editor/${created.id}`)
+  } catch (e) {
+    templateError.value = e instanceof Error ? e.message : String(e)
+  } finally {
+    opening.value = null
+  }
+}
 
 // ---- the engines: links to Create, never a start ----
 const ENGINES: { id: ModelId; icon: Component }[] = [
@@ -124,7 +149,40 @@ const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visi
       <h1 id="home-title" class="text-2xl font-semibold tracking-tight text-text sm:text-3xl">{{ t('home.title') }}</h1>
       <p class="mt-1 text-sm text-text-dim">{{ t('home.lead') }}</p>
 
-      <IdeaComposer ref="composer" class="mt-5" />
+      <!-- First: something that plays. A template is a project with its notes written, so it needs no engine. -->
+      <section class="mt-5" aria-labelledby="home-start">
+        <div class="flex items-baseline justify-between gap-3">
+          <h2 id="home-start" class="text-sm font-semibold text-text">{{ t('home.startTitle') }}</h2>
+          <button
+            type="button"
+            class="rounded text-xs text-accent1-text underline-offset-2 hover:underline"
+            :class="FOCUS"
+            @click="tourOpen = true"
+          >{{ t('home.showMe') }}</button>
+        </div>
+        <ul class="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3 sm:gap-3">
+          <li v-for="template in TEMPLATES" :key="template.id" class="min-w-0">
+            <button
+              type="button"
+              class="flex h-full w-full min-w-0 flex-col gap-1 rounded-xl border border-border bg-panel p-3 text-left transition-colors hover:border-accent1/60 disabled:opacity-60"
+              :class="FOCUS"
+              :disabled="opening !== null"
+              @click="openTemplate(template)"
+            >
+              <span class="flex items-center justify-between gap-2">
+                <span class="truncate text-sm font-semibold text-text">{{ template.name }}</span>
+                <span class="shrink-0 rounded-full border border-border px-2 py-0.5 text-[10px] tabular-nums text-text-dim">{{ template.bpm }} BPM</span>
+              </span>
+              <span class="text-xs leading-5 text-text-dim">{{ template.tagline }}</span>
+              <span class="mt-auto pt-1 text-[11px] text-accent1-text">{{ opening === template.id ? t('common.loading') : t('home.openTemplate') }} →</span>
+            </button>
+          </li>
+        </ul>
+        <p v-if="templateError" class="mt-2 text-xs text-status-failed">{{ templateError }}</p>
+      </section>
+
+      <h2 class="mt-7 text-sm font-semibold text-text">{{ t('home.askTitle') }}</h2>
+      <IdeaComposer ref="composer" class="mt-2" />
 
       <!-- quieter: the engines, each a link to its form in Create -->
       <h2 class="mt-8 text-sm text-text-dim">{{ t('home.engines') }}</h2>
