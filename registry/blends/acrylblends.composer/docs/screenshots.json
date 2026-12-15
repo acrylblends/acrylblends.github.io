@@ -45,6 +45,10 @@
       "caption": "Edit the progression: move, duplicate, remove, borrow bVI, add a bass, record a melody"
     },
     {
+      "file": "style.png",
+      "caption": "A rhythm section from a style: pop, ballad or drive, with a fill every fourth bar"
+    },
+    {
       "file": "demo.mp4",
       "poster": "roll.png",
       "caption": "A pass through a key: hear its chord and its scale, then a file from the pack falling onto the numbers"

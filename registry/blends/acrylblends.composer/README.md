@@ -52,6 +52,7 @@ parent scale. `1 3 5 6 8 10 12 13` is a major scale written out from C.
 - **The roll**: a falling-note view of whatever is playing — a chord, a scale, or a file from the pack — onto the
   twelve numbers, with the keys lit while each note sounds. Written from scratch after Orfeo's idea, not from its code
   (see [CLEAN-ROOM.md](CLEAN-ROOM.md)).
+- **Rhythm styles**: block chords, pop, ballad or drive — a generated kit, bass line and comping, with a fill every fourth bar, played live and exported as separate tracks (drums on channel 10).
 - **Progression editing**: move, duplicate, remove, borrow (iv, bVI, bVII, bIII, bII), add a bass, and export as many tracks as you have; kept in the browser.
 
 ## The agent
