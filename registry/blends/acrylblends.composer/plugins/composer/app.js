@@ -881,11 +881,26 @@ function wire() {
     if (key) playChord(key.triads[0].numbers)
   })
   $('stop-prog').addEventListener('click', () => stopBacking())
+  const transport = document.querySelector('.transport')
+  const more = $('transport-more')
+  const setCompact = (compact) => {
+    transport.classList.toggle('compact', compact)
+    more.setAttribute('aria-expanded', String(!compact))
+  }
+  setCompact(true)
+  more.addEventListener('click', () => setCompact(!transport.classList.contains('compact')))
+
   $('tour').addEventListener('click', () => startTour())
-  $('simple').addEventListener('change', (event) => applySimple(event.target.checked))
+  $('mode-switch').addEventListener('click', (event) => {
+    const button = event.target.closest('button[data-mode]')
+    if (!button) return
+    const simple = button.dataset.mode === 'simple'
+    applySimple(simple)
+    for (const option of document.querySelectorAll('#mode-switch button')) option.classList.toggle('on', option === button)
+  })
   $('tour-next').addEventListener('click', () => tourStep(tourAt + 1))
   $('tour-skip').addEventListener('click', () => tourStep(-1))
-  applySimple($('simple').checked)
+  applySimple(true)
 
   $('signature').addEventListener('change', (event) => {
     state.signature = event.target.value

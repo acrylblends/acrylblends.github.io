@@ -759,3 +759,276 @@ textarea {
   text-align: left;
   padding: 6px 8px;
 }
+
+/* --------------------------------------------------------------------------------------------------------------
+ * Craft pass: GarageBand-ish restraint. Small radii, one accent, tight type, no pill-shaped everything, and
+ * shadows only where something actually floats. Overrides above rather than rewriting them.
+ * ------------------------------------------------------------------------------------------------------------ */
+
+:root {
+  --radius: 6px;
+  --radius-sm: 4px;
+  --accent: #5b8def;
+  --border: #2a303c;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', system-ui, sans-serif;
+  font-size: 13px;
+  letter-spacing: -0.006em;
+  line-height: 1.5;
+}
+
+h1,
+h2,
+h3,
+strong {
+  letter-spacing: -0.012em;
+}
+
+/* Buttons: one shape, one height, a line of border, and nothing else. */
+button,
+.btn,
+.chip,
+select,
+input[type='number'],
+input[type='text'],
+input[type='search'] {
+  border-radius: var(--radius-sm);
+  font-family: inherit;
+}
+
+button {
+  height: 28px;
+  padding: 0 10px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--fg);
+  background: #1b2029;
+  border: 1px solid #303746;
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.25);
+  transition: background 90ms ease, border-color 90ms ease;
+}
+
+button:hover {
+  background: #222936;
+  border-color: #3a4354;
+}
+
+button:active {
+  background: #171c24;
+  box-shadow: none;
+}
+
+button.primary,
+#play-prog {
+  background: var(--accent);
+  border-color: #4b7de0;
+  color: #08111f;
+  font-weight: 600;
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+button.primary:hover,
+#play-prog:hover {
+  background: #6b97f2;
+}
+
+/* Chips: a small rounded rectangle, not a capsule. */
+.chip {
+  border-radius: var(--radius-sm);
+  padding: 2px 7px;
+  font-size: 12px;
+  border: 1px solid #303746;
+  background: #1b2029;
+}
+
+.chip.static {
+  background: #1b2029;
+}
+
+.chip .x,
+.chip button.x {
+  height: 18px;
+  width: 18px;
+  padding: 0;
+  font-size: 11px;
+  border-radius: 3px;
+}
+
+/* Panels: a hairline, a small radius, no glow. */
+.panel,
+.frame,
+.results .hit,
+.roadmap .section {
+  border-radius: var(--radius);
+  box-shadow: none;
+}
+
+.panel {
+  background: #161a22;
+  border-color: #262c38;
+}
+
+/* Inputs and selects: same height as buttons. */
+select,
+input[type='number'],
+input[type='text'],
+input[type='search'] {
+  height: 28px;
+  padding: 0 8px;
+  font-size: 12.5px;
+  background: #12161d;
+  border: 1px solid #303746;
+  color: var(--fg);
+}
+
+input[type='range'] {
+  accent-color: var(--accent);
+}
+
+/* Transport: tighter, quieter, one row. */
+.transport {
+  height: 54px;
+  gap: 10px;
+  background: #14181f;
+  border-top: 1px solid #262c38;
+}
+
+/* Rail: flat, no boxes around boxes. */
+#screens a {
+  border-radius: 5px;
+  font-size: 13px;
+  padding: 6px 9px;
+}
+
+#screens a.on {
+  background: #1f2735;
+  color: #dbe4f3;
+  font-weight: 600;
+}
+
+/* The roll's number keys: squared, not rounded. */
+.key,
+.prompter {
+  border-radius: var(--radius-sm);
+}
+
+/* Tables: quieter rules, aligned numbers. */
+th {
+  font-weight: 600;
+  color: #8b94a7;
+}
+
+td,
+th {
+  border-bottom-color: #232936;
+}
+
+.mono,
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Segmented control, the way a DAW does it: one track, the active segment filled, the others quiet. */
+.segmented {
+  display: inline-flex;
+  padding: 2px;
+  gap: 2px;
+  background: #10141a;
+  border: 1px solid #2a303c;
+  border-radius: 6px;
+}
+
+.segmented button {
+  height: 24px;
+  padding: 0 12px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: #9aa3b5;
+  font-size: 12.5px;
+  font-weight: 500;
+  border-radius: 4px;
+}
+
+.segmented button:hover {
+  background: #1b2029;
+  color: var(--fg);
+}
+
+.segmented button.on {
+  background: var(--accent);
+  color: #08111f;
+  font-weight: 600;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+/* Caps labels above a group, as on a mixer strip. */
+.section-label {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #8b94a7;
+}
+
+/* Checkboxes: a small square with the accent tick. */
+input[type='checkbox'] {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  accent-color: var(--accent);
+  vertical-align: -2px;
+}
+
+.row > label,
+.ctl {
+  font-size: 12.5px;
+  color: #b9c1d0;
+}
+
+/* The transport, grouped and breathing: related controls sit together, a hairline separates the groups. */
+.transport {
+  height: auto;
+  min-height: 54px;
+  padding: 8px 16px;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.transport .ctl {
+  gap: 6px;
+  white-space: nowrap;
+  font-size: 12px;
+  color: #a7b0c2;
+}
+
+.transport input[type='range'] {
+  width: 92px;
+}
+
+.transport input[type='number'] {
+  width: 58px;
+}
+
+.transport label.ctl + label.ctl {
+  padding-left: 8px;
+  border-left: 1px solid #232936;
+}
+
+#tap {
+  min-width: 44px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Secondary transport controls behind one disclosure, so nothing clips. */
+.transport.compact .adv {
+  display: none;
+}
+
+#transport-more[aria-expanded='true'] {
+  background: #222936;
+  border-color: #3a4354;
+}
