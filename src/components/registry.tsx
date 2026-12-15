@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, ChevronLeft, ChevronRight, Download } from "lucide-react";
-import index from "../../registry/index.json";
-import discovered from "../../registry/discovered.json";
+import catalog from "../../registry/catalog.json";
 import { CodeBlock, Status } from "./ui";
 import { blendPath } from "../lib/registry-placement";
 import { registrySources } from "../lib/registry-sources";
 
-/** One entry of registry/index.json (written by blends-registry-index from @acryl/blends-core; CI refuses a stale index). */
+/** One entry of registry/catalog.json, the generated list both acryl.dev and this site read. */
 /** `runtime` says what the entry is for: an app for the acrylblends framework, or a starter for the ACRYL app (the index of a registry written before the field existed has none: those are ACRYL's). */
 export type Runtime = "acrylblends" | "acryl";
 /** Official or community: decided by the sync from the repository owner's numeric GitHub id (official-owners.json), never by anything the author writes. */
@@ -15,19 +14,15 @@ export type Origin = "official" | "community";
 interface RegistryEntry {
   id: string; name: string; kind: "Blueprint" | "Blend"; version: string; path: string; license: string; runtime?: Runtime; category?: string; description?: string; parent?: string;
   origin: Origin;
-  /** A Blend found in its own repository (registry/discovered.json, written by scripts/sync-blends.ts): its owner, its page, the tag it is listed at and the create source. */
+  /** A Blend found in its own repository (registry/discovered.json, written by scripts/sync-blends.ts): its owner, the tag it is listed at and the create source. */
   publisher?: string; repository?: string; ref?: string; source?: string;
   /** `converting`: a starter for the earlier ACRYL app that is being rebuilt as an acrylblends app; no listing offers a way to start from it until it is. */
   status?: "converting";
 }
 
 export type { RegistryEntry };
-type Discovered = Omit<RegistryEntry, "kind"> & { kind: string };
-/** The entries in registry/blends/ (ours, reviewed) and the Blends found in their own repositories; an id in registry/blends/ is never discovered twice. */
-export const entries: RegistryEntry[] = [
-  ...(index as { entries: Omit<RegistryEntry, "origin">[] }).entries.map((entry) => ({ ...entry, origin: "official" as const })),
-  ...(discovered.entries as Discovered[]).map((entry) => entry as RegistryEntry),
-];
+/** The generated list both sites read (registry/catalog.json, written by scripts/build-catalog.ts): reviewed entries and the Blends found in their own repositories. */
+export const entries: RegistryEntry[] = (catalog as { entries: RegistryEntry[] }).entries;
 
 /** Where an entry's file is served: from this site for an entry in registry/blends/, from its own repository at its tag for a discovered one. */
 export function fileUrl(entry: RegistryEntry, file: string): string {
