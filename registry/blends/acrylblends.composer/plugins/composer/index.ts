@@ -11,21 +11,90 @@
  */
 import { readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
+import { type Context as CordisContext, Service } from '@deepseek-ai/cordis'
+import type {} from '../harmony/index.ts'
+import type {} from '../state/src/index.ts'
+import { MOODS, clampBpm } from './moods.js'
 import { Acryl } from '@acryldev/blends'
 import type { Context } from '@deepseek-ai/cordis'
 
 export const name = 'composer'
-export const inject = ['router', 'home'] as const
+export const inject = ['router', 'home', 'state', 'harmony'] as const
 
 // `@tonejs/midi` is CommonJS, so read it through require under Node's ESM interop.
 const { Midi } = createRequire(import.meta.url)('@tonejs/midi') as typeof import('@tonejs/midi')
 
 const here = new URL('./', import.meta.url)
+
+/** A command from the agent: the page watches `composer.command` and applies it. */
+export interface ComposerCommand {
+  /** Bumped on every command, so the page can tell a new one from the current value. */
+  readonly id: number
+  readonly type: 'none' | 'progression' | 'mood' | 'play' | 'stop'
+  readonly root?: number
+  readonly mode?: 'major' | 'minor'
+  readonly bpm?: number
+  readonly mood?: string
+  readonly chords?: { label: string; numbers: number[] }[]
+  readonly play?: boolean
+}
+
+/** `ctx.composer`: what the agent can ask the page to do. */
+export class Composer extends Service {
+  private readonly command: { get(): ComposerCommand; set(value: ComposerCommand): void }
+
+  constructor(ctx: CordisContext) {
+    super(ctx, 'composer')
+    const cell = ctx.state.cell<ComposerCommand>('composer.command', { id: 0, type: 'none' })
+    this.command = {
+      get: () => cell.get(),
+      set: (value) => cell.set(value),
+    }
+  }
+
+  /** Send a command to every open page. */
+  send(command: Omit<ComposerCommand, 'id'>): ComposerCommand {
+    const next = { ...command, id: this.command.get().id + 1 }
+    this.command.set(next)
+    return next
+  }
+
+  /** The chords of a mood on a root, for the agent. */
+  moodChords(root: number, moodId: string): { chords: { label: string; numbers: number[] }[]; bpm: number; scaleId: string } | null {
+    const mood = MOODS.find((candidate) => candidate.id === moodId)
+    if (mood === undefined) return null
+    const key = this.ctx.harmony.key(root as never, mood.scaleId === 'major:5' ? 'minor' : 'major', mood.scaleId)
+    const rows = key.sevenths
+    const chords = mood.degrees
+      .map((degree) => rows[degree])
+      .filter((row) => row !== undefined)
+      .map((row) => ({ label: `${row.roman} ${row.symbol}`, numbers: row.numbers }))
+    return { chords, bpm: clampBpm(mood.bpm), scaleId: mood.scaleId }
+  }
+
+  last(): ComposerCommand {
+    return this.command.get()
+  }
+
+  /** The moods the page offers, for the agent to choose from. */
+  moods(): { id: string; label: string; bpm: number; scaleId: string }[] {
+    return MOODS.map((mood) => ({ id: mood.id, label: mood.label, bpm: mood.bpm, scaleId: mood.scaleId }))
+  }
+}
+
+declare module '@deepseek-ai/cordis' {
+  interface Context {
+    composer: Composer
+  }
+}
 const PAGE = '/composer'
 
 /** The page's own mount prefix, from the path the request arrived at: `/app/composer` → `/app`. */
 function baseOf(pathname: string): string {
-  return pathname.endsWith(PAGE) ? pathname.slice(0, -PAGE.length) : ''
+  // Served at `/composer` (a deep link) or at the app's root: the root is where the mount prefix lives.
+  if (pathname.endsWith(PAGE)) return pathname.slice(0, -PAGE.length)
+  const trimmed = pathname.replace(/\/+$/, '')
+  return trimmed === '' ? '' : trimmed
 }
 
 const escape = (value: string): string =>
@@ -133,7 +202,11 @@ function shell(base: string): string {
 const asset = (file: string) => readFile(new URL(file, here), 'utf8')
 
 export function apply(ctx: Context): void {
+  const composer = new Composer(ctx)
   const app = new Acryl()
+    // The composer is the first screen: mounting `/` shadows the template's starter page, while the template's other
+    // routes (`/health`, `/settings`, `/appearance.js` and the agent's `POST /ask`) stay where they are.
+    .get('/', (c) => c.html(shell(baseOf(new URL(c.req.url).pathname)), 200, { 'cache-control': 'no-store' }))
     .get(PAGE, (c) => c.html(shell(baseOf(new URL(c.req.url).pathname)), 200, { 'cache-control': 'no-store' }))
     // Any MIDI file, read in numbers: the page posts the bytes and gets the notes back.
     .post(`${PAGE}/midi`, async (c) => {
@@ -167,12 +240,4 @@ export function apply(ctx: Context): void {
     )
   ctx.router.route('/', app)
 
-  // A way in from the first screen. The link is relative, so it lands under the frame's prefix too.
-  ctx.effect(() =>
-    ctx.home.widget({
-      id: 'composer',
-      title: 'Composer',
-      render: () => '<p>Pick a key, browse its chords and modes, and play the Unison pack by shape.</p><p><a href="composer">Open the composer →</a></p>',
-    }),
-  )
 }

@@ -750,6 +750,50 @@ function wire() {
   })
 }
 
+/** A command from the agent (the `composer.command` cell): apply it as if the person had clicked. */
+async function applyCommand(command) {
+  if (command.type === 'stop') {
+    stopBacking()
+    return
+  }
+  if (command.root) {
+    state.root = Number(command.root)
+    if ($('root')) $('root').value = String(state.root)
+  }
+  if (command.type === 'progression' && Array.isArray(command.chords)) {
+    if (command.mode) {
+      state.mode = command.mode
+      if ($('mode')) $('mode').value = command.mode
+    }
+    state.progression = command.chords.map((chord) => ({ label: chord.label, numbers: chord.numbers }))
+    renderProgression()
+    if (command.play) startBacking(state.loop)
+    return
+  }
+  if (command.type === 'mood' && command.mood) {
+    const mood = MOODS.find((candidate) => candidate.id === command.mood)
+    if (mood) {
+      await applyMood(mood)
+      if (command.play !== false) startBacking(state.loop)
+    }
+    return
+  }
+  if (command.type === 'play') startBacking(state.loop)
+}
+
+/** Follow the agent's commands: one WebSocket for the page, through the app's state service. */
+async function watchCommands() {
+  try {
+    const { watch } = await import(`${BASE}/api/state/client.js`)
+    watch('composer.command', (command) => {
+      if (!command || command.type === 'none') return
+      applyCommand(command).catch(() => undefined)
+    })
+  } catch {
+    // No state service (the app's own server without the row): the page still works, the agent just cannot drive it.
+  }
+}
+
 function start() {
   try {
     state.progression = JSON.parse(localStorage.getItem('composer.progression') ?? '[]')
@@ -763,6 +807,7 @@ function start() {
   renderProgression()
   refresh()
   drawRoll()
+  watchCommands()
 }
 
 start()

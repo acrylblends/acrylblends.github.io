@@ -3,7 +3,8 @@
 A composer's harmony workstation, in numbers. Pick a key on the circle of fifths, see its chords and modes, find the
 scales that fit a chord (and the chords that fit a scale), and audition the Unison MIDI chord pack by shape.
 
-It is an ACRYL Blend: a Cordis app whose every part is a plugin, with the ACRYL agent built in.
+It is an ACRYL Blend: a Cordis app whose every part is a plugin, with the ACRYL agent built in. **It opens on the
+composer** — the instrument is the first screen, not a starter page.
 
 ![The wheel, the key, the pack and the roll on one screen](docs/screenshot.png)
 
@@ -54,8 +55,11 @@ parent scale. `1 3 5 6 8 10 12 13` is a major scale written out from C.
 
 ## The agent
 
-The ACRYL chat can drive it: `composer_key`, `composer_scales_for`, `composer_chord`, `pack_status`, `pack_find`.
-Ask it "the chords of key 4" or "which scales contain 11 3 6 9", or have it add a plugin of its own.
+The ACRYL chat can drive it, and what it does shows on the page at once: `composer_set_progression` and
+`composer_apply_mood` write to the `composer.command` state cell, which the open page watches — so *"make me something
+sad in F#"* sets the mode, the tempo and the progression and plays it. It can also answer `composer_key`,
+`composer_identify`, `composer_keys`, `composer_scales_for`, `composer_chord`, `pack_status` and `pack_find`, or write a
+plugin of its own.
 
 ## The chord pack
 

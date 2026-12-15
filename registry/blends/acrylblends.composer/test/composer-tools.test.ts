@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { pinnedInstance, withPort } from '@acryldev/instance'
 import { createApp } from '../src/app.ts'
 import type {} from '../plugins/agent/index.ts'
+import type {} from '../plugins/composer/index.ts'
 
 const scratch = join(fileURLToPath(new URL('..', import.meta.url)), '.acrylblends', 'test')
 mkdirSync(scratch, { recursive: true })
@@ -84,4 +85,44 @@ test('pack_status says whether the pack is indexed', () =>
     const status = (await app.root.tools.call('pack_status', {})) as PackAnswer
     assert.equal(typeof status.configured, 'boolean')
     assert.equal(typeof status.count, 'number')
+  }))
+
+
+test('the agent sets a progression the open page is watching', () =>
+  withApp(async (app) => {
+    const result = (await app.root.tools.call('composer_set_progression', {
+      root: 4,
+      mode: 'major',
+      romans: ['I', 'vi', 'IV', 'V'],
+      play: true,
+    })) as { sent: boolean; chords: { label: string; numbers: number[] }[] }
+    assert.equal(result.sent, true)
+    assert.equal(result.chords.length, 4)
+    assert.match(result.chords[0]?.label ?? '', /^I /)
+
+    const command = app.root.composer.last()
+    assert.equal(command.type, 'progression')
+    assert.equal(command.root, 4)
+    assert.equal(command.chords?.length, 4)
+    assert.equal(command.play, true)
+  }))
+
+test('the agent applies a mood and can list the moods', () =>
+  withApp(async (app) => {
+    const result = (await app.root.tools.call('composer_apply_mood', { mood: 'sad', root: 6 })) as {
+      sent: boolean
+      bpm: number
+      chords: { label: string }[]
+    }
+    assert.equal(result.sent, true)
+    assert.equal(result.bpm, 72)
+    assert.equal(result.chords.length, 4)
+    const command = app.root.composer.last()
+    assert.equal(command.type, 'mood')
+    assert.equal(command.mood, 'sad')
+    assert.equal(command.root, 6)
+
+    const unknown = (await app.root.tools.call('composer_apply_mood', { mood: 'nope' })) as { error: string; moods: string[] }
+    assert.match(unknown.error, /unknown mood/)
+    assert.ok(unknown.moods.includes('happy'))
   }))
