@@ -8,6 +8,7 @@ import { syllables, toMidi, variations } from './hooks.js'
 import { createPiano } from './piano.js'
 import { barLength, beatSeconds, faderGain, loopRange, signatureOf, tapTempo } from './session.js'
 import { voicingsFor } from './voicings.js'
+import { substitutions } from './reharmonize.js'
 
 const BASE = window.__BASE__ ?? ''
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
@@ -670,6 +671,22 @@ function selectChord(index) {
       </div>`,
     )
     .join('')
+  const alternatives = substitutions(chord.numbers)
+  if (alternatives.length > 0) {
+    $('inspector').insertAdjacentHTML(
+      'beforeend',
+      `<h3 class="alt-head">Alternatives</h3>` +
+        alternatives
+          .map(
+            (suggestion) => `<div class="hit alt">
+              <button type="button" class="play" data-notes="${suggestion.numbers.map((n) => midiOf(n) + state.transpose).join(',')}">▶</button>
+              <span class="grow"><strong>${suggestion.label}</strong><span class="muted small"> · ${suggestion.why}</span></span>
+              <span class="mono muted">${suggestion.numbers.join(' ')}</span>
+            </div>`,
+          )
+          .join(''),
+    )
+  }
   for (const row of document.querySelectorAll('#chords tbody tr')) row.classList.toggle('sel', Number(row.dataset.select) === index)
 }
 
