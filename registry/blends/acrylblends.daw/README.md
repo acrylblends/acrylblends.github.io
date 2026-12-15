@@ -9,7 +9,7 @@ A local-first music studio that runs as an [ACRYL Blend](https://acrylblends.git
 <p align="center">
   <a href="docs/demo.mp4"><img src="docs/demo.gif" alt="A 37-second tour: the home page, Create, the library, a project playing, the mixer, a sketch the agent wrote, the Samples panel and the chat" width="900"></a>
 </p>
-<p align="center"><i>▶ 37 seconds, recorded from the running studio — <a href="docs/demo.mp4">the mp4</a></i></p>
+<p align="center"><i>▶ 40 seconds, recorded from the running studio, <b>with the music it plays</b> — <a href="docs/demo.mp4">the mp4</a> (the GIF is silent)</i></p>
 
 ## What it is
 
