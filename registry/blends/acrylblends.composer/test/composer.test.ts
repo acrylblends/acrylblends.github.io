@@ -43,12 +43,14 @@ test('the composer page is served, with its own script and stylesheet', () =>
     assert.match(await style.text(), /var\(--bg\)/)
   }))
 
-test('the first screen links to the composer', () =>
+test('the composer is the first screen', () =>
   withApp(async (app) => {
     const home = await app.root.router.request('/', { headers: { accept: 'text/html' } })
+    assert.equal(home.status, 200)
     const html = await home.text()
-    assert.match(html, /data-widget="composer"/)
-    assert.match(html, /href="composer"/, 'a relative link, so it works under the frame’s prefix too')
+    assert.match(html, /id="wheel"/, 'the app opens on the instrument, not a starter page')
+    assert.match(html, /window\.__BASE__ = ""/, 'on its own server the mount prefix is empty')
+    assert.doesNotMatch(html, /This app runs an agent unless it is switched off/, 'the template starter text is gone')
   }))
 
 test('the page asks the harmony and pack APIs, in numbers', () =>

@@ -29,11 +29,16 @@ async function withApp(run: (app: App) => Promise<void>) {
   }
 }
 
-test('serves the index route', () =>
+test('serves the composer at the index, and health beside it', () =>
   withApp(async (app) => {
+    // The composer plugin mounts `/`, so the app opens on the instrument rather than the template's starter page.
     const response = await app.root.router.request(`/`)
     assert.equal(response.status, 200)
-    assert.deepEqual(await response.json(), { app: APP_NAME, ok: true })
+    assert.match(response.headers.get('content-type') ?? '', /text\/html/)
+    const html = await response.text()
+    assert.match(html, new RegExp(APP_NAME))
+    assert.match(html, /id="wheel"/)
+    assert.deepEqual(await (await app.root.router.request(`/health`)).json(), { ok: true })
   }))
 
 test('answers health checks and 404 for unknown paths', () =>
@@ -62,12 +67,12 @@ test('a plugin puts its widget on the home page, and the widget leaves with the 
       },
     })
     await feature.await()
-    assert.match(
-      await page(),
-      /<section class="widget" data-widget="hello-widget">[\s\S]*<p id="hello">hi<\/p>/,
-    )
+    // The composer owns `/`, so a widget is checked where it lives — the home service — rather than on a starter page.
+    const widget = app.root.home.widgets().find((candidate) => candidate.id === 'hello-widget')
+    assert.ok(widget)
+    assert.match(await widget.render(), /id="hello"/)
     await feature.dispose()
-    assert.doesNotMatch(await page(), /data-widget="hello-widget"/)
+    assert.ok(!app.root.home.widgets().some((widget) => widget.id === 'hello-widget'))
   }))
 
 /** A sandbox may forbid listening on a port (Codex's workspace-write does); the one test that starts the real server is skipped there, and says so. */

@@ -11,6 +11,7 @@ import type {} from '../agent/index.ts'
 import type {} from '../harmony/index.ts'
 import type { N } from '../harmony/engine.ts'
 import type {} from '../pack/index.ts'
+import type {} from '../composer/index.ts'
 import type { Tool } from '../agent/tools.ts'
 
 const OBJECT = (properties: Record<string, unknown>, required: string[] = []) => ({
@@ -45,7 +46,7 @@ const rootOf = (value: unknown): N => {
 }
 
 export function composerTools(ctx: Context): Tool[] {
-  const { harmony, pack } = ctx
+  const { harmony, pack, composer } = ctx
   return [
     {
       description:
@@ -137,6 +138,53 @@ export function composerTools(ctx: Context): Tool[] {
     },
     {
       description:
+        'Set the progression on the open page and optionally play it. Give Roman numerals of the key (["I","vi","IV","V"]), a root (1 = C … 12 = B) and a mode; the page fills the progression and, with play, plays it as a backing track. This is how the agent composes for the user.',
+      parameters: OBJECT({
+        root: number('The key, as a number: 1 = C … 12 = B.'),
+        mode: { type: 'string', enum: ['major', 'minor'], description: 'Major (default) or natural minor.' },
+        romans: { type: 'array', items: { type: 'string' }, description: 'Roman numerals of that key, e.g. ["I","vi","IV","V"].' },
+        play: { type: 'boolean', description: 'Play it on the page when it is set.' },
+      }, ['root', 'romans']),
+      run: (input) => {
+        const body = (input ?? {}) as { root?: unknown; mode?: unknown; romans?: unknown; play?: unknown }
+        const root = rootOf(body.root)
+        const mode = body.mode === 'minor' ? 'minor' : 'major'
+        const rows = harmony.chords(root, mode === 'minor' ? 'major:5' : 'major:0')
+        const wanted = Array.isArray(body.romans) ? body.romans.map(String) : []
+        const chords = wanted
+          .map((token) => {
+            const key = token.replace(/[°ø+]/g, '').trim().toLowerCase()
+            const row = rows.find((candidate) => candidate.roman.replace(/[°ø+]/g, '').trim().toLowerCase() === key)
+            return row === undefined ? null : { label: `${row.roman} ${row.symbol}`, numbers: row.numbers }
+          })
+          .filter((chord): chord is { label: string; numbers: number[] } => chord !== null)
+        if (chords.length === 0) return { error: 'none of those Roman numerals are in the key', available: rows.map((row) => row.roman) }
+        composer.send({ type: 'progression', root, mode, chords, play: body.play === true })
+        return { sent: true, root, mode, chords }
+      },
+    },
+    {
+      description:
+        'Apply a mood to the open page: it sets the mode, the tempo and a progression, and plays it. Moods: happy, sad, dark, epic, dreamy. This is "make me something sad in F#".',
+      parameters: OBJECT({
+        mood: text('One of the moods, e.g. sad.'),
+        root: number('Optional key: 1 = C … 12 = B.'),
+        play: { type: 'boolean', description: 'Play it when it is applied (default true).' },
+      }, ['mood']),
+      run: (input) => {
+        const body = (input ?? {}) as { mood?: unknown; root?: unknown; play?: unknown }
+        const moodId = String(body.mood ?? '')
+        const known = composer.moods()
+        const found = known.find((mood) => mood.id === moodId.toLowerCase())
+        if (found === undefined) return { error: 'unknown mood', moods: known.map((mood) => mood.id) }
+        const root = body.root === undefined ? 1 : rootOf(body.root)
+        const result = composer.moodChords(root, found.id)
+        composer.send({ type: 'mood', mood: found.id, root, bpm: result?.bpm, play: body.play !== false })
+        return { sent: true, mood: found.label, root, bpm: result?.bpm, chords: result?.chords }
+      },
+    },
+    {
+      description:
         'Whether the Unison MIDI chord pack is indexed, and where it is: the folder, how many files, how many per key and per category. Answers `configured: false` when no folder is set.',
       parameters: OBJECT({}),
       run: async () => pack.status(),
@@ -189,7 +237,7 @@ export function composerTools(ctx: Context): Tool[] {
 
 /** The plugin: mount it after `harmony` and `pack`. Without a `tools` registry (the app's own server) it contributes nothing. */
 export const name = 'composer-tools'
-export const inject = ['harmony', 'pack'] as const
+export const inject = ['harmony', 'pack', 'composer'] as const
 export function apply(ctx: Context): void {
   ctx.inject(['tools'], (inner) => {
     inner.effect(() => {
@@ -210,6 +258,8 @@ export const TOOL_NAMES = [
   'composer_chord',
   'composer_identify',
   'composer_keys',
+  'composer_set_progression',
+  'composer_apply_mood',
   'pack_status',
   'pack_find',
 ] as const
