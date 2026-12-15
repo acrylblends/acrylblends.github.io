@@ -17,7 +17,8 @@
   a{color:var(--accent);text-decoration:none}
   a:hover{text-decoration:underline}
   header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--border);padding:12px 20px;display:flex;gap:16px;align-items:center}
-  header h1{font-size:16px;margin:0;white-space:nowrap}
+  header h1{font-size:16px;margin:0;white-space:nowrap;display:flex;align-items:center;gap:9px}
+  header .logo{width:26px;height:26px;border-radius:6px;display:block}
   header .tag{font-size:12px;color:var(--muted);border:1px solid var(--border);border-radius:99px;padding:2px 8px}
   .search{flex:1;max-width:520px;position:relative}
   .search input{width:100%;padding:8px 12px;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--fg);font:inherit}
@@ -57,7 +58,7 @@
 </head>
 <body>
 <header>
-  <h1>ACRYL Composer</h1>
+  <h1><img class="logo" src="logo.png" alt=""> ACRYL Composer</h1>
   <span class="tag">documentation</span>
   <div class="search">
     <input id="q" type="search" placeholder="Search the docs — try “borrow”, “metronome”, “identify”, “export”" autocomplete="off">

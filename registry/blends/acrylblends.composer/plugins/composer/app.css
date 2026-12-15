@@ -470,3 +470,17 @@ button.rec.on {
   border-color: var(--accent);
   color: var(--accent);
 }
+
+/* The mark, in the header of every page. */
+.bar h1 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.bar .logo {
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+  display: block;
+}
