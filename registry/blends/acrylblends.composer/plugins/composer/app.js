@@ -961,6 +961,32 @@ async function applyCommand(command) {
     stopBacking()
     return
   }
+  if (command.type === 'sketch') {
+    if (command.mode) {
+      state.mode = command.mode
+      if ($('mode')) $('mode').value = command.mode
+    }
+    if (command.scaleId) {
+      state.scaleId = command.scaleId
+      if ($('scale')) $('scale').value = command.scaleId
+    }
+    if (command.bpm) {
+      state.bpm = clampBpm(command.bpm)
+      if ($('bpm')) $('bpm').value = String(state.bpm)
+    }
+    if (command.style) {
+      state.style = command.style
+      if ($('style')) $('style').value = command.style
+    }
+    if (Array.isArray(command.melody)) state.melody = command.melody.map((note) => ({ ...note }))
+    await refresh()
+    if (Array.isArray(command.chords)) {
+      state.progression = command.chords.map((chord) => ({ label: chord.label, numbers: chord.numbers }))
+      renderProgression()
+    }
+    if (command.play !== false) startBacking(state.loop)
+    return
+  }
   if (command.root) {
     state.root = Number(command.root)
     if ($('root')) $('root').value = String(state.root)

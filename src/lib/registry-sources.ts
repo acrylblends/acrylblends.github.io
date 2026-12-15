@@ -5,6 +5,8 @@ export interface Source {
   readonly url: string;
   /** The folder `git clone` makes. */
   readonly folder: string;
+  /** Where the app's own documentation portal is served, when it has one. */
+  readonly docsUrl?: string;
   /** The installable app of each OS and CPU, from the repository's latest GitHub release (its Release workflow builds them). */
   readonly downloads?: readonly Download[];
   /** Measured sizes the page shows, for a Blend whose point is its size (the Electrobun one). */
@@ -113,7 +115,7 @@ export const registrySources: Record<string, Source> = {
   },
   "acryl.sde": repo("05-acryl-sde"),
   "acrylblends.action-rpg": repo("41-action-rpg"),
-  "acrylblends.composer": repo("13-acryl-composer"),
+  "acrylblends.composer": { ...repo("13-acryl-composer"), docsUrl: "/registry/blends/acrylblends.composer/docs/" },
 
   "acrylblends.airspace": repo("41-airspace"),
   "acrylblends.corridor": repo("41-corridor"),

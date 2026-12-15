@@ -57,7 +57,7 @@ parent scale. `1 3 5 6 8 10 12 13` is a major scale written out from C.
 
 ## The agent
 
-The ACRYL chat can drive it, and what it does shows on the page at once: `composer_set_progression` and
+The ACRYL chat can drive it, and what it does shows on the page at once: `composer_sketch`, `composer_set_progression` and
 `composer_apply_mood` write to the `composer.command` state cell, which the open page watches — so *"make me something
 sad in F#"* sets the mode, the tempo and the progression and plays it. It can also answer `composer_key`,
 `composer_identify`, `composer_keys`, `composer_scales_for`, `composer_chord`, `pack_status` and `pack_find`, or write a
@@ -72,6 +72,11 @@ The pack is not bundled (it is licensed content). Point the app at the folder on
 - the **Settings** page in the app.
 
 Without it the rest of the app still works; the pack panel says so.
+
+## Documentation
+
+[docs/index.html](docs/index.html) is a portal with every function, a sidebar and fuzzy search. The app serves it at
+`/docs`, and the registry serves it beside the app at `/registry/blends/acrylblends.composer/docs/`.
 
 ## Run it
 

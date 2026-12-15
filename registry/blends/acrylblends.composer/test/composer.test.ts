@@ -137,3 +137,16 @@ test('a file that is not MIDI is refused, not crashed on', () =>
     const empty = await app.root.router.request('/composer/midi', { method: 'POST', body: new Uint8Array() })
     assert.equal(empty.status, 400)
   }))
+
+
+test('the documentation portal is served by the app', () =>
+  withApp(async (app) => {
+    const page = await app.root.router.request('/docs')
+    assert.equal(page.status, 200)
+    const html = await page.text()
+    assert.match(html, /Search the docs/)
+    assert.match(html, /Getting started/)
+    const image = await app.root.router.request('/docs/screenshot.png')
+    assert.equal(image.status, 200)
+    assert.equal(image.headers.get('content-type'), 'image/png')
+  }))

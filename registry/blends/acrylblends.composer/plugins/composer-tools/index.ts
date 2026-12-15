@@ -185,6 +185,54 @@ export function composerTools(ctx: Context): Tool[] {
     },
     {
       description:
+        'Compose a section from one sentence: "dark 8-bar verse in F#", "something sad to hum over". Picks the mood, the key (unless given), a style, a progression with one borrowed chord, and a two-bar motif; sends it all to the open page, which renders and plays it. This is the fastest way to give the user something to react to.',
+      parameters: OBJECT({
+        brief: text('What the user wants, in their words. Mood words are read: sad, dark, happy, epic, dreamy.'),
+        root: number('Optional key: 1 = C … 12 = B. Random when absent.'),
+        bars: { type: 'number', description: 'How many bars (4, 8 or 16; default 8).' },
+        play: { type: 'boolean', description: 'Play it when it lands (default true).' },
+      }, ['brief']),
+      run: (input) => {
+        const body = (input ?? {}) as { brief?: unknown; root?: unknown; bars?: unknown; play?: unknown }
+        const brief = String(body.brief ?? '')
+        const lower = brief.toLowerCase()
+        const moods = composer.moods()
+        const named = moods.find((mood) => lower.includes(mood.id)) ?? (lower.includes('melancholy') ? moods.find((m) => m.id === 'sad') : undefined)
+        const mood = named ?? moods.find((m) => m.id === 'happy') ?? moods[0]
+        if (mood === undefined) return { error: 'no moods are available' }
+        const root = body.root === undefined ? Math.floor(Math.random() * 12) + 1 : rootOf(body.root)
+        const bars = [4, 8, 16].includes(Number(body.bars)) ? Number(body.bars) : 8
+
+        const built = composer.moodChords(root, mood.id)
+        if (built === null) return { error: 'cannot build that mood' }
+        // One borrowed chord, in the second half, for colour: bVI on a minor-ish mood, bVII on a bright one.
+        const minorish = ['sad', 'dark'].includes(mood.id)
+        const borrowedChord = minorish ? harmony.build(root, [0, 4, 7], undefined) : harmony.build(((root + 10 - 1) % 12) + 1, [0, 4, 7], undefined)
+        const label = minorish ? 'bVI' : 'bVII'
+        const chords = built.chords.map((chord) => ({ ...chord }))
+        const target = bars >= 8 ? Math.min(4, chords.length - 1) : Math.min(2, chords.length - 1)
+        chords[target] = { label: `${label} ${borrowedChord.symbol}`, numbers: borrowedChord.numbers }
+
+        // A two-bar motif on the scale, the same shape whatever the key.
+        const scale = harmony.key(root, mood.scaleId === 'major:5' ? 'minor' : 'major', mood.scaleId).scale.numbers
+        const shape = mood.id === 'sad' ? [2, 1, 0, 2] : mood.id === 'dark' ? [0, 1, 3, 1] : [0, 2, 4, 2]
+        const melody = shape.map((degree, index) => ({
+          midi: 59 + (scale[degree] ?? scale[0]) + 12,
+          time: index * 0.5,
+          duration: 0.45,
+        }))
+
+        const style = mood.id === 'sad' || mood.id === 'epic' ? 'ballad' : mood.id === 'dark' ? 'drive' : 'pop'
+        composer.send({ type: 'sketch', root, mode: mood.scaleId === 'major:5' ? 'minor' : 'major', mood: mood.id, bpm: built.bpm, scaleId: built.scaleId, style, chords, melody, label: `${mood.label} · ${bars} bars`, play: body.play !== false })
+        return {
+          sent: true,
+          section: { label: `${mood.label}, ${bars} bars`, root, mode: mood.scaleId === 'major:5' ? 'minor' : 'major', bpm: built.bpm, style, chords },
+          melody,
+        }
+      },
+    },
+    {
+      description:
         'Whether the Unison MIDI chord pack is indexed, and where it is: the folder, how many files, how many per key and per category. Answers `configured: false` when no folder is set.',
       parameters: OBJECT({}),
       run: async () => pack.status(),
@@ -260,6 +308,7 @@ export const TOOL_NAMES = [
   'composer_keys',
   'composer_set_progression',
   'composer_apply_mood',
+  'composer_sketch',
   'pack_status',
   'pack_find',
 ] as const
