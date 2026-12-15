@@ -10,6 +10,7 @@ import { barLength, beatSeconds, faderGain, loopRange, signatureOf, tapTempo } f
 import { voicingsFor } from './voicings.js'
 import { substitutions } from './reharmonize.js'
 import { harmonize } from './harmonize.js'
+import { TOUR } from './tour.js'
 
 const BASE = window.__BASE__ ?? ''
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
@@ -880,6 +881,12 @@ function wire() {
     if (key) playChord(key.triads[0].numbers)
   })
   $('stop-prog').addEventListener('click', () => stopBacking())
+  $('tour').addEventListener('click', () => startTour())
+  $('simple').addEventListener('change', (event) => applySimple(event.target.checked))
+  $('tour-next').addEventListener('click', () => tourStep(tourAt + 1))
+  $('tour-skip').addEventListener('click', () => tourStep(-1))
+  applySimple($('simple').checked)
+
   $('signature').addEventListener('change', (event) => {
     state.signature = event.target.value
   })
@@ -1393,6 +1400,42 @@ function harmonizeTake(index) {
       )
       .join('') +
     `<p class="muted small">This is your progression now — press Play. Each chord also plays from its ▶.</p>`
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// The tour and the simple view
+// ---------------------------------------------------------------------------------------------------------------
+
+let tourAt = -1
+
+function tourClear() {
+  for (const el of document.querySelectorAll('.tour-target')) el.classList.remove('tour-target')
+}
+
+function tourStep(index) {
+  tourClear()
+  tourAt = index
+  const box = $('tour-box')
+  if (index < 0 || index >= TOUR.length) {
+    box?.classList.remove('on')
+    return
+  }
+  const step = TOUR[index]
+  const target = document.getElementById(step.target)
+  target?.classList.add('tour-target')
+  target?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+  $('tour-text').textContent = step.text
+  $('tour-count').textContent = `${index + 1} / ${TOUR.length}`
+  box.classList.add('on')
+}
+
+function startTour() {
+  location.hash = '#/compose'
+  setTimeout(() => tourStep(0), 120)
+}
+
+function applySimple(simple) {
+  document.body.classList.toggle('simple', simple)
 }
 
 function start() {

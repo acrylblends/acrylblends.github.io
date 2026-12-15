@@ -122,6 +122,11 @@ function shell(base: string): string {
 <script>window.__BASE__ = ${JSON.stringify(base)}</script>
 </head>
 <body>
+<div id="tour-box" class="tour-box">
+  <p id="tour-text"></p>
+  <div class="row"><button id="tour-next" type="button" class="primary">Next</button><button id="tour-skip" type="button">Skip</button><span id="tour-count" class="muted small"></span></div>
+</div>
+
 <div class="shell">
   <aside class="side">
     <a class="side-brand" href="#/compose"><img class="logo" src="${b}/logo.png" alt="" width="26" height="26"> ACRYL Composer</a>
@@ -133,6 +138,8 @@ function shell(base: string): string {
       <a href="#/pack" data-screen="pack">Pack</a>
     </nav>
     <div class="side-search"><input id="screen-search" type="search" placeholder="search…" aria-label="Search screens"></div>
+    <button id="tour" type="button" class="side-tour">Show me</button>
+    <label class="side-simple"><input id="simple" type="checkbox" checked> simple</label>
     <a class="side-docs" href="docs">Documentation →</a>
   </aside>
 
@@ -162,13 +169,13 @@ function shell(base: string): string {
           <h2>Circle of fifths</h2>
           <div id="wheel"></div>
           <div class="row">
-            <label>Key <select id="root"></select></label>
-            <label>Mode <select id="mode"><option value="major">major</option><option value="minor">minor</option></select></label>
+            <label>Key <select id="root" data-primary></select></label>
+            <label>Mode <select id="mode" data-primary><option value="major">major</option><option value="minor">minor</option></select></label>
           </div>
           <div id="keyline" class="keyline"></div>
           <div class="row">
-            <button id="play-scale" type="button">Play the scale</button>
-            <button id="play-chord" type="button">Play the tonic chord</button>
+            <button id="play-scale" type="button" class="advanced">Play the scale</button>
+            <button id="play-chord" type="button" class="advanced">Play the tonic chord</button>
           </div>
         </section>
 
@@ -178,14 +185,14 @@ function shell(base: string): string {
             <label class="toggle"><input id="sevenths" type="checkbox" checked> sevenths</label>
             <label>Scale <select id="scale"></select></label>
           </div>
-          <table id="chords" class="grid-table"><thead><tr><th>deg</th><th>chord</th><th>numbers</th><th>from root</th><th></th></tr></thead><tbody></tbody></table>
-          <h3>Modes on this root</h3>
-          <table id="modes" class="grid-table"><thead><tr><th>deg</th><th>mode</th><th>root</th><th>parent</th></tr></thead><tbody></tbody></table>
+          <table id="chords" class="grid-table" data-primary><thead><tr><th>deg</th><th>chord</th><th>numbers</th><th>from root</th><th></th></tr></thead><tbody></tbody></table>
+          <h3 class="advanced">Modes on this root</h3>
+          <table id="modes" class="grid-table advanced"><thead><tr><th>deg</th><th>mode</th><th>root</th><th>parent</th></tr></thead><tbody></tbody></table>
           <h3>Progressions</h3>
           <div id="progressions" class="chips"></div>
         </section>
 
-        <section class="panel inspector-panel">
+        <section class="panel inspector-panel advanced">
           <h2>Inspector <span id="inspect-title" class="muted small"></span></h2>
           <div id="inspector" class="results"><p class="muted small">Select a chord in the table to see its voicings.</p></div>
         </section>
@@ -193,10 +200,10 @@ function shell(base: string): string {
         <section class="panel progression-panel">
           <h2>Progression <span id="prog-count" class="muted"></span></h2>
           <div id="moods" class="chips mood-chips"></div>
-          <div id="progression" class="chips"></div>
-          <div id="borrow" class="chips borrow"></div>
+          <div id="progression" class="chips" data-primary></div>
+          <div id="borrow" class="chips borrow advanced"></div>
           <h3>Mixer</h3>
-          <div class="mixer">
+          <div class="mixer advanced">
             <label class="ctl">chords <input id="mix-chords" type="range" min="0" max="100" value="100"></label>
             <label class="ctl">bass <input id="mix-bass" type="range" min="0" max="100" value="100"></label>
             <label class="ctl">drums <input id="mix-drums" type="range" min="0" max="100" value="100"></label>
@@ -209,7 +216,7 @@ function shell(base: string): string {
             <span id="melody-count" class="muted small"></span>
             <button id="surprise" type="button">Surprise me</button>
             <button id="clear-prog" type="button">Clear</button>
-            <button id="export-prog" type="button">Export MIDI</button>
+            <button id="export-prog" type="button" data-primary>Export MIDI</button>
           </div>
         </section>
       </div>
@@ -281,8 +288,8 @@ function shell(base: string): string {
 </div>
 
 <footer class="transport">
-  <button id="play-prog" type="button" class="primary">Play</button>
-  <button id="stop-prog" type="button">Stop</button>
+  <button id="play-prog" type="button" class="primary" data-primary>Play</button>
+  <button id="stop-prog" type="button" data-primary>Stop</button>
   <label class="ctl">style <select id="style"></select></label>
   <label class="ctl"><input id="loop" type="checkbox"> loop</label>
   <label class="ctl"><input id="metronome" type="checkbox"> metronome</label>
@@ -354,7 +361,7 @@ export function apply(ctx: Context): void {
     })
     .get(`${PAGE}/:file`, async (c) => {
       const file = c.req.param('file') ?? ''
-      const allowed = new Set(['app.js', 'app.css', 'roll.js', 'moods.js', 'arrange.js', 'patterns.js', 'hooks.js', 'piano.js', 'session.js', 'voicings.js', 'reharmonize.js', 'harmonize.js'])
+      const allowed = new Set(['app.js', 'app.css', 'roll.js', 'moods.js', 'arrange.js', 'patterns.js', 'hooks.js', 'piano.js', 'session.js', 'voicings.js', 'reharmonize.js', 'harmonize.js', 'tour.js'])
       if (!allowed.has(file)) return c.json({ error: 'no such file' }, 404)
       const type = file.endsWith('.css') ? 'text/css' : 'text/javascript'
       return c.body(await asset(file), 200, { 'content-type': `${type}; charset=utf-8`, 'cache-control': 'no-store' })
