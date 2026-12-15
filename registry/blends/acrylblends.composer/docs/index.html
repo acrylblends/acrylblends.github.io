@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ACRYL Composer — documentation</title>
+<style>
+  :root{
+    --bg:#0f1117; --fg:#e8eaf0; --muted:#98a0b3; --surface:#161a23; --border:#252b38;
+    --accent:#6ea8fe; --code:#1b2130;
+  }
+  @media (prefers-color-scheme: light){
+    :root{--bg:#fff; --fg:#141821; --muted:#5b6478; --surface:#f5f7fb; --border:#dde2ec; --accent:#2457c5; --code:#f0f3f9;}
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font:15px/1.6 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--fg)}
+  a{color:var(--accent);text-decoration:none}
+  a:hover{text-decoration:underline}
+  header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--border);padding:12px 20px;display:flex;gap:16px;align-items:center}
+  header h1{font-size:16px;margin:0;white-space:nowrap}
+  header .tag{font-size:12px;color:var(--muted);border:1px solid var(--border);border-radius:99px;padding:2px 8px}
+  .search{flex:1;max-width:520px;position:relative}
+  .search input{width:100%;padding:8px 12px;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--fg);font:inherit}
+  .search input:focus{outline:2px solid var(--accent);outline-offset:1px}
+  .hits{position:absolute;top:calc(100% + 6px);left:0;right:0;background:var(--surface);border:1px solid var(--border);border-radius:8px;max-height:60vh;overflow:auto;display:none}
+  .hits.on{display:block}
+  .hits button{display:block;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--border);color:var(--fg);padding:8px 12px;cursor:pointer;font:inherit}
+  .hits button:first-child{border-top:0}
+  .hits button:hover,.hits button.sel{background:var(--code)}
+  .hits small{display:block;color:var(--muted);font-size:12px}
+  .wrap{display:grid;grid-template-columns:250px minmax(0,1fr);max-width:1180px;margin:0 auto;gap:32px;padding:24px 20px 80px}
+  nav{position:sticky;top:64px;align-self:start;max-height:calc(100vh - 90px);overflow:auto}
+  nav h2{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:18px 0 6px}
+  nav a{display:block;padding:4px 10px;border-left:2px solid transparent;color:var(--fg);font-size:14px;border-radius:0 6px 6px 0}
+  nav a:hover{background:var(--surface);text-decoration:none}
+  nav a.on{border-left-color:var(--accent);background:var(--surface);color:var(--accent)}
+  main{min-width:0}
+  section{padding:26px 0 34px;border-bottom:1px solid var(--border);scroll-margin-top:70px}
+  section:last-child{border-bottom:0}
+  h2{font-size:24px;margin:0 0 6px}
+  h3{font-size:16px;margin:22px 0 6px}
+  p{margin:8px 0;max-width:72ch}
+  ul{margin:8px 0;padding-left:20px;max-width:72ch}
+  li{margin:4px 0}
+  img{max-width:100%;border:1px solid var(--border);border-radius:8px;margin:12px 0;display:block}
+  code{background:var(--code);border:1px solid var(--border);border-radius:5px;padding:1px 5px;font:13px ui-monospace,SFMono-Regular,Menlo,monospace}
+  pre{background:var(--code);border:1px solid var(--border);border-radius:8px;padding:12px 14px;overflow:auto}
+  pre code{border:0;background:none;padding:0}
+  table{border-collapse:collapse;margin:12px 0;width:100%;max-width:74ch}
+  th,td{text-align:left;padding:6px 10px;border-bottom:1px solid var(--border);vertical-align:top}
+  th{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.05em}
+  .note{border-left:3px solid var(--accent);background:var(--surface);padding:8px 12px;border-radius:0 6px 6px 0;margin:12px 0}
+  .muted{color:var(--muted)}
+  mark{background:color-mix(in srgb, var(--accent) 35%, transparent);color:inherit;border-radius:3px}
+  @media (max-width:860px){.wrap{grid-template-columns:1fr} nav{position:static;max-height:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>ACRYL Composer</h1>
+  <span class="tag">documentation</span>
+  <div class="search">
+    <input id="q" type="search" placeholder="Search the docs — try “borrow”, “metronome”, “identify”, “export”" autocomplete="off">
+    <div class="hits" id="hits"></div>
+  </div>
+</header>
+<div class="wrap">
+  <nav id="toc" aria-label="Contents"></nav>
+  <main id="main">
+
+    <section id="start" data-title="Getting started">
+      <h2>Getting started</h2>
+      <p>ACRYL Composer is a harmony workstation where every pitch is a number: <strong>1 = C</strong>, <strong>2 = C#</strong>, … <strong>12 = B</strong>. Sharps only, no flats, no enharmonic aliases. An interval is a subtraction; a chord is a set of numbers relative to its root; a mode is a rotation of a parent scale.</p>
+      <p>Pick a key on the wheel, read its chords and modes, borrow what it lacks, and play it with a rhythm section. The agent can do the same things for you, from the chat.</p>
+      <img src="screenshot.png" alt="The composer: circle of fifths, key, pack and roll">
+      <div class="note">Drop any <code>.mid</code> to analyse it, or type chords to find their key. Nothing needs setting up except the Unison pack folder, and even that is optional.</div>
+    </section>
+
+    <section id="numbers" data-title="The number system">
+      <h2>The number system</h2>
+      <table>
+        <tr><th>Number</th><th>Pitch</th><th>Number</th><th>Pitch</th></tr>
+        <tr><td>1</td><td>C</td><td>7</td><td>F#</td></tr>
+        <tr><td>2</td><td>C#</td><td>8</td><td>G</td></tr>
+        <tr><td>3</td><td>D</td><td>9</td><td>G#</td></tr>
+        <tr><td>4</td><td>D#</td><td>10</td><td>A</td></tr>
+        <tr><td>5</td><td>E</td><td>11</td><td>A#</td></tr>
+        <tr><td>6</td><td>F</td><td>12</td><td>B</td></tr>
+      </table>
+      <p>A scale is written out from its root, ending on <code>13</code> (the octave). A major scale on C is <code>1 3 5 6 8 10 12 13</code>. The intervals between consecutive numbers are <code>T</code> (two semitones) and <code>S</code> (one).</p>
+      <p>Transposition is addition: C major (1 3 5 6 8 10 12) up three semitones is <code>4 6 8 9 11 1 3</code>. There is nothing to spell.</p>
+    </section>
+
+    <section id="wheel" data-title="The wheel and the key">
+      <h2>The wheel and the key</h2>
+      <p>The circle of fifths is twelve segments: the outer ring is major, the inner ring its relative minor. Click a segment to pick the key; the key panel follows.</p>
+      <img src="key.png" alt="Key 4 (D#/Eb): scale in numbers, chords with Roman numerals">
+      <p>For the key you get the scale (shape, absolute positions, step pattern, parent key), the diatonic triads and sevenths with Roman numerals, the seven modes on that root with their parents, and common progressions.</p>
+      <h3>Transpose</h3>
+      <p>The transpose control moves everything you hear and see by up to six semitones, which is just addition on the numbers.</p>
+    </section>
+
+    <section id="modes" data-title="Modes and parents">
+      <h2>Modes and parents</h2>
+      <p>Every mode belongs to a parent scale. C Dorian is the second mode of <code>11</code> major (A# / Bb major), so the panel shows the parent and its root number, not just a name.</p>
+      <img src="modes.png" alt="The seven modes on a root, each with its parent">
+      <p>Switch the scale select to leave the seven church modes: melodic minor and its modes (including altered), harmonic minor and harmonic major modes, the symmetric scales (whole tone, both diminished, augmented) and the pentatonics.</p>
+    </section>
+
+    <section id="identify" data-title="Identify a chord and its key">
+      <h2>Identify a chord and its key</h2>
+      <p>Two directions, one panel.</p>
+      <h3>Pick notes</h3>
+      <p>Press <strong>pick notes</strong>, then click the twelve keys under the roll. The set grows, the chord is named, and the keys that fit are ranked with a Roman numeral per note.</p>
+      <img src="identify.png" alt="Picked notes with the chord and the ranked keys">
+      <h3>Type a progression</h3>
+      <p>In “Scales for a chord”, type chord symbols separated by commas — <code>C, Am, F, G</code> — and press Scales. The first answer is the key, with <code>I vi IV V</code>.</p>
+      <p>Numbers work too: <code>1,5,8,12</code> names the chord (Cmaj7) and the keys that contain it.</p>
+    </section>
+
+    <section id="moods" data-title="Moods and the randomiser">
+      <h2>Moods and the randomiser</h2>
+      <p>Happy, Sad, Dark, Epic and Dreamy each set a mode, a tempo and a progression, in one click. <strong>Surprise me</strong> picks a random key and mood and starts playing.</p>
+      <img src="moods.png" alt="The mood chips and the progression they build">
+      <table>
+        <tr><th>Mood</th><th>Mode</th><th>Tempo</th></tr>
+        <tr><td>Happy</td><td>Ionian</td><td>108</td></tr>
+        <tr><td>Sad</td><td>Aeolian</td><td>72</td></tr>
+        <tr><td>Dark</td><td>Phrygian</td><td>84</td></tr>
+        <tr><td>Epic</td><td>Lydian</td><td>96</td></tr>
+        <tr><td>Dreamy</td><td>Dorian</td><td>88</td></tr>
+      </table>
+    </section>
+
+    <section id="styles" data-title="Rhythm styles">
+      <h2>Rhythm styles</h2>
+      <p>A style turns the progression into a band: a kit, a bass line and comping, with a fill on the fourth bar of every four.</p>
+      <img src="style.png" alt="A progression playing with the pop style">
+      <table>
+        <tr><th>Style</th><th>Kit</th><th>Bass</th></tr>
+        <tr><td>block chords</td><td>none</td><td>optional root</td></tr>
+        <tr><td>pop</td><td>kick 1 &amp; 3, snare 2 &amp; 4, eighth hats</td><td>root then fifth</td></tr>
+        <tr><td>ballad</td><td>kick 1, snare 3, quarter hats</td><td>whole-note root</td></tr>
+        <tr><td>drive</td><td>four-on-the-floor kick, backbeat snare</td><td>eighths, root / fifth / octave</td></tr>
+      </table>
+      <p>The drums go to MIDI channel 10 on export, so a DAW opens them as a kit.</p>
+    </section>
+
+    <section id="edit" data-title="Editing and the melody">
+      <h2>Editing and the melody</h2>
+      <p>Each chord chip has four buttons: move left, move right, duplicate, remove. Under the progression, a borrow row adds <code>iv</code>, <code>bVI</code>, <code>bVII</code>, <code>bIII</code> and <code>bII</code> from the parallel mode.</p>
+      <img src="arrange.png" alt="Editing chips, borrowing bVI, and a recorded melody">
+      <h3>Record a melody</h3>
+      <p>Press <strong>record melody</strong> and play <code>a s d f g h j k</code> — one key per scale degree of the current key. Notes are quantised to 1/8 and played back with every pass of the loop. <kbd>Esc</kbd> stops recording.</p>
+      <h3>Loop and metronome</h3>
+      <p>Loop repeats the progression; metronome clicks on every beat, accented on the first. Tempo is 40–200 BPM.</p>
+    </section>
+
+    <section id="export" data-title="Export">
+      <h2>Export</h2>
+      <p><strong>Export MIDI</strong> writes a format-1 file at the current tempo: one track per part — chords, bass (if on), drums (if a style is chosen, on channel 10) and the melody (if recorded).</p>
+      <ul>
+        <li>Tempo meta event, so bars line up in the DAW.</li>
+        <li>Transpose is applied to what you exported.</li>
+        <li>The filename is the key and mode: <code>composer-D#-minor.mid</code>.</li>
+      </ul>
+    </section>
+
+    <section id="pack" data-title="The Unison pack">
+      <h2>The Unison pack</h2>
+      <p>The Unison MIDI Chord Pack is licensed content and is not bundled. Point the app at the folder once:</p>
+      <ul>
+        <li>the <code>ACRYL_COMPOSER_PACK</code> environment variable, or</li>
+        <li><code>POST /pack/root</code> with <code>{ "root": "/path/to/unison_midi_chordpack" }</code>, or</li>
+        <li>the Settings page.</li>
+      </ul>
+      <p>It is read by content, not by file name: 2,176 files collapse into about 180 distinct shapes, and every hit names its key and degree.</p>
+      <img src="pack.png" alt="The pack searched by shape">
+    </section>
+
+    <section id="roll" data-title="The roll">
+      <h2>The roll</h2>
+      <p>Notes fall onto the twelve numbers and the keys light while they sound. It plays chords, scales, the progression and any MIDI file.</p>
+      <img src="roll.png" alt="The falling-note roll over the twelve keys">
+    </section>
+
+    <section id="agent" data-title="The agent">
+      <h2>The agent</h2>
+      <p>The agent does not only answer questions: it changes the page. <code>composer.command</code> is a state cell the page watches, and the tools below write to it.</p>
+      <table>
+        <tr><th>Tool</th><th>What it does</th></tr>
+        <tr><td><code>composer_set_progression</code></td><td>Set the progression from Roman numerals of a key, optionally play it</td></tr>
+        <tr><td><code>composer_apply_mood</code></td><td>Set mode, tempo and progression from a mood</td></tr>
+        <tr><td><code>composer_sketch</code></td><td>Compose a section from one sentence: mood, key, style, a borrowed chord and a motif</td></tr>
+        <tr><td><code>composer_key</code></td><td>Chords and modes of a key, in numbers</td></tr>
+        <tr><td><code>composer_identify</code></td><td>Name a set of notes; rank the keys that fit</td></tr>
+        <tr><td><code>composer_keys</code></td><td>Name that key, from chords or numbers</td></tr>
+        <tr><td><code>composer_scales_for</code></td><td>Scales that contain a chord</td></tr>
+        <tr><td><code>composer_chord</code></td><td>Read a chord symbol into numbers</td></tr>
+        <tr><td><code>pack_status</code>, <code>pack_find</code></td><td>The pack: whether it is indexed, and shapes in it</td></tr>
+      </table>
+      <p>Examples that work today:</p>
+      <pre><code>make me something sad in F#
+set I vi IV V in key 4 and play it
+what key is C Am F G?
+which scales contain 11 3 6 9?</code></pre>
+    </section>
+
+    <section id="dev" data-title="For developers">
+      <h2>For developers</h2>
+      <p>Every part is a Cordis plugin under <code>plugins/</code>, mounted by a row in <code>blend.yaml</code>. The app is MIT.</p>
+      <ul>
+        <li><code>plugins/harmony</code> — the engine and <code>/harmony/*</code></li>
+        <li><code>plugins/pack</code> — the Unison index and <code>/pack/*</code></li>
+        <li><code>plugins/composer</code> — the page, the command cell, <code>roll.js</code>, <code>moods.js</code>, <code>arrange.js</code>, <code>patterns.js</code></li>
+        <li><code>plugins/composer-tools</code> — the agent tools</li>
+      </ul>
+      <p>Run it: <code>npm install</code>, <code>npm run dev</code> (frame and agent) or <code>npm start</code>. Tests: <code>npm test</code>. Type-check: <code>npm run check</code>.</p>
+    </section>
+
+  </main>
+</div>
+<script>
+  // The sidebar is built from the sections, so it cannot drift from the content.
+  const sections = [...document.querySelectorAll('main section')]
+  const toc = document.getElementById('toc')
+  for (const section of sections) {
+    const link = document.createElement('a')
+    link.href = '#' + section.id
+    link.textContent = section.dataset.title ?? section.id
+    link.dataset.target = section.id
+    toc.appendChild(link)
+  }
+
+  // Which section is on screen.
+  const links = [...toc.querySelectorAll('a')]
+  const mark = () => {
+    let current = sections[0]
+    for (const section of sections) if (section.getBoundingClientRect().top <= 90) current = section
+    for (const link of links) link.classList.toggle('on', link.dataset.target === current.id)
+  }
+  addEventListener('scroll', mark, { passive: true })
+  mark()
+
+  // Fuzzy search: subsequence match on the title, score by how tight it is, and show the paragraph it is in.
+  const text = sections.map((section) => ({
+    id: section.id,
+    title: section.dataset.title ?? section.id,
+    body: section.innerText.replace(/\s+/g, ' ').slice(0, 4000),
+  }))
+
+  const fuzzy = (needle, haystack) => {
+    const n = needle.toLowerCase()
+    const h = haystack.toLowerCase()
+    let at = 0
+    let gaps = 0
+    for (const char of n) {
+      const found = h.indexOf(char, at)
+      if (found < 0) return null
+      gaps += found - at
+      at = found + 1
+    }
+    return gaps
+  }
+
+  const input = document.getElementById('q')
+  const hits = document.getElementById('hits')
+  let selected = 0
+
+  const render = () => {
+    const needle = input.value.trim()
+    if (needle === '') {
+      hits.classList.remove('on')
+      hits.innerHTML = ''
+      return
+    }
+    const results = []
+    for (const entry of text) {
+      const inTitle = fuzzy(needle, entry.title)
+      const inBody = entry.body.toLowerCase().includes(needle.toLowerCase())
+      if (inTitle === null && !inBody) continue
+      const at = entry.body.toLowerCase().indexOf(needle.toLowerCase())
+      const around = at < 0 ? entry.body.slice(0, 120) : entry.body.slice(Math.max(0, at - 50), at + 90)
+      results.push({ ...entry, score: inTitle === null ? 1000 + at : inTitle, around })
+    }
+    results.sort((a, b) => a.score - b.score)
+    selected = 0
+    hits.innerHTML = results.length === 0
+      ? '<button type="button" disabled>no match</button>'
+      : results
+          .map(
+            (result, index) =>
+              `<button type="button" data-go="${result.id}" class="${index === 0 ? 'sel' : ''}">${result.title}<small>…${result.around.replace(/</g, '&lt;')}…</small></button>`,
+          )
+          .join('')
+    hits.classList.add('on')
+  }
+
+  input.addEventListener('input', render)
+  input.addEventListener('focus', render)
+  input.addEventListener('keydown', (event) => {
+    const buttons = [...hits.querySelectorAll('button[data-go]')]
+    if (buttons.length === 0) return
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault()
+      buttons[selected]?.classList.remove('sel')
+      selected = (selected + (event.key === 'ArrowDown' ? 1 : buttons.length - 1)) % buttons.length
+      buttons[selected]?.classList.add('sel')
+      buttons[selected]?.scrollIntoView({ block: 'nearest' })
+    }
+    if (event.key === 'Enter') {
+      event.preventDefault()
+      const target = buttons[selected]?.dataset.go
+      if (target) {
+        location.hash = '#' + target
+        hits.classList.remove('on')
+        input.blur()
+      }
+    }
+    if (event.key === 'Escape') hits.classList.remove('on')
+  })
+  hits.addEventListener('click', (event) => {
+    const button = event.target.closest('button[data-go]')
+    if (button) {
+      location.hash = '#' + button.dataset.go
+      hits.classList.remove('on')
+    }
+  })
+  document.addEventListener('click', (event) => {
+    if (!event.target.closest('.search')) hits.classList.remove('on')
+  })
+</script>
+</body>
+</html>

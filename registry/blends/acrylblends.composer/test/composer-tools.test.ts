@@ -126,3 +126,23 @@ test('the agent applies a mood and can list the moods', () =>
     assert.match(unknown.error, /unknown mood/)
     assert.ok(unknown.moods.includes('happy'))
   }))
+
+
+test('a sketch composes a section and a motif for the page', () =>
+  withApp(async (app) => {
+    const result = (await app.root.tools.call('composer_sketch', { brief: 'dark 8-bar verse', root: 4, play: false })) as {
+      sent: boolean
+      section: { root: number; style: string; chords: { label: string }[] }
+      melody: { midi: number; time: number }[]
+    }
+    assert.equal(result.sent, true)
+    assert.equal(result.section.root, 4)
+    assert.equal(result.section.style, 'drive', 'dark gets drive')
+    assert.ok(result.section.chords.length >= 4)
+    assert.equal(result.melody.length, 4)
+
+    const command = app.root.composer.last()
+    assert.equal(command.type, 'sketch')
+    assert.equal(command.play, false)
+    assert.equal(command.melody?.length, 4)
+  }))

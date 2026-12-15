@@ -25,18 +25,24 @@ export const inject = ['router', 'home', 'state', 'harmony'] as const
 const { Midi } = createRequire(import.meta.url)('@tonejs/midi') as typeof import('@tonejs/midi')
 
 const here = new URL('./', import.meta.url)
+/** The documentation portal, served from the repo's docs/ folder: the same files the registry copies. */
+const docsDir = new URL('../../docs/', import.meta.url)
 
 /** A command from the agent: the page watches `composer.command` and applies it. */
 export interface ComposerCommand {
   /** Bumped on every command, so the page can tell a new one from the current value. */
   readonly id: number
-  readonly type: 'none' | 'progression' | 'mood' | 'play' | 'stop'
+  readonly type: 'none' | 'progression' | 'mood' | 'sketch' | 'play' | 'stop'
   readonly root?: number
   readonly mode?: 'major' | 'minor'
   readonly bpm?: number
   readonly mood?: string
   readonly chords?: { label: string; numbers: number[] }[]
   readonly play?: boolean
+  readonly style?: string
+  readonly scaleId?: string
+  readonly label?: string
+  readonly melody?: { midi: number; time: number; duration: number }[]
 }
 
 /** `ctx.composer`: what the agent can ask the page to do. */
@@ -115,7 +121,7 @@ function shell(base: string): string {
 <body>
 <header class="bar">
   <h1>ACRYL Composer</h1>
-  <p class="hint">1 = C … 12 = B, sharps only. Click the wheel to pick a key; everything else follows.</p>
+  <p class="hint">1 = C … 12 = B, sharps only. Click the wheel to pick a key; everything else follows. <a class="docs-link" href="docs">documentation →</a></p>
 </header>
 <main class="layout">
   <section class="panel wide roll-panel">
@@ -233,6 +239,19 @@ export function apply(ctx: Context): void {
       }
     })
     // One route for the page's own modules, whitelisted: a new module is a name in the list, not another route to forget.
+    .get('/docs', async (c) => {
+      const html = await readFile(new URL('index.html', docsDir), 'utf8')
+      const path = new URL(c.req.url).pathname
+      const prefix = path.endsWith('/docs') ? path.slice(0, -'/docs'.length) : ''
+      // The page is served without a trailing slash, so its relative images need a base to resolve against.
+      return c.html(html.replace('<head>', `<head><base href="${prefix}/docs/">`), 200, { 'cache-control': 'no-store' })
+    })
+    .get('/docs/:file', async (c) => {
+      const file = c.req.param('file') ?? ''
+      if (!/^[\w.-]+$/.test(file)) return c.json({ error: 'no such file' }, 404)
+      const type = file.endsWith('.png') ? 'image/png' : file.endsWith('.css') ? 'text/css' : file.endsWith('.js') ? 'text/javascript' : 'text/html'
+      return c.body((await readFile(new URL(file, docsDir))) as never, 200, { 'content-type': type, 'cache-control': 'no-store' })
+    })
     .get(`${PAGE}/:file`, async (c) => {
       const file = c.req.param('file') ?? ''
       const allowed = new Set(['app.js', 'app.css', 'roll.js', 'moods.js', 'arrange.js', 'patterns.js'])
