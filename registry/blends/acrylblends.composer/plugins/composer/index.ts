@@ -184,6 +184,7 @@ function shell(base: string): string {
     <div id="progression" class="chips"></div>
     <div id="borrow" class="chips borrow"></div>
     <div class="row">
+      <label class="ctl">style <select id="style"></select></label>
       <button id="play-prog" type="button">Play</button>
       <button id="stop-prog" type="button">Stop</button>
       <button id="surprise" type="button">Surprise me</button>
@@ -231,21 +232,14 @@ export function apply(ctx: Context): void {
         return c.json({ error: 'that is not a MIDI file this app can read' }, 400)
       }
     })
-    .get(`${PAGE}/app.js`, async (c) =>
-      c.body(await asset('app.js'), 200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store' }),
-    )
-    .get(`${PAGE}/roll.js`, async (c) =>
-      c.body(await asset('roll.js'), 200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store' }),
-    )
-    .get(`${PAGE}/arrange.js`, async (c) =>
-      c.body(await asset('arrange.js'), 200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store' }),
-    )
-    .get(`${PAGE}/moods.js`, async (c) =>
-      c.body(await asset('moods.js'), 200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store' }),
-    )
-    .get(`${PAGE}/app.css`, async (c) =>
-      c.body(await asset('app.css'), 200, { 'content-type': 'text/css; charset=utf-8', 'cache-control': 'no-store' }),
-    )
+    // One route for the page's own modules, whitelisted: a new module is a name in the list, not another route to forget.
+    .get(`${PAGE}/:file`, async (c) => {
+      const file = c.req.param('file') ?? ''
+      const allowed = new Set(['app.js', 'app.css', 'roll.js', 'moods.js', 'arrange.js', 'patterns.js'])
+      if (!allowed.has(file)) return c.json({ error: 'no such file' }, 404)
+      const type = file.endsWith('.css') ? 'text/css' : 'text/javascript'
+      return c.body(await asset(file), 200, { 'content-type': `${type}; charset=utf-8`, 'cache-control': 'no-store' })
+    })
   ctx.router.route('/', app)
 
 }

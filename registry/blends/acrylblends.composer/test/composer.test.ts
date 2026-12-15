@@ -73,6 +73,11 @@ test('the roll ships with the page, as its own module', () =>
     assert.match(roll.headers.get('content-type') ?? '', /javascript/)
     assert.match(await roll.text(), /export function barsFor/)
 
+    for (const module of ['roll.js', 'moods.js', 'arrange.js', 'patterns.js']) {
+      const served = await app.root.router.request(`/composer/${module}`)
+      assert.equal(served.status, 200, `${module} is served`)
+    }
+
     const arrange = await app.root.router.request('/composer/arrange.js')
     assert.equal(arrange.status, 200)
     assert.match(await arrange.text(), /export function borrowed/)

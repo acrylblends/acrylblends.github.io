@@ -3,13 +3,14 @@
 import { barsFor, endsAt, fromMidiNotes, fromNumbers, laneOf, rateItems, shiftItems, soundingLanes, transposeNumbers } from './roll.js'
 import { MOODS, barSeconds, clampBpm, chordsFor, randomChoice } from './moods.js'
 import { borrowed, duplicate, melodyKeys, move, quantize, remove } from './arrange.js'
+import { STYLES, barEvents, styleById } from './patterns.js'
 
 const BASE = window.__BASE__ ?? ''
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
 const nameOf = (n) => NAMES[(((n - 1) % 12) + 12) % 12]
 const $ = (id) => document.getElementById(id)
 
-const state = { root: 1, mode: 'major', scaleId: 'major:0', sevenths: true, progression: [], tempo: 100, transpose: 0, bpm: 100, loop: false, metronome: false, key: null, picking: false, picked: [], bass: false, melody: [], recording: false }
+const state = { root: 1, mode: 'major', scaleId: 'major:0', sevenths: true, progression: [], tempo: 100, transpose: 0, bpm: 100, loop: false, metronome: false, key: null, picking: false, picked: [], bass: false, melody: [], recording: false, style: 'block' }
 
 /** The falling-note roll: what is playing, when it started, and how long it lasts. */
 const roll = { items: null, label: '', startedAt: 0 }
@@ -94,6 +95,46 @@ function playTimeline(notes, tempoScale = 1, label) {
   }
   const items = shiftItems(rateItems(fromMidiNotes(notes), rate() / tempoScale), state.transpose)
   beginRoll(items, label ?? `pack file · ${items.length} notes`)
+}
+
+/** A noise buffer for the snare and the hat, made once. */
+let noise = null
+function noiseBuffer(context) {
+  if (noise !== null) return noise
+  const buffer = context.createBuffer(1, context.sampleRate * 0.2, context.sampleRate)
+  const data = buffer.getChannelData(0)
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
+  noise = buffer
+  return buffer
+}
+
+/** One drum hit: a sine drop for the kick, noise for the snare and the hat. */
+function drumHit(context, kind, at, gain = 0.5) {
+  if (kind === 'kick') {
+    const osc = context.createOscillator()
+    const amp = context.createGain()
+    osc.type = 'sine'
+    osc.frequency.setValueAtTime(120, at)
+    osc.frequency.exponentialRampToValueAtTime(48, at + 0.12)
+    amp.gain.setValueAtTime(gain * 0.9, at)
+    amp.gain.exponentialRampToValueAtTime(0.0001, at + 0.18)
+    osc.connect(amp).connect(context.destination)
+    osc.start(at)
+    osc.stop(at + 0.2)
+    return
+  }
+  const source = context.createBufferSource()
+  source.buffer = noiseBuffer(context)
+  const filter = context.createBiquadFilter()
+  filter.type = kind === 'hat' ? 'highpass' : 'bandpass'
+  filter.frequency.value = kind === 'hat' ? 7000 : 1800
+  const amp = context.createGain()
+  const length = kind === 'hat' ? 0.04 : 0.14
+  amp.gain.setValueAtTime(gain * (kind === 'hat' ? 0.18 : 0.35), at)
+  amp.gain.exponentialRampToValueAtTime(0.0001, at + length)
+  source.connect(filter).connect(amp).connect(context.destination)
+  source.start(at)
+  source.stop(at + length + 0.02)
 }
 
 /** Light the twelve number keys under the roll for the notes sounding now. */
@@ -448,16 +489,35 @@ function startBacking(loop) {
   )
   beginRoll(items, `progression · ${chords.length} chords`, 0.12)
 
+  const style = styleById(state.style)
+  let barNumber = 0
+
   backing = setInterval(() => {
     while (next < context.currentTime + 0.5) {
       const numbers = chords[index] ?? []
-      for (const n of numbers) voice(context, midiOf(n) + state.transpose, next, bar * 0.9, 0.1)
-      if (state.bass && numbers.length > 0) voice(context, midiOf(numbers[0]) - 12 + state.transpose, next, bar * 0.9, 0.14)
+      if (style.id === 'block') {
+        for (const n of numbers) voice(context, midiOf(n) + state.transpose, next, bar * 0.9, 0.1)
+        if (state.bass && numbers.length > 0) voice(context, midiOf(numbers[0]) - 12 + state.transpose, next, bar * 0.9, 0.14)
+      } else {
+        const events = barEvents(style, barNumber)
+        const at = (offset) => next + offset * beat
+        for (const offset of events.kick) drumHit(context, 'kick', at(offset))
+        for (const offset of events.snare) drumHit(context, 'snare', at(offset))
+        for (const offset of events.hat) drumHit(context, 'hat', at(offset), 0.6)
+        for (const note of events.bass) {
+          if (numbers.length === 0) continue
+          voice(context, midiOf(numbers[0]) - 12 + note.interval + state.transpose, at(note.beat), note.length * beat, 0.14)
+        }
+        for (const note of events.comp) {
+          for (const n of numbers) voice(context, midiOf(n) + state.transpose, at(note.beat), note.length * beat, 0.07)
+        }
+      }
       if (state.metronome) for (let b = 0; b < 4; b++) clickAt(context, next + b * beat, b === 0)
       if (index === 0 && state.melody.length > 0) {
         for (const note of state.melody) voice(context, note.midi + state.transpose, next + note.time, note.duration, 0.12)
       }
       next += bar
+      barNumber += 1
       index += 1
       if (index >= chords.length) {
         if (loop || state.loop) index = 0
@@ -598,8 +658,9 @@ function midiFile(parts) {
     for (const note of part.notes) {
       const start = Math.round(note.time * perSecond)
       const length = Math.max(1, Math.round(note.duration * perSecond))
-      events.push({ tick: start, bytes: [0x90, note.midi, 96] })
-      events.push({ tick: start + length, bytes: [0x80, note.midi, 0] })
+      const channel = note.channel ?? 0
+      events.push({ tick: start, bytes: [0x90 | channel, note.midi, 96] })
+      events.push({ tick: start + length, bytes: [0x80 | channel, note.midi, 0] })
     }
     return chunk(events)
   })
@@ -733,6 +794,9 @@ function wire() {
     if (key) playChord(key.triads[0].numbers)
   })
   $('stop-prog').addEventListener('click', () => stopBacking())
+  $('style').addEventListener('change', (event) => {
+    state.style = event.target.value
+  })
   $('bass').addEventListener('change', (event) => {
     state.bass = event.target.checked
   })
@@ -779,11 +843,34 @@ function wire() {
   $('export-prog').addEventListener('click', () => {
     if (state.progression.length === 0) return
     const bar = barSeconds(state.bpm)
-    const parts = [{ notes: chordNotes() }]
-    if (state.bass) {
-      parts.push({
-        notes: state.progression.map((item, index) => ({ midi: 59 + item.numbers[0] - 12 + state.transpose, time: index * bar, duration: bar * 0.9 })),
+    const style = styleById(state.style)
+    let parts
+    if (style.id === 'block') {
+      parts = [{ notes: chordNotes() }]
+      if (state.bass) {
+        parts.push({
+          notes: state.progression.map((item, index) => ({ midi: 59 + item.numbers[0] - 12 + state.transpose, time: index * bar, duration: bar * 0.9 })),
+        })
+      }
+    } else {
+      const comp = []
+      const bass = []
+      const drums = []
+      const beat = bar / 4
+      state.progression.forEach((item, barIndex) => {
+        const events = barEvents(style, barIndex)
+        const at = (offset) => barIndex * bar + offset * beat
+        for (const offset of events.kick) drums.push({ midi: 36, time: at(offset), duration: 0.2, channel: 9 })
+        for (const offset of events.snare) drums.push({ midi: 38, time: at(offset), duration: 0.2, channel: 9 })
+        for (const offset of events.hat) drums.push({ midi: 42, time: at(offset), duration: 0.08, channel: 9 })
+        for (const note of events.bass) {
+          bass.push({ midi: 59 + item.numbers[0] - 12 + note.interval + state.transpose, time: at(note.beat), duration: note.length * beat })
+        }
+        for (const note of events.comp) {
+          for (const n of item.numbers) comp.push({ midi: 59 + n + state.transpose, time: at(note.beat), duration: note.length * beat })
+        }
       })
+      parts = [{ notes: comp }, { notes: bass }, { notes: drums }]
     }
     if (state.melody.length > 0) parts.push({ notes: state.melody.map((note) => ({ ...note, midi: note.midi + state.transpose })) })
     const blob = new Blob([midiFile(parts)], { type: 'audio/midi' })
@@ -919,6 +1006,10 @@ function start() {
     state.progression = []
   }
   fillSelects()
+  if ($('style')) {
+    $('style').innerHTML = STYLES.map((style) => `<option value="${style.id}">${style.label}</option>`).join('')
+    $('style').value = state.style
+  }
   buildKeys()
   renderMoods()
   wire()
