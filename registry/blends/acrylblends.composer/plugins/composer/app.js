@@ -6,13 +6,17 @@ import { borrowed, duplicate, melodyKeys, move, quantize, remove } from './arran
 import { STYLES, barEvents, styleById } from './patterns.js'
 import { syllables, toMidi, variations } from './hooks.js'
 import { createPiano } from './piano.js'
+import { barLength, beatSeconds, faderGain, loopRange, signatureOf, tapTempo } from './session.js'
+import { voicingsFor } from './voicings.js'
 
 const BASE = window.__BASE__ ?? ''
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
 const nameOf = (n) => NAMES[(((n - 1) % 12) + 12) % 12]
 const $ = (id) => document.getElementById(id)
 
-const state = { root: 1, mode: 'major', scaleId: 'major:0', sevenths: true, progression: [], tempo: 100, transpose: 0, bpm: 100, loop: false, metronome: false, key: null, picking: false, picked: [], bass: false, melody: [], recording: false, style: 'block' }
+const state = { root: 1, mode: 'major', scaleId: 'major:0', sevenths: true, progression: [], tempo: 100, transpose: 0, bpm: 100, loop: false, metronome: false, key: null, picking: false, picked: [], bass: false, melody: [], recording: false, style: 'block',
+  signature: '4/4', countIn: true, loopRange: false, loopFrom: 1, loopTo: 4,
+  mix: { chords: 1, bass: 1, drums: 1, melody: 1 }, selected: null }
 
 /** The falling-note roll: what is playing, when it started, and how long it lasts. */
 const roll = { items: null, label: '', startedAt: 0 }
@@ -153,6 +157,13 @@ function drumHit(context, kind, at, gain = 0.5) {
 }
 
 /** Light the twelve number keys under the roll for the notes sounding now. */
+/** What is playing now, and what comes next. */
+function prompt(now, next = '') {
+  const el = $('prompter')
+  if (!el) return
+  el.innerHTML = `<span class="now">${now}</span><span class="next muted">${next}</span>`
+}
+
 function lightKeys(lanes) {
   const keys = $('keys12')
   if (!keys) return
@@ -314,7 +325,7 @@ async function refresh() {
   const rows = state.sevenths ? key.sevenths : key.triads
   const body = rows
     .map(
-      (chord) => `<tr>
+      (chord, index) => `<tr data-select="${index}" class="${state.selected === index ? 'sel' : ''}">
         <td class="deg">${chord.roman}</td>
         <td>${chord.name}</td>
         <td class="mono">${chord.numbers.join(' ')}</td>
@@ -327,6 +338,7 @@ async function refresh() {
     )
     .join('')
   $('chords').querySelector('tbody').innerHTML = body
+  state.chordRows = rows
 
   $('modes').querySelector('tbody').innerHTML = key.modes
     .map(
@@ -494,10 +506,26 @@ function startBacking(loop) {
   const chords = state.progression.map((item) => item.numbers)
   if (chords.length === 0) return
   const context = actx()
-  const beat = 60 / clampBpm(state.bpm)
-  const bar = beat * 4
+  const signature = signatureOf(state.signature)
+  const beat = beatSeconds(state.bpm, state.signature)
+  const bar = barLength(state.bpm, state.signature)
+  const beats = signature.beats
   let index = 0
+
+  // The loop range, when it is on, is the progression between the two bars.
+  const total = chords.length
+  const range = state.loopRange ? loopRange(state.loopFrom, state.loopTo, total) : null
+  const played = range === null ? chords : chords.slice(range.from - 1, range.to)
+  if (played.length === 0) return
+
+  // Count-in: one bar of clicks before the first chord, with the prompter saying so.
   let next = context.currentTime + 0.12
+  if (state.countIn) {
+    for (let b = 0; b < beats; b++) clickAt(context, next + b * beat, b === 0)
+    setTimeout(() => prompt('count-in', `${played.length} bars`), 0)
+    next += bar
+  }
+  const startAt = next
 
   const items = chords.flatMap((numbers, i) =>
     numbers.map((n) => ({ lane: laneOf(n - 1 + state.transpose), start: i * bar, duration: bar * 0.9 })),
@@ -509,32 +537,36 @@ function startBacking(loop) {
 
   backing = setInterval(() => {
     while (next < context.currentTime + 0.5) {
-      const numbers = chords[index] ?? []
+      const numbers = played[index] ?? []
+      const label = `${numbers.map(nameOf).join(' ')} · ${numbers.join(' ')}`
+      const following = played[index + 1] ?? played[0] ?? []
+      const when = Math.max(0, (next - context.currentTime) * 1000)
+      setTimeout(() => prompt(label, `next ${following.map(nameOf).join(' ')} · ${following.join(' ')}`), when)
       if (style.id === 'block') {
-        for (const n of numbers) voice(context, midiOf(n) + state.transpose, next, bar * 0.9, 0.1)
-        if (state.bass && numbers.length > 0) voice(context, midiOf(numbers[0]) - 12 + state.transpose, next, bar * 0.9, 0.14)
+        for (const n of numbers) voice(context, midiOf(n) + state.transpose, next, bar * 0.9, 0.1 * state.mix.chords)
+        if (state.bass && numbers.length > 0) voice(context, midiOf(numbers[0]) - 12 + state.transpose, next, bar * 0.9, 0.14 * state.mix.bass)
       } else {
         const events = barEvents(style, barNumber)
         const at = (offset) => next + offset * beat
-        for (const offset of events.kick) drumHit(context, 'kick', at(offset))
-        for (const offset of events.snare) drumHit(context, 'snare', at(offset))
-        for (const offset of events.hat) drumHit(context, 'hat', at(offset), 0.6)
+        for (const offset of events.kick) drumHit(context, 'kick', at(offset), 0.5 * state.mix.drums)
+        for (const offset of events.snare) drumHit(context, 'snare', at(offset), 0.5 * state.mix.drums)
+        for (const offset of events.hat) drumHit(context, 'hat', at(offset), 0.6 * state.mix.drums)
         for (const note of events.bass) {
           if (numbers.length === 0) continue
-          voice(context, midiOf(numbers[0]) - 12 + note.interval + state.transpose, at(note.beat), note.length * beat, 0.14)
+          voice(context, midiOf(numbers[0]) - 12 + note.interval + state.transpose, at(note.beat), note.length * beat, 0.14 * state.mix.bass)
         }
         for (const note of events.comp) {
-          for (const n of numbers) voice(context, midiOf(n) + state.transpose, at(note.beat), note.length * beat, 0.07)
+          for (const n of numbers) voice(context, midiOf(n) + state.transpose, at(note.beat), note.length * beat, 0.07 * state.mix.chords)
         }
       }
-      if (state.metronome) for (let b = 0; b < 4; b++) clickAt(context, next + b * beat, b === 0)
+      if (state.metronome) for (let b = 0; b < beats; b++) clickAt(context, next + b * beat, b === 0)
       if (index === 0 && state.melody.length > 0) {
         for (const note of state.melody) voice(context, note.midi + state.transpose, next + note.time, note.duration, 0.12)
       }
       next += bar
       barNumber += 1
       index += 1
-      if (index >= chords.length) {
+      if (index >= played.length) {
         if (loop || state.loop) index = 0
         else {
           stopBacking()
@@ -618,6 +650,27 @@ function renderProgression() {
     )
     .join('')
   $('melody-count').textContent = state.melody.length === 0 ? '' : `\u00b7 ${state.melody.length} notes`
+}
+
+const intervalsOf = (chord) => [...new Set(chord.numbers.map((n) => (((n - chord.root) % 12) + 12) % 12))].sort((a, b) => a - b)
+
+/** The selected chord, and every way to voice it. */
+function selectChord(index) {
+  const chord = state.chordRows?.[index]
+  if (!chord) return
+  state.selected = index
+  $('inspect-title').textContent = `· ${chord.roman} ${chord.name}`
+  const voicings = voicingsFor(intervalsOf(chord))
+  $('inspector').innerHTML = voicings
+    .map(
+      (voicing) => `<div class="hit">
+        <button type="button" class="play" data-voicing="${index}" data-notes="${voicing.notes.map((n) => 59 + chord.root + n).join(',')}">▶</button>
+        <span class="grow"><strong>${voicing.label}</strong></span>
+        <span class="mono muted">${voicing.notes.map((n) => ((n % 12) + 12) % 12 + 1).join(' ')}</span>
+      </div>`,
+    )
+    .join('')
+  for (const row of document.querySelectorAll('#chords tbody tr')) row.classList.toggle('sel', Number(row.dataset.select) === index)
 }
 
 /** The chords of the progression as MIDI notes, a bar each at the current tempo. */
@@ -809,6 +862,50 @@ function wire() {
     if (key) playChord(key.triads[0].numbers)
   })
   $('stop-prog').addEventListener('click', () => stopBacking())
+  $('signature').addEventListener('change', (event) => {
+    state.signature = event.target.value
+  })
+  $('countin').addEventListener('change', (event) => {
+    state.countIn = event.target.checked
+  })
+  $('loop-range').addEventListener('change', (event) => {
+    state.loopRange = event.target.checked
+  })
+  for (const id of ['loop-from', 'loop-to']) {
+    $(id).addEventListener('change', () => {
+      state.loopFrom = Number($('loop-from').value) || 1
+      state.loopTo = Number($('loop-to').value) || state.loopFrom
+    })
+  }
+  const taps = []
+  $('tap').addEventListener('click', () => {
+    const now = performance.now()
+    if (taps.length > 0 && now - taps[taps.length - 1] > 2500) taps.length = 0
+    taps.push(now)
+    if (taps.length > 6) taps.shift()
+    const bpm = tapTempo(taps)
+    if (bpm !== null) {
+      state.bpm = bpm
+      $('bpm').value = String(bpm)
+      $('tap').textContent = `${bpm}`
+    }
+  })
+  for (const part of ['chords', 'bass', 'drums', 'melody']) {
+    $(`mix-${part}`).addEventListener('input', (event) => {
+      state.mix[part] = faderGain(Number(event.target.value) / 100)
+    })
+  }
+  $('screen-search').addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter') return
+    const needle = event.target.value.trim().toLowerCase()
+    const found = SCREENS.find((name) => name.includes(needle))
+    if (found) location.hash = `#/${found}`
+  })
+  $('chords').addEventListener('click', (event) => {
+    const row = event.target.closest('tr[data-select]')
+    if (row) selectChord(Number(row.dataset.select))
+  })
+
   $('chart-go').addEventListener('click', () => readChart())
   $('chart-play').addEventListener('click', async () => {
     if (state.chart === undefined || state.chart === null) await readChart()
@@ -958,6 +1055,7 @@ function wire() {
       saveProgression()
       renderProgression()
     }
+    if (target.dataset.notes) playChord(target.dataset.notes.split(',').map(Number), 'voicing')
     if (target.dataset.hook !== undefined) keepHook(Number(target.dataset.hook))
     if (target.dataset.borrow) {
       state.progression.push({ label: target.dataset.borrow, numbers: target.dataset.numbers.split(',').map(Number) })
