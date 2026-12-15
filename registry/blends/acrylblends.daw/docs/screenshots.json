@@ -1,13 +1,13 @@
 {
   "screens": [
     {
-      "file": "screenshot.png",
-      "caption": "The studio on a real project: a pad and a drum loop on two lanes, the transport, the tempo, the loop and the mixer a key away"
-    },
-    {
       "file": "demo.mp4",
       "poster": "editor.png",
       "caption": "A tour, recorded from the running studio: the home page, Create, the library, a project playing, the mixer, a sketch the agent wrote, the Samples panel and the agent beside it"
+    },
+    {
+      "file": "screenshot.png",
+      "caption": "The studio on a real project: a pad and a drum loop on two lanes, the transport, the tempo, the loop and the mixer a key away"
     },
     {
       "file": "home.png",
