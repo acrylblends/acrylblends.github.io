@@ -139,7 +139,10 @@ function shell(base: string): string {
     </nav>
     <div class="side-search"><input id="screen-search" type="search" placeholder="search…" aria-label="Search screens"></div>
     <button id="tour" type="button" class="side-tour">Show me</button>
-    <label class="side-simple"><input id="simple" type="checkbox" checked> simple</label>
+    <div class="segmented" id="mode-switch" role="group" aria-label="Controls">
+      <button type="button" data-mode="simple" class="on">Simple</button>
+      <button type="button" data-mode="full">Full</button>
+    </div>
     <a class="side-docs" href="docs">Documentation →</a>
   </aside>
 
@@ -292,16 +295,17 @@ function shell(base: string): string {
   <button id="stop-prog" type="button" data-primary>Stop</button>
   <label class="ctl">style <select id="style"></select></label>
   <label class="ctl"><input id="loop" type="checkbox"> loop</label>
+  <button id="transport-more" type="button" aria-expanded="false">More</button>
   <label class="ctl"><input id="metronome" type="checkbox"> metronome</label>
   <label class="ctl">BPM <input id="bpm" type="number" min="40" max="200" step="1" value="100"></label>
   <button id="tap" type="button" title="tap four times">tap</button>
-  <label class="ctl">signature <select id="signature"><option>4/4</option><option>3/4</option><option>6/8</option></select></label>
-  <label class="ctl"><input id="countin" type="checkbox" checked> count-in</label>
-  <label class="ctl"><input id="loop-range" type="checkbox"> bars
+  <label class="ctl adv">signature <select id="signature"><option>4/4</option><option>3/4</option><option>6/8</option></select></label>
+  <label class="ctl adv"><input id="countin" type="checkbox" checked> count-in</label>
+  <label class="ctl adv"><input id="loop-range" type="checkbox"> bars
     <input id="loop-from" type="number" min="1" value="1" style="width:3.2em">–<input id="loop-to" type="number" min="1" value="4" style="width:3.2em">
   </label>
-  <label class="ctl">tempo <input id="tempo" type="range" min="50" max="150" step="5" value="100"><span id="tempo-value">100%</span></label>
-  <label class="ctl">transpose <select id="transpose"><option value="-6">−6</option><option value="-5">−5</option><option value="-4">−4</option><option value="-3">−3</option><option value="-2">−2</option><option value="-1">−1</option><option value="0" selected>0</option><option value="1">+1</option><option value="2">+2</option><option value="3">+3</option><option value="4">+4</option><option value="5">+5</option><option value="6">+6</option></select></label>
+  <label class="ctl adv">tempo <input id="tempo" type="range" min="50" max="150" step="5" value="100"><span id="tempo-value">100%</span></label>
+  <label class="ctl adv">transpose <select id="transpose"><option value="-6">−6</option><option value="-5">−5</option><option value="-4">−4</option><option value="-3">−3</option><option value="-2">−2</option><option value="-1">−1</option><option value="0" selected>0</option><option value="1">+1</option><option value="2">+2</option><option value="3">+3</option><option value="4">+4</option><option value="5">+5</option><option value="6">+6</option></select></label>
 </footer>
 <script type="module" src="${b}${PAGE}/app.js"></script>
 </body>
