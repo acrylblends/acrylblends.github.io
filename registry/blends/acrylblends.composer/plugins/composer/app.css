@@ -444,3 +444,29 @@ button:hover {
   border-color: var(--accent);
   color: var(--accent);
 }
+
+/* Editing a progression: the small buttons on a chip, and the borrowed chords under it. */
+.chip.static {
+  gap: 4px;
+}
+
+.chip .x {
+  font-size: 12px;
+  line-height: 1;
+  padding: 2px 3px;
+  color: var(--muted);
+}
+
+.chip .x:hover {
+  color: var(--accent);
+}
+
+.borrow {
+  margin-top: 6px;
+  opacity: 0.85;
+}
+
+button.rec.on {
+  border-color: var(--accent);
+  color: var(--accent);
+}

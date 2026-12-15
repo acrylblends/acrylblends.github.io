@@ -41,6 +41,10 @@
       "caption": "Pick notes on the twelve keys: the chord is named and the keys are ranked, with Roman numerals"
     },
     {
+      "file": "arrange.png",
+      "caption": "Edit the progression: move, duplicate, remove, borrow bVI, add a bass, record a melody"
+    },
+    {
       "file": "demo.mp4",
       "poster": "roll.png",
       "caption": "A pass through a key: hear its chord and its scale, then a file from the pack falling onto the numbers"

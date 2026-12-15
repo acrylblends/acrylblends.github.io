@@ -2,13 +2,14 @@
 
 import { barsFor, endsAt, fromMidiNotes, fromNumbers, laneOf, rateItems, shiftItems, soundingLanes, transposeNumbers } from './roll.js'
 import { MOODS, barSeconds, clampBpm, chordsFor, randomChoice } from './moods.js'
+import { borrowed, duplicate, melodyKeys, move, quantize, remove } from './arrange.js'
 
 const BASE = window.__BASE__ ?? ''
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
 const nameOf = (n) => NAMES[(((n - 1) % 12) + 12) % 12]
 const $ = (id) => document.getElementById(id)
 
-const state = { root: 1, mode: 'major', scaleId: 'major:0', sevenths: true, progression: [], tempo: 100, transpose: 0, bpm: 100, loop: false, metronome: false, key: null, picking: false, picked: [] }
+const state = { root: 1, mode: 'major', scaleId: 'major:0', sevenths: true, progression: [], tempo: 100, transpose: 0, bpm: 100, loop: false, metronome: false, key: null, picking: false, picked: [], bass: false, melody: [], recording: false }
 
 /** The falling-note roll: what is playing, when it started, and how long it lasts. */
 const roll = { items: null, label: '', startedAt: 0 }
@@ -451,7 +452,11 @@ function startBacking(loop) {
     while (next < context.currentTime + 0.5) {
       const numbers = chords[index] ?? []
       for (const n of numbers) voice(context, midiOf(n) + state.transpose, next, bar * 0.9, 0.1)
+      if (state.bass && numbers.length > 0) voice(context, midiOf(numbers[0]) - 12 + state.transpose, next, bar * 0.9, 0.14)
       if (state.metronome) for (let b = 0; b < 4; b++) clickAt(context, next + b * beat, b === 0)
+      if (index === 0 && state.melody.length > 0) {
+        for (const note of state.melody) voice(context, note.midi + state.transpose, next + note.time, note.duration, 0.12)
+      }
       next += bar
       index += 1
       if (index >= chords.length) {
@@ -487,14 +492,65 @@ function renderMoods() {
   ).join('')
 }
 
+/** The eight keys a melody is played on: a s d f g h j k, one per scale degree. */
+const MELODY_KEYS = ['a', 's', 'd', 'f', 'g', 'h', 'j', 'k']
+
+function startRecording() {
+  state.recording = true
+  state.melody = []
+  state.recordStart = performance.now() / 1000
+  $('record').classList.add('on')
+  $('record').textContent = 'stop recording'
+  renderProgression()
+}
+
+function stopRecording() {
+  if (!state.recording) return
+  state.recording = false
+  state.melody = quantize(state.melody, 0.125)
+  $('record').classList.remove('on')
+  $('record').textContent = 'record melody'
+  renderProgression()
+}
+
+/** One key pressed while recording: the scale degree it is, at the app's octave. */
+function recordKey(key) {
+  if (!state.recording) return
+  const index = MELODY_KEYS.indexOf(String(key).toLowerCase())
+  if (index < 0) return
+  const scale = state.key?.scale?.numbers ?? [1, 3, 5, 6, 8, 10, 12]
+  const midi = melodyKeys(scale)[index] ?? 72
+  const time = Math.max(0, performance.now() / 1000 - state.recordStart)
+  state.melody.push({ midi, time, duration: 0.3 })
+  voice(actx(), midi, actx().currentTime + 0.01, 0.3, 0.12)
+  $('melody-count').textContent = `\u00b7 ${state.melody.length} notes`
+}
+
 function renderProgression() {
-  $('prog-count').textContent = state.progression.length === 0 ? '· empty' : `· ${state.progression.length}`
+  $('prog-count').textContent = state.progression.length === 0 ? '\u00b7 empty' : `\u00b7 ${state.progression.length}`
   $('progression').innerHTML = state.progression
     .map(
       (item, index) => `<span class="chip static"><strong>${item.label}</strong> <span class="mono muted">${item.numbers.join(' ')}</span>
-        <button type="button" class="x" data-remove="${index}" aria-label="remove">×</button></span>`,
+        <button type="button" class="x" data-left="${index}" aria-label="move left">\u2039</button>
+        <button type="button" class="x" data-right="${index}" aria-label="move right">\u203a</button>
+        <button type="button" class="x" data-dup="${index}" aria-label="duplicate">\u29c9</button>
+        <button type="button" class="x" data-remove="${index}" aria-label="remove">\u00d7</button></span>`,
     )
     .join('')
+  $('borrow').innerHTML = borrowed(state.root)
+    .map(
+      (chord) => `<button type="button" class="chip" data-borrow="${chord.label}" data-numbers="${chord.numbers.join(',')}" title="borrow ${chord.label}">${chord.label}</button>`,
+    )
+    .join('')
+  $('melody-count').textContent = state.melody.length === 0 ? '' : `\u00b7 ${state.melody.length} notes`
+}
+
+/** The chords of the progression as MIDI notes, a bar each at the current tempo. */
+const chordNotes = () => {
+  const bar = barSeconds(state.bpm)
+  return state.progression.flatMap((item, index) =>
+    item.numbers.map((n) => ({ midi: 59 + n + state.transpose, time: index * bar, duration: bar * 0.9 })),
+  )
 }
 
 function addToProgression(label, numbers) {
@@ -503,22 +559,14 @@ function addToProgression(label, numbers) {
   renderProgression()
 }
 
-/** A type-0 MIDI file of the progression: one bar per chord, four beats, 480 ticks a beat. */
-function midiFile(chords) {
+/**
+ * A format-1 MIDI file: one track per part, a tempo track first. A note is `{ midi, time, duration }` in seconds at the
+ * app's tempo, so what you exported sounds like what you heard.
+ */
+function midiFile(parts) {
   const ticks = 480
-  const bar = ticks * 4
-  const events = []
-  chords.forEach((numbers, index) => {
-    const start = index * bar
-    for (const number of numbers) {
-      const midi = midiOf(number)
-      events.push({ tick: start, bytes: [0x90, midi, 96] })
-      events.push({ tick: start + bar - ticks / 4, bytes: [0x80, midi, 0] })
-    }
-  })
-  events.sort((a, b) => a.tick - b.tick)
-  const track = []
-  let last = 0
+  const bpm = clampBpm(state.bpm)
+  const perSecond = (bpm / 60) * ticks
   const vlq = (value) => {
     const out = [value & 0x7f]
     let rest = value >> 7
@@ -528,15 +576,36 @@ function midiFile(chords) {
     }
     return out
   }
-  for (const event of events) {
-    track.push(...vlq(event.tick - last), ...event.bytes)
-    last = event.tick
+  const chunk = (events) => {
+    events.sort((a, b) => a.tick - b.tick)
+    const track = []
+    let last = 0
+    for (const event of events) {
+      track.push(...vlq(event.tick - last), ...event.bytes)
+      last = event.tick
+    }
+    track.push(0, 0xff, 0x2f, 0x00)
+    const size = track.length
+    return [0x4d, 0x54, 0x72, 0x6b, (size >> 24) & 0xff, (size >> 16) & 0xff, (size >> 8) & 0xff, size & 0xff, ...track]
   }
-  track.push(0, 0xff, 0x2f, 0x00)
-  const header = [0x4d, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, 0, 0, 1, (ticks >> 8) & 0xff, ticks & 0xff]
-  const size = track.length
-  const chunk = [0x4d, 0x54, 0x72, 0x6b, (size >> 24) & 0xff, (size >> 16) & 0xff, (size >> 8) & 0xff, size & 0xff]
-  return new Uint8Array([...header, ...chunk, ...track])
+
+  const tracks = parts.map((part, index) => {
+    const events = []
+    if (index === 0) {
+      const micros = Math.round(60000000 / bpm)
+      events.push({ tick: 0, bytes: [0xff, 0x51, 0x03, (micros >> 16) & 0xff, (micros >> 8) & 0xff, micros & 0xff] })
+    }
+    for (const note of part.notes) {
+      const start = Math.round(note.time * perSecond)
+      const length = Math.max(1, Math.round(note.duration * perSecond))
+      events.push({ tick: start, bytes: [0x90, note.midi, 96] })
+      events.push({ tick: start + length, bytes: [0x80, note.midi, 0] })
+    }
+    return chunk(events)
+  })
+
+  const header = [0x4d, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, 1, 0, tracks.length, (ticks >> 8) & 0xff, ticks & 0xff]
+  return new Uint8Array([...header, ...tracks.flat()])
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -664,6 +733,25 @@ function wire() {
     if (key) playChord(key.triads[0].numbers)
   })
   $('stop-prog').addEventListener('click', () => stopBacking())
+  $('bass').addEventListener('change', (event) => {
+    state.bass = event.target.checked
+  })
+  $('record').addEventListener('click', () => {
+    if (state.recording) stopRecording()
+    else startRecording()
+  })
+  $('clear-melody').addEventListener('click', () => {
+    state.melody = []
+    renderProgression()
+  })
+  addEventListener('keydown', (event) => {
+    if (event.repeat) return
+    if (event.key === 'Escape') {
+      stopRecording()
+      return
+    }
+    recordKey(event.key)
+  })
   $('loop').addEventListener('change', (event) => {
     state.loop = event.target.checked
   })
@@ -690,7 +778,15 @@ function wire() {
   })
   $('export-prog').addEventListener('click', () => {
     if (state.progression.length === 0) return
-    const blob = new Blob([midiFile(state.progression.map((item) => item.numbers))], { type: 'audio/midi' })
+    const bar = barSeconds(state.bpm)
+    const parts = [{ notes: chordNotes() }]
+    if (state.bass) {
+      parts.push({
+        notes: state.progression.map((item, index) => ({ midi: 59 + item.numbers[0] - 12 + state.transpose, time: index * bar, duration: bar * 0.9 })),
+      })
+    }
+    if (state.melody.length > 0) parts.push({ notes: state.melody.map((note) => ({ ...note, midi: note.midi + state.transpose })) })
+    const blob = new Blob([midiFile(parts)], { type: 'audio/midi' })
     const link = document.createElement('a')
     link.href = URL.createObjectURL(blob)
     link.download = `composer-${nameOf(state.root)}-${state.mode}.mid`
@@ -724,8 +820,30 @@ function wire() {
       if (state.picked.length >= 2) scalesFor(state.picked.join(','))
     }
     if (target.dataset.add) addToProgression(target.dataset.label ?? '', target.dataset.add.split(',').map(Number))
+    if (target.dataset.left !== undefined) {
+      const at = Number(target.dataset.left)
+      state.progression = move(state.progression, at, at - 1)
+      saveProgression()
+      renderProgression()
+    }
+    if (target.dataset.right !== undefined) {
+      const at = Number(target.dataset.right)
+      state.progression = move(state.progression, at, at + 1)
+      saveProgression()
+      renderProgression()
+    }
+    if (target.dataset.dup !== undefined) {
+      state.progression = duplicate(state.progression, Number(target.dataset.dup))
+      saveProgression()
+      renderProgression()
+    }
     if (target.dataset.remove !== undefined) {
-      state.progression.splice(Number(target.dataset.remove), 1)
+      state.progression = remove(state.progression, Number(target.dataset.remove))
+      saveProgression()
+      renderProgression()
+    }
+    if (target.dataset.borrow) {
+      state.progression.push({ label: target.dataset.borrow, numbers: target.dataset.numbers.split(',').map(Number) })
       saveProgression()
       renderProgression()
     }
