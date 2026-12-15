@@ -27,6 +27,8 @@ const { Midi } = createRequire(import.meta.url)('@tonejs/midi') as typeof import
 const here = new URL('./', import.meta.url)
 /** The documentation portal, served from the repo's docs/ folder: the same files the registry copies. */
 const docsDir = new URL('../../docs/', import.meta.url)
+/** The brand assets: the logo the app, the docs and the store page all use. */
+const assetsDir = new URL('../../assets/', import.meta.url)
 
 /** A command from the agent: the page watches `composer.command` and applies it. */
 export interface ComposerCommand {
@@ -114,13 +116,14 @@ function shell(base: string): string {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ACRYL Composer</title>
+<link rel="icon" href="${b}/logo.png" type="image/png">
 <script src="${b}/appearance.js"></script>
 <link rel="stylesheet" href="${b}${PAGE}/app.css">
 <script>window.__BASE__ = ${JSON.stringify(base)}</script>
 </head>
 <body>
 <header class="bar">
-  <h1>ACRYL Composer</h1>
+  <h1><img class="logo" src="${b}/logo.png" alt="" width="30" height="30"> ACRYL Composer</h1>
   <p class="hint">1 = C … 12 = B, sharps only. Click the wheel to pick a key; everything else follows. <a class="docs-link" href="docs">documentation →</a></p>
 </header>
 <main class="layout">
@@ -249,6 +252,8 @@ export function apply(ctx: Context): void {
       }
     })
     // One route for the page's own modules, whitelisted: a new module is a name in the list, not another route to forget.
+    .get('/logo.png', async (c) => c.body((await readFile(new URL('logo.png', assetsDir))) as never, 200, { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' }))
+    .get('/logo.svg', async (c) => c.body((await readFile(new URL('logo.svg', assetsDir))) as never, 200, { 'content-type': 'image/svg+xml', 'cache-control': 'public, max-age=86400' }))
     .get('/docs', async (c) => {
       const html = await readFile(new URL('index.html', docsDir), 'utf8')
       const path = new URL(c.req.url).pathname

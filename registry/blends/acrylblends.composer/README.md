@@ -1,5 +1,7 @@
 # ACRYL Composer
 
+<img src="assets/logo.png" alt="ACRYL Composer" width="120">
+
 A composer's harmony workstation, in numbers. Pick a key on the circle of fifths, see its chords and modes, find the
 scales that fit a chord (and the chords that fit a scale), and audition the Unison MIDI chord pack by shape.
 
