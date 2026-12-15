@@ -634,3 +634,55 @@ textarea {
   padding: 10px;
   resize: vertical;
 }
+
+/* The prompter, the inspector, the mixer and the rail's search. */
+.prompter {
+  display: flex;
+  gap: 14px;
+  align-items: baseline;
+  margin: -4px 0 10px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.prompter .now {
+  font-size: 17px;
+  color: var(--fg);
+}
+.prompter .next {
+  font-size: 12px;
+}
+.inspector-panel .hit {
+  gap: 6px;
+}
+#chords tbody tr {
+  cursor: pointer;
+}
+#chords tbody tr:hover {
+  background: var(--surface);
+}
+#chords tbody tr.sel {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.mixer {
+  display: grid;
+  gap: 4px;
+  margin: 6px 0 10px;
+}
+.mixer .ctl {
+  justify-content: space-between;
+}
+.mixer input[type='range'] {
+  width: 120px;
+  accent-color: var(--accent);
+}
+.side-search {
+  margin-top: 4px;
+}
+.side-search input {
+  width: 100%;
+  padding: 5px 8px;
+  font-size: 12.5px;
+}

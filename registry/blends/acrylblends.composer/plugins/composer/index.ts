@@ -132,6 +132,7 @@ function shell(base: string): string {
       <a href="#/chart" data-screen="chart">Chart</a>
       <a href="#/pack" data-screen="pack">Pack</a>
     </nav>
+    <div class="side-search"><input id="screen-search" type="search" placeholder="search…" aria-label="Search screens"></div>
     <a class="side-docs" href="docs">Documentation →</a>
   </aside>
 
@@ -142,6 +143,7 @@ function shell(base: string): string {
         <p class="hint">Pick a key on the wheel, read its chords and modes, play them, and keep what you like in the progression.</p>
       </header>
       <section class="panel wide roll-panel">
+        <div id="prompter" class="prompter"><span class="now">—</span><span class="next muted">press play</span></div>
         <div class="roll-head">
           <h2>Now playing <span id="roll-label" class="muted">· nothing yet</span></h2>
           <span class="muted small">notes fall onto the number they belong to</span>
@@ -183,11 +185,23 @@ function shell(base: string): string {
           <div id="progressions" class="chips"></div>
         </section>
 
+        <section class="panel inspector-panel">
+          <h2>Inspector <span id="inspect-title" class="muted small"></span></h2>
+          <div id="inspector" class="results"><p class="muted small">Select a chord in the table to see its voicings.</p></div>
+        </section>
+
         <section class="panel progression-panel">
           <h2>Progression <span id="prog-count" class="muted"></span></h2>
           <div id="moods" class="chips mood-chips"></div>
           <div id="progression" class="chips"></div>
           <div id="borrow" class="chips borrow"></div>
+          <h3>Mixer</h3>
+          <div class="mixer">
+            <label class="ctl">chords <input id="mix-chords" type="range" min="0" max="100" value="100"></label>
+            <label class="ctl">bass <input id="mix-bass" type="range" min="0" max="100" value="100"></label>
+            <label class="ctl">drums <input id="mix-drums" type="range" min="0" max="100" value="100"></label>
+            <label class="ctl">melody <input id="mix-melody" type="range" min="0" max="100" value="100"></label>
+          </div>
           <div class="row">
             <label class="ctl"><input id="bass" type="checkbox"> bass</label>
             <button id="record" type="button" class="rec">● record melody</button>
@@ -272,6 +286,12 @@ function shell(base: string): string {
   <label class="ctl"><input id="loop" type="checkbox"> loop</label>
   <label class="ctl"><input id="metronome" type="checkbox"> metronome</label>
   <label class="ctl">BPM <input id="bpm" type="number" min="40" max="200" step="1" value="100"></label>
+  <button id="tap" type="button" title="tap four times">tap</button>
+  <label class="ctl">signature <select id="signature"><option>4/4</option><option>3/4</option><option>6/8</option></select></label>
+  <label class="ctl"><input id="countin" type="checkbox" checked> count-in</label>
+  <label class="ctl"><input id="loop-range" type="checkbox"> bars
+    <input id="loop-from" type="number" min="1" value="1" style="width:3.2em">–<input id="loop-to" type="number" min="1" value="4" style="width:3.2em">
+  </label>
   <label class="ctl">tempo <input id="tempo" type="range" min="50" max="150" step="5" value="100"><span id="tempo-value">100%</span></label>
   <label class="ctl">transpose <select id="transpose"><option value="-6">−6</option><option value="-5">−5</option><option value="-4">−4</option><option value="-3">−3</option><option value="-2">−2</option><option value="-1">−1</option><option value="0" selected>0</option><option value="1">+1</option><option value="2">+2</option><option value="3">+3</option><option value="4">+4</option><option value="5">+5</option><option value="6">+6</option></select></label>
 </footer>
@@ -333,7 +353,7 @@ export function apply(ctx: Context): void {
     })
     .get(`${PAGE}/:file`, async (c) => {
       const file = c.req.param('file') ?? ''
-      const allowed = new Set(['app.js', 'app.css', 'roll.js', 'moods.js', 'arrange.js', 'patterns.js', 'hooks.js', 'piano.js'])
+      const allowed = new Set(['app.js', 'app.css', 'roll.js', 'moods.js', 'arrange.js', 'patterns.js', 'hooks.js', 'piano.js', 'session.js', 'voicings.js'])
       if (!allowed.has(file)) return c.json({ error: 'no such file' }, 404)
       const type = file.endsWith('.css') ? 'text/css' : 'text/javascript'
       return c.body(await asset(file), 200, { 'content-type': `${type}; charset=utf-8`, 'cache-control': 'no-store' })
