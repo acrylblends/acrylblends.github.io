@@ -182,6 +182,7 @@ function shell(base: string): string {
     <h2>Progression <span id="prog-count" class="muted"></span></h2>
     <div id="moods" class="chips mood-chips"></div>
     <div id="progression" class="chips"></div>
+    <div id="borrow" class="chips borrow"></div>
     <div class="row">
       <button id="play-prog" type="button">Play</button>
       <button id="stop-prog" type="button">Stop</button>
@@ -189,6 +190,10 @@ function shell(base: string): string {
       <label class="ctl"><input id="loop" type="checkbox"> loop</label>
       <label class="ctl"><input id="metronome" type="checkbox"> metronome</label>
       <label class="ctl">BPM <input id="bpm" type="number" min="40" max="200" step="1" value="100"></label>
+      <label class="ctl"><input id="bass" type="checkbox"> bass</label>
+      <button id="record" type="button" class="rec">&#9679; record melody</button>
+      <button id="clear-melody" type="button">clear melody</button>
+      <span id="melody-count" class="muted small"></span>
       <button id="clear-prog" type="button">Clear</button>
       <button id="export-prog" type="button">Export MIDI</button>
     </div>
@@ -231,6 +236,9 @@ export function apply(ctx: Context): void {
     )
     .get(`${PAGE}/roll.js`, async (c) =>
       c.body(await asset('roll.js'), 200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store' }),
+    )
+    .get(`${PAGE}/arrange.js`, async (c) =>
+      c.body(await asset('arrange.js'), 200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store' }),
     )
     .get(`${PAGE}/moods.js`, async (c) =>
       c.body(await asset('moods.js'), 200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store' }),
