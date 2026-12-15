@@ -43,7 +43,7 @@ The engines are not bundled: each one downloads its weights from Hugging Face, o
 * **Models and settings** (`/models`) has a page per engine with its parts, sizes and a download button; downloads run in the background and one at a time.
 * **ACE-Step 1.5** — songs and instrumentals from a description, fast, covers and repaint.
 * **YuE2-3B** — whole songs with vocals, and the notes they sing.
-* **Stable Audio 3** — sounds, loops and fill-ins.
+* **Stable Audio 3** — sounds, loops and fill-ins, on the GPU or the CPU (the Samples panel in the editor goes through the CPU build, so a kick does not unload the model that is loaded).
 * **ACE Music V1 Flash** — songs up to ten minutes, notes, covers.
 * **Demucs** — stems for any track.
 * **Covers** — album art drawn locally.
@@ -62,9 +62,11 @@ A GPU is strongly recommended (CUDA or Apple Metal); the header shows what is fr
 
 The app is built to be driven. An agent gets:
 
-* **tools** — `daw_status`, `daw_projects`, `daw_project`, `daw_create_project`, `daw_rename_project`, `daw_tracks`, `daw_jobs`, `daw_generate`: read the engine, create and rename arrangements, search the library, watch the queue, submit an ACE-Step request;
+* **tools** — `daw_status`, `daw_projects`, `daw_project`, `daw_create_project`, `daw_rename_project`, `daw_tracks`, `daw_jobs`, `daw_generate`, `daw_sketch`: read the engine, create and rename arrangements, search the library, watch the queue, submit an ACE-Step request, and write a whole arrangement from one sentence (no model needed);
 * **the door** — `.acryl/bin/acryl look` and `act`, which read the open page as text and click, type and navigate it like a person;
 * **the panel** — the chat beside the app (`Ask the agent`), which runs the app's own agent and can change the app while it runs.
+
+`daw_sketch` is the writing one: “dark 8-bar intro, night train” becomes A minor at 84 BPM, `i–VI–III–VII`, three MIDI lanes — a chord pad, a bass and a melody — in a saved project the editor opens and plays. It needs no engine and no model, so it works before anything is downloaded.
 
 A new project the agent creates opens with two lanes, a master and a tempo, so it is a real arrangement and not a blank page.
 
