@@ -47,3 +47,5 @@ Needs no registry at all: people start from its git repository (`npm create acry
 ## The files
 
 `index.json` is written by `scripts/registry-index.ts`: [`@acryl/blends-core`](https://github.com/acryldev/acryl/tree/main/runtime/blends-core)'s index (validation of every `blend.yaml`) plus the `runtime` of each entry. It is served as it is at <https://acrylblends.github.io/registry/index.json>.
+
+`catalog.json` is written before every build and dev run by `scripts/build-catalog.ts`: `index.json` and `discovered.json` merged with each Blend's place in the taxonomy, plus the page, `blend.yaml` and screenshot addresses and the taxonomy itself. Both acrylblends.github.io and acryl.dev read it (this site at build time, acryl.dev live at <https://acrylblends.github.io/registry/catalog.json>); it is generated, not committed, and the build fails if either list cannot be read.

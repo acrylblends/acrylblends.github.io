@@ -3,8 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
+    "dev": "bun scripts/build-catalog.ts && vite",
+    "build": "bun scripts/build-catalog.ts && vite build",
     "preview": "vite preview",
     "sync": "bun scripts/sync-blends.ts",
     "test": "bun test scripts"
