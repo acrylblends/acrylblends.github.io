@@ -1,6 +1,6 @@
 {
   "name": "acryl-composer",
-  "version": "0.7.1",
+  "version": "0.7.2",
   "private": true,
   "type": "module",
   "imports": {
@@ -11,7 +11,7 @@
     "node": ">=22.19.0"
   },
   "scripts": {
-    "desktop": "acryl-desktop",
+    "desktop": "node scripts/desktop.mjs",
     "acryl": "node plugins/door/src/cli/acryl.ts",
     "save": "node plugins/save/cli.ts",
     "share": "node plugins/save/share-cli.ts",
@@ -25,7 +25,8 @@
     "predev": "node scripts/check-node.cjs",
     "prestart": "node scripts/check-node.cjs",
     "pretest": "node scripts/check-node.cjs",
-    "precheck": "node scripts/check-node.cjs"
+    "precheck": "node scripts/check-node.cjs",
+    "predesktop": "node scripts/ensure-electron.mjs"
   },
   "dependencies": {
     "@acryldev/app-context": "^0.2.5",
