@@ -1,0 +1,469 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ACRYLDAW — documentation</title>
+<style>
+  :root {
+    --bg: #0b0c11;
+    --panel: #12141c;
+    --panel-2: #171a24;
+    --line: #232634;
+    --text: #e9ebf2;
+    --dim: #9aa0b4;
+    --faint: #6b7186;
+    --accent: #a855f7;
+    --accent-2: #ec4899;
+    --ok: #34d399;
+    --warn: #fbbf24;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.65 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: #d8b4fe; text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code, kbd, pre {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.9em;
+  }
+  code { background: #1b1e2a; border: 1px solid var(--line); border-radius: 6px; padding: 0.1em 0.35em; }
+  pre { background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; overflow: auto; }
+  pre code { background: none; border: 0; padding: 0; }
+
+  header.top {
+    position: sticky; top: 0; z-index: 10; height: 60px;
+    display: flex; align-items: center; gap: 14px; padding: 0 20px;
+    background: rgba(11,12,17,0.9); backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--line);
+  }
+  .mark {
+    width: 34px; height: 34px; border-radius: 10px; flex: none;
+    display: grid; place-items: center; font-weight: 800; color: #fff;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  }
+  .brand { display: flex; flex-direction: column; line-height: 1.15; }
+  .brand b { font-size: 15px; letter-spacing: 0.02em; }
+  .brand span { font-size: 12px; color: var(--dim); }
+  .top .spacer { flex: 1; }
+  .top .home { font-size: 13px; color: var(--dim); }
+  .top .home:hover { color: var(--text); }
+
+  .shell { display: flex; align-items: flex-start; }
+  nav.side {
+    position: sticky; top: 60px; height: calc(100vh - 60px); overflow: auto;
+    width: 292px; flex: none; padding: 18px 14px 40px; border-right: 1px solid var(--line);
+  }
+  .search { position: relative; margin-bottom: 14px; }
+  .search input {
+    width: 100%; padding: 10px 12px 10px 34px; border-radius: 10px;
+    background: var(--panel); border: 1px solid var(--line); color: var(--text);
+    font: inherit; font-size: 14px; outline: none;
+  }
+  .search input:focus { border-color: #4c3a73; box-shadow: 0 0 0 3px rgba(168,85,247,0.12); }
+  .search svg { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); opacity: 0.5; }
+  .search .hint {
+    position: absolute; right: 9px; top: 50%; transform: translateY(-50%);
+    font-size: 11px; color: var(--faint); border: 1px solid var(--line); border-radius: 5px; padding: 1px 5px;
+  }
+  .results { margin: 0 0 12px; padding: 0; list-style: none; }
+  .results li { margin: 0; }
+  .results button {
+    width: 100%; text-align: left; background: none; border: 0; color: var(--text);
+    padding: 8px 10px; border-radius: 8px; cursor: pointer; font: inherit; font-size: 13.5px;
+  }
+  .results button:hover, .results button[aria-selected="true"] { background: var(--panel-2); }
+  .results small { display: block; color: var(--faint); font-size: 11.5px; margin-top: 2px; }
+  .results .none { color: var(--faint); font-size: 13px; padding: 8px 10px; }
+  .group { margin: 18px 0 6px; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--faint); }
+  nav.side a {
+    display: block; padding: 7px 10px; border-radius: 8px; color: var(--dim);
+    font-size: 14px; border-left: 2px solid transparent;
+  }
+  nav.side a:hover { color: var(--text); background: var(--panel); text-decoration: none; }
+  nav.side a.active { color: var(--text); background: var(--panel-2); border-left-color: var(--accent); }
+
+  main { flex: 1; min-width: 0; padding: 36px 44px 120px; max-width: 1020px; }
+  h1 { font-size: 34px; line-height: 1.15; margin: 0 0 10px; letter-spacing: -0.02em; }
+  .lede { color: var(--dim); font-size: 17px; margin: 0 0 26px; max-width: 70ch; }
+  section { padding-top: 8px; margin-bottom: 46px; scroll-margin-top: 78px; }
+  h2 { font-size: 23px; margin: 26px 0 8px; letter-spacing: -0.01em; display: flex; align-items: center; gap: 10px; }
+  h2 .num {
+    font-size: 12px; color: var(--faint); border: 1px solid var(--line);
+    border-radius: 6px; padding: 2px 7px; font-weight: 600;
+  }
+  h3 { font-size: 16px; margin: 22px 0 6px; }
+  p { margin: 10px 0; color: #cdd2e0; }
+  ul { margin: 10px 0; padding-left: 22px; color: #cdd2e0; }
+  li { margin: 4px 0; }
+  img.shot {
+    width: 100%; height: auto; border-radius: 12px; border: 1px solid var(--line);
+    box-shadow: 0 24px 60px rgba(0,0,0,0.45); margin: 16px 0 6px; display: block;
+  }
+  figure { margin: 20px 0; }
+  figcaption { color: var(--faint); font-size: 13px; margin-top: 8px; }
+  table { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 14.5px; }
+  th, td { text-align: left; vertical-align: top; padding: 9px 12px; border-bottom: 1px solid var(--line); }
+  th { color: var(--dim); font-weight: 600; font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; }
+  td code { white-space: nowrap; }
+  .note {
+    border: 1px solid var(--line); border-left: 3px solid var(--accent);
+    background: var(--panel); border-radius: 8px; padding: 12px 16px; margin: 18px 0; color: #d7dbe8;
+  }
+  .note b { color: var(--text); }
+  .pill {
+    display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 999px;
+    border: 1px solid var(--line); color: var(--dim); vertical-align: 2px; margin-left: 8px;
+  }
+  footer { border-top: 1px solid var(--line); padding: 22px 44px; color: var(--faint); font-size: 13px; }
+  @media (max-width: 900px) {
+    nav.side { display: none; }
+    main { padding: 24px 18px 80px; }
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="mark">A</div>
+  <div class="brand"><b>ACRYLDAW</b><span>the studio an agent can play</span></div>
+  <div class="spacer"></div>
+  <a class="home" href="../">Open the studio</a>
+</header>
+
+<div class="shell">
+  <nav class="side">
+    <div class="search">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="q" type="search" placeholder="Search the docs" autocomplete="off" spellcheck="false" aria-label="Search the documentation">
+      <span class="hint">/</span>
+    </div>
+    <ul class="results" id="results" hidden></ul>
+    <div id="nav"></div>
+  </nav>
+
+  <main>
+    <h1>ACRYLDAW</h1>
+    <p class="lede">A music studio that runs on your machine and that an agent can read, drive and change: generate with local models, arrange on a timeline, mix, score, and ask for the next step in the chat beside it.</p>
+    <figure>
+      <img class="shot" src="screenshots/editor.png" alt="The ACRYLDAW editor with a pad and a drum loop on two lanes">
+      <figcaption>The editor: two lanes, waveforms, transport, tempo, loop and the mixer a key away.</figcaption>
+    </figure>
+
+    <section id="what" data-title="What ACRYLDAW is" data-group="Start">
+      <h2><span class="num">01</span>What ACRYLDAW is</h2>
+      <p>ACRYLDAW is a Blend: an app made of ACRYL plugins, listed in <code>blend.yaml</code>, that all run in one process on one address. The interface is a Vue app; the work — projects, audio files, the generation queue, the model engines — belongs to a local Python engine in <code>backend/</code>.</p>
+      <table>
+        <tr><th>Part</th><th>What it does</th></tr>
+        <tr><td><b>The studio</b></td><td>Create, Library, Editor, Notes and Models — served by the <code>daw</code> plugin.</td></tr>
+        <tr><td><b>The engine</b></td><td>Keeps projects and tracks, runs jobs, starts and watches the model processes. Reached at <code>/api/*</code>, which the blend forwards to it.</td></tr>
+        <tr><td><b>The agent</b></td><td>Tools over the engine, a chat panel, and the door: a command that looks at the page and acts on it.</td></tr>
+      </table>
+      <div class="note"><b>Local first.</b> Nothing is uploaded. The models run on this machine's GPU (CUDA or Apple Metal); the interface, the editor, the mixer and the library work with no model installed at all.</div>
+    </section>
+
+    <section id="install" data-title="Install and run" data-group="Start">
+      <h2><span class="num">02</span>Install and run</h2>
+      <pre><code>git clone https://github.com/acrylblends/13-acryl-daw.git
+cd 13-acryl-daw
+npm install
+npm start</code></pre>
+      <p>The last line prints the address. The studio also needs the engine; it starts it by itself when <code>backend/.venv</code> exists. To make it:</p>
+      <pre><code>backend/run.sh     # creates backend/.venv, installs the requirements, listens on 127.0.0.1:9123</code></pre>
+      <p>The app finds the engine at <code>ACRYLDAW_API</code> (default <code>http://127.0.0.1:9123</code>). If it is not there, the interface still opens and says so — everything except generating and the project library works.</p>
+      <h3>Development</h3>
+      <table>
+        <tr><th>Command</th><th>Does</th></tr>
+        <tr><td><code>npm run dev</code></td><td>The app inside the ACRYL frame at <code>/app</code>: chat panel, Settings, plugins.</td></tr>
+        <tr><td><code>npm start</code></td><td>The app on its own server at the root.</td></tr>
+        <tr><td><code>npm test</code></td><td><code>node:test</code>: the studio row, the SPA routes against the Vue router, the engine proxy, the agent's tools.</td></tr>
+        <tr><td><code>npm run check</code></td><td><code>tsc --noEmit</code>.</td></tr>
+        <tr><td><code>cd frontend &amp;&amp; npm run build</code></td><td>Rebuild the interface into <code>frontend/dist</code>.</td></tr>
+      </table>
+    </section>
+
+    <section id="home" data-title="The home page" data-group="Using it">
+      <h2><span class="num">03</span>The home page</h2>
+      <p>One box: describe a song and press the button, or start from an example. Under it, the four engines; beside it, the recent tracks and the arrangements you keep — so the studio opens on the thing you were doing.</p>
+      <figure><img class="shot" src="screenshots/home.png" alt="The ACRYLDAW home page"><figcaption>Create from a description; the recent tracks and projects on the right.</figcaption></figure>
+    </section>
+
+    <section id="create" data-title="Create: a song from a description" data-group="Using it">
+      <h2><span class="num">04</span>Create: a song from a description</h2>
+      <p>Pick an engine on the left — YuE2, ACE-Step, Stable Audio, ACE Music — then either <b>From a description</b> or <b>Own lyrics</b>. Length, takes, tempo and key are on the form; <b>Simple</b> and <b>Detailed</b> switch how much of the engine you see. The session on the right fills as the takes finish.</p>
+      <figure><img class="shot" src="screenshots/create.png" alt="The Create page with the ACE-Step form and the session"><figcaption>Create with ACE-Step: a description, a length, takes — the session fills on the right.</figcaption></figure>
+      <div class="note"><b>Write the lyrics and the style</b> asks the prompt assistant, a small local model you download once in Models. Without it, the form still works: type the lyrics yourself.</div>
+    </section>
+
+    <section id="library" data-title="The library" data-group="Using it">
+      <h2><span class="num">05</span>The library</h2>
+      <p>Every track in one place: generated, uploaded, and the ones the editor saved. Filter by what made it, by what it has (stems, MIDI, notes), by a collection or a date; search titles, tags and lyrics. A track opens in the player, shows its lyrics, stems and notes, and can be sent to the editor.</p>
+      <figure><img class="shot" src="screenshots/library.png" alt="The library with uploaded tracks"><figcaption>The library: filters on the left, the list in the middle, the selected track on the right.</figcaption></figure>
+    </section>
+
+    <section id="editor" data-title="The editor: timeline and clips" data-group="Using it">
+      <h2><span class="num">06</span>The editor: timeline and clips</h2>
+      <p>A project is lanes of clips. A clip is audio or MIDI; drag it, trim it, cut it in two with the knife, erase a piece with the eraser. <b>Magnet</b> snaps to the bar, <b>Loop</b> repeats the region, <b>BPM</b> sets the grid, and <b>Warp</b> stretches a clip to the project tempo.</p>
+      <figure><img class="shot" src="screenshots/editor.png" alt="Two lanes with clips in the timeline"><figcaption>A pad and a drum loop: waveforms drawn from the real audio, the mixer strip on the left of each lane.</figcaption></figure>
+      <h3>Getting audio in</h3>
+      <ul>
+        <li>From the library: a generated track, or <b>Uploaded</b> — drag a file into the library.</li>
+        <li>From stems: Demucs splits a track into vocals, drums, bass and other; each stem becomes a lane.</li>
+        <li>From the <b>AI arranger</b>: it writes a new part into the project, with the notes it played.</li>
+        <li><b>+ Track</b> adds an empty lane; a MIDI lane takes notes and an instrument.</li>
+      </ul>
+    </section>
+
+    <section id="mixer" data-title="The editor: mixer and effects" data-group="Using it">
+      <h2><span class="num">07</span>The editor: mixer and effects</h2>
+      <p>Every lane has volume, mute and solo; click it to open its strip. The master and each channel share the same chain: EQ (low, mid, high), compressor (threshold, ratio), filter, chorus, delay, reverb, distortion and bitcrush. <b>Reset</b> puts a channel back.</p>
+      <figure><img class="shot" src="screenshots/mixer.png" alt="The mixer under the timeline"><figcaption>The mixer folds under the timeline; the master and the selected channel side by side.</figcaption></figure>
+      <p><b>Export</b> renders the whole project to WAV or MP3, and can export a single lane. Rendering happens in the browser with the same graph you hear.</p>
+    </section>
+
+    <section id="models" data-title="Models and settings" data-group="Engines">
+      <h2><span class="num">08</span>Models and settings</h2>
+      <p>One page per engine, with its parts, sizes, and what is installed. Downloads run in the background, one at a time, and the page can be closed while they do. Also here: your artist name (written into downloaded tracks), the download format, the prompt assistant's model, and the interface language.</p>
+      <figure><img class="shot" src="screenshots/models.png" alt="Models and settings"><figcaption>Models and settings: the engine rail on the left, the selected engine's settings on the right.</figcaption></figure>
+      <table>
+        <tr><th>Engine</th><th>Makes</th></tr>
+        <tr><td>ACE-Step 1.5</td><td>Songs and instrumentals from a description; covers, repaint, extract.</td></tr>
+        <tr><td>YuE2-3B</td><td>Whole songs with vocals, and the notes they sing.</td></tr>
+        <tr><td>Stable Audio 3</td><td>Sounds, loops and fill-ins, on the GPU or the CPU.</td></tr>
+        <tr><td>ACE Music V1 Flash</td><td>Songs up to ten minutes, notes, covers.</td></tr>
+        <tr><td>Demucs</td><td>Stems of any track.</td></tr>
+        <tr><td>Covers</td><td>Album art drawn locally.</td></tr>
+      </table>
+    </section>
+
+    <section id="agent" data-title="The agent: tools, chat and the door" data-group="The agent">
+      <h2><span class="num">09</span>The agent: tools, chat and the door</h2>
+      <p>This is the point of the Blend. An agent does not have to guess what the studio holds: the <code>daw-tools</code> plugin gives it the engine.</p>
+      <table>
+        <tr><th>Tool</th><th>Answers</th></tr>
+        <tr><td><code>daw_status</code></td><td>Is the engine up, which engines are ready, GPU and RAM, what the queue is doing.</td></tr>
+        <tr><td><code>daw_projects</code> · <code>daw_project</code></td><td>The arrangements, and one with every lane and clip.</td></tr>
+        <tr><td><code>daw_create_project</code> · <code>daw_rename_project</code></td><td>A new arrangement with two lanes, a master and a tempo; a rename.</td></tr>
+        <tr><td><code>daw_tracks</code></td><td>The library, newest first; filter by title, tag or lyric.</td></tr>
+        <tr><td><code>daw_jobs</code></td><td>The queue: status, progress, errors.</td></tr>
+        <tr><td><code>daw_generate</code></td><td>Submit an ACE-Step request: prompt, lyrics, length, tempo, key.</td></tr>
+      </table>
+      <figure><img class="shot" src="screenshots/agent.png" alt="The agent panel open beside the studio"><figcaption>The chat panel beside the app: it runs the app's own agent and can change the app while it runs.</figcaption></figure>
+      <h3>The door</h3>
+      <p>In development the app writes <code>.acryl/bin/acryl</code>. <code>look</code> reads the open page as text with refs; <code>act</code> clicks, types, scrolls and navigates it; <code>window</code> and <code>menu</code> drive the desktop build. That is how an agent uses a timeline it cannot see as numbers.</p>
+      <pre><code>.acryl/bin/acryl look
+.acryl/bin/acryl act click --ref 4.2
+.acryl/bin/acryl act navigate --path /editor/1</code></pre>
+      <div class="note"><b>Ask plainly.</b> “What is in the library?”, “Make an arrangement called Tuesday and give it two tracks”, “What is downloading?” — all three are answered from the engine, not from a screenshot.</div>
+    </section>
+
+    <section id="blend" data-title="How the Blend is built" data-group="Building">
+      <h2><span class="num">10</span>How the Blend is built</h2>
+      <p>Every feature is a Cordis plugin in <code>plugins/&lt;name&gt;/</code>, and <code>blend.yaml</code> is the app: it chooses the plugins, their order and their config. Nothing is wired into <code>src/app.ts</code>.</p>
+      <table>
+        <tr><th>Row</th><th>Owns</th></tr>
+        <tr><td><code>daw-backend</code></td><td>Probes the engine, starts it from <code>backend/.venv</code>, stops it with the app.</td></tr>
+        <tr><td><code>daw</code></td><td>The built interface at its routes and assets, <code>/docs</code>, and <code>/api/*</code> forwarded to the engine.</td></tr>
+        <tr><td><code>daw-tools</code></td><td>The eight tools above.</td></tr>
+        <tr><td><code>agent</code> · <code>tools</code> · <code>tasks</code> · <code>model</code> · <code>memory</code></td><td>The agent, its registry, its run records, the model it asks.</td></tr>
+        <tr><td><code>agent-panel</code> · <code>routes</code> · <code>acryl-node-server</code> · <code>acryl-door</code></td><td>The chat panel, the app's own routes, the server, the door.</td></tr>
+      </table>
+      <pre><code>plugins/
+  daw/           the interface, the /api bridge, /docs
+  daw-backend/   the engine's process
+  daw-tools/     the agent's tools
+  ...
+frontend/        the Vue app; `npm run build` writes dist/
+backend/         the Python engine (projects, tracks, queue, models)</code></pre>
+    </section>
+
+    <section id="trouble" data-title="Troubleshooting" data-group="Building">
+      <h2><span class="num">11</span>Troubleshooting</h2>
+      <h3>The page says “the interface is not built yet”</h3>
+      <p><code>cd frontend &amp;&amp; npm install &amp;&amp; npm run build</code>, then reload.</p>
+      <h3>The engine is offline</h3>
+      <p><code>backend/run.sh</code>; the app prints <code>[daw-backend] …</code> lines saying whether it found one or started one. <code>ACRYLDAW_API</code> moves it; <code>ACRYLDAW_AUTOSTART=off</code> stops the app from starting one.</p>
+      <h3>A generation says the engine is not ready</h3>
+      <p>The model's parts are not downloaded: open Models, pick the engine, download its parts. A GPU is required for most of them; Stable Audio can run on the CPU.</p>
+      <h3>Nothing plays</h3>
+      <p>Browsers start audio only after a click. Press play once; the transport then keeps its audio context.</p>
+    </section>
+
+    <section id="license" data-title="License" data-group="Building">
+      <h2><span class="num">12</span>License</h2>
+      <p>MIT. The license text is in the repository's <a href="https://github.com/acrylblends/13-acryl-daw/blob/main/LICENSE">LICENSE</a>, and the app credits the fonts and the other open-source work it uses in the footer's <b>Models and licenses</b> dialog.</p>
+    </section>
+  </main>
+</div>
+
+<footer>ACRYLDAW · a Blend for the ACRYL framework · <a href="https://acrylblends.github.io/blends/media/music">acrylblends.github.io</a></footer>
+
+<script>
+(function () {
+  var sections = Array.prototype.slice.call(document.querySelectorAll('main section'));
+  var nav = document.getElementById('nav');
+  var input = document.getElementById('q');
+  var results = document.getElementById('results');
+  var groups = {};
+
+  // The sidebar is built from the sections, so it cannot drift from the page.
+  sections.forEach(function (section) {
+    var group = section.dataset.group || 'More';
+    if (!groups[group]) {
+      var head = document.createElement('div');
+      head.className = 'group';
+      head.textContent = group;
+      nav.appendChild(head);
+      groups[group] = true;
+    }
+    var link = document.createElement('a');
+    link.href = '#' + section.id;
+    link.textContent = section.dataset.title;
+    link.dataset.id = section.id;
+    nav.appendChild(link);
+  });
+
+  var links = Array.prototype.slice.call(nav.querySelectorAll('a'));
+  var byId = {};
+  links.forEach(function (link) { byId[link.dataset.id] = link; });
+
+  function activate(id) {
+    links.forEach(function (link) { link.classList.toggle('active', link.dataset.id === id); });
+  }
+
+  // The section in view: the last one whose top is above the middle of the viewport.
+  function sync() {
+    var current = sections[0] && sections[0].id;
+    sections.forEach(function (section) {
+      if (section.getBoundingClientRect().top < window.innerHeight * 0.35) current = section.id;
+    });
+    if (current) activate(current);
+  }
+  document.addEventListener('scroll', sync, { passive: true });
+  window.addEventListener('hashchange', function () { activate(location.hash.slice(1)); });
+  sync();
+
+  // Fuzzy search: a query matches a section when its letters appear in order in the title or the text,
+  // early and together scoring higher. Titles win over body text.
+  function score(needle, haystack) {
+    var i = 0, streak = 0, points = 0;
+    for (var j = 0; j < haystack.length && i < needle.length; j++) {
+      if (haystack[j] === needle[i]) {
+        i++;
+        streak++;
+        points += 2 + streak;
+      } else {
+        streak = 0;
+      }
+    }
+    return i === needle.length ? points : -1;
+  }
+
+  function plain(section) {
+    // The readable text of a section, block by block, without the number badge or the pictures: a search result
+    // that starts with "07the editor" reads like a bug.
+    var clone = section.cloneNode(true);
+    Array.prototype.forEach.call(clone.querySelectorAll('.num, figure, pre'), function (node) { node.remove(); });
+    return Array.prototype.map.call(clone.querySelectorAll('h2, h3, p, li, td'), function (node) {
+      return (node.textContent || '').trim();
+    }).filter(Boolean).join(' · ').replace(/\s+/g, ' ').toLowerCase();
+  }
+
+  var index = sections.map(function (section) {
+    return { id: section.id, title: section.dataset.title, text: plain(section) };
+  });
+
+  function search(query) {
+    var q = query.trim().toLowerCase();
+    if (!q) return [];
+    return index
+      .map(function (entry) {
+        var inTitle = score(q, entry.title.toLowerCase());
+        var inText = score(q, entry.text);
+        var best = Math.max(inTitle * 3, inText);
+        return best < 0 ? null : { entry: entry, score: best };
+      })
+      .filter(Boolean)
+      .sort(function (a, b) { return b.score - a.score; })
+      .slice(0, 8);
+  }
+
+  var selected = -1;
+  function renderResults(items) {
+    results.innerHTML = '';
+    selected = -1;
+    if (!input.value.trim()) { results.hidden = true; return; }
+    results.hidden = false;
+    if (!items.length) {
+      var none = document.createElement('li');
+      none.className = 'none';
+      none.textContent = 'Nothing matches “' + input.value.trim() + '”.';
+      results.appendChild(none);
+      return;
+    }
+    items.forEach(function (item, index) {
+      var li = document.createElement('li');
+      var button = document.createElement('button');
+      button.type = 'button';
+      var at = item.entry.text.indexOf(input.value.trim().toLowerCase());
+      var from = at > 30 ? at - 30 : 0;
+      var snippet = (from > 0 ? '…' : '') + item.entry.text.slice(from, from + 90) + '…';
+      button.innerHTML = item.entry.title + '<small>' + snippet + '</small>';
+      button.addEventListener('click', function () { go(item.entry.id); });
+      button.addEventListener('mousemove', function () { select(index); });
+      li.appendChild(button);
+      results.appendChild(li);
+    });
+  }
+
+  function select(index) {
+    selected = index;
+    Array.prototype.forEach.call(results.querySelectorAll('button'), function (button, i) {
+      button.setAttribute('aria-selected', i === index ? 'true' : 'false');
+    });
+  }
+
+  function go(id) {
+    var section = document.getElementById(id);
+    if (!section) return;
+    input.value = '';
+    results.hidden = true;
+    section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    history.replaceState(null, '', '#' + id);
+    activate(id);
+  }
+
+  input.addEventListener('input', function () { renderResults(search(input.value)); });
+  input.addEventListener('keydown', function (event) {
+    var items = results.querySelectorAll('button');
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      if (!items.length) return;
+      event.preventDefault();
+      var next = event.key === 'ArrowDown' ? selected + 1 : selected - 1;
+      select((next + items.length) % items.length);
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      var chosen = selected >= 0 ? items[selected] : items[0];
+      if (chosen) chosen.click();
+    } else if (event.key === 'Escape') {
+      input.value = '';
+      results.hidden = true;
+      input.blur();
+    }
+  });
+  document.addEventListener('keydown', function (event) {
+    if (event.key === '/' && document.activeElement !== input) {
+      event.preventDefault();
+      input.focus();
+    }
+  });
+  document.addEventListener('click', function (event) {
+    if (!results.hidden && !results.contains(event.target) && event.target !== input) results.hidden = true;
+  });
+})();
+</script>
+</body>
+</html>

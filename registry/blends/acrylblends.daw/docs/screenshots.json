@@ -1,0 +1,40 @@
+{
+  "screens": [
+    {
+      "file": "screenshot.png",
+      "caption": "The studio on a real project: a pad and a drum loop on two lanes, the transport, the tempo, the loop and the mixer a key away"
+    },
+    {
+      "file": "home.png",
+      "caption": "The home page: describe a song, or start from an example; the recent tracks and projects beside it"
+    },
+    {
+      "file": "create.png",
+      "caption": "Create: pick an engine, a description or your own lyrics, a length and takes — the session fills as the engine works"
+    },
+    {
+      "file": "library.png",
+      "caption": "The library: every track, generated or uploaded, filtered by engine, stems, MIDI, notes, collection or date"
+    },
+    {
+      "file": "editor.png",
+      "caption": "The editor: clips you can drag, trim, cut and erase, stems as lanes, warp to the project tempo, the AI arranger writing a part"
+    },
+    {
+      "file": "mixer.png",
+      "caption": "The mixer: a channel strip and a master with EQ, compressor, filter, drive, chorus, delay, reverb and bitcrush"
+    },
+    {
+      "file": "models.png",
+      "caption": "Models and settings: each engine's parts and sizes, downloaded here and never from a cloud"
+    },
+    {
+      "file": "agent.png",
+      "caption": "The agent beside the app: it asks the engine what exists through daw_status, daw_projects, daw_tracks and daw_jobs, and creates arrangements with daw_create_project"
+    },
+    {
+      "file": "docs.png",
+      "caption": "The documentation, served by the app at /docs: twelve sections with a fuzzy search over all of them"
+    }
+  ]
+}

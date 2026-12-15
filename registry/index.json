@@ -230,6 +230,18 @@
       "origin": "official"
     },
     {
+      "id": "acrylblends.daw",
+      "name": "ACRYLDAW",
+      "kind": "Blueprint",
+      "version": "0.1.0",
+      "path": "blends/acrylblends.daw",
+      "license": "MIT",
+      "category": "media",
+      "description": "An agent-driven music studio: generate songs locally, arrange them on a timeline, mix, score, and let an agent run the whole session — the blend, not the desktop app.",
+      "runtime": "acrylblends",
+      "origin": "official"
+    },
+    {
       "id": "acrylblends.decentralized-federary",
       "name": "Federary Network",
       "kind": "Blueprint",
