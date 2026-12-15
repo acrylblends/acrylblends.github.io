@@ -91,9 +91,13 @@ function prefixBootstrap(prefix: string): string {
   return `<base href="${prefix}/">
 <script>(function(){
   var PREFIX = ${JSON.stringify(prefix)}
+  // The frame's own routes stay at the root: its state, the agent panel's socket, the door and the task list are
+  // the host's, not the studio's engine, and a WebSocket cannot be proxied by fetch.
+  var HOST = ['/api/state/', '/api/agent-panel/', '/api/acryl-door/', '/api/tasks', '/api/extensions']
   function rebase(value){
     if (typeof value !== 'string' || value.charAt(0) !== '/') return value
     if (value === PREFIX || value.indexOf(PREFIX + '/') === 0) return value
+    for (var i = 0; i < HOST.length; i++) if (value.indexOf(HOST[i]) === 0) return value
     return PREFIX + value
   }
   var baseFetch = window.fetch

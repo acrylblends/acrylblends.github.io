@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/logo/acryldaw-logo-512.png" width="140" alt="ACRYLDAW"></p>
+
 # ACRYLDAW
 
 **The studio an agent can play.**
