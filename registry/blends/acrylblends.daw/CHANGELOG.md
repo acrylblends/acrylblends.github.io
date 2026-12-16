@@ -4,6 +4,7 @@ Every step ships on its own: a version, a tag, a registry entry, a line here. Fe
 
 ## 0.9.x — the harmony engine and the library safety net
 
+- **0.11.0** — The pre-Blend Electron wrapper (`desktop/`) is removed: the ACRYL frame's `npm run desktop` is the desktop build. `scripts/console.sh` reads the version from the root `package.json`; docs gain a Desktop section.
 - **0.10.5** — Volume automation: an Automation toggle in the editor adds a strip under each lane (click adds a point, drag moves it, double-click removes); linear ramps in the engine (playback + render) and straight steps at section boundaries. Verified: automation value 0 on all lanes makes the export silent.
 - **0.10.4** — Ripple edit: a Ripple toggle in the editor toolbar; deleting a clip shifts the later clips on that lane left by its length (the project remembers the setting).
 - **0.10.3** — Copy and paste: Ctrl+C takes the selected clip, Ctrl+V puts a copy at the playhead (bar-snapped), on the selected lane or the clip's own. Also replaced `structuredClone` of reactive store objects with JSON copies in preset saving and section duplication, so they can't fail on Vue proxies.

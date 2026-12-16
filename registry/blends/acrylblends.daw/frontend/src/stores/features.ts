@@ -5,7 +5,7 @@ import type { Features } from '../api/system'
 /** A part the desktop installer lets a user leave out; the app asks for one by these ids. */
 export type FeatureId = 'yue2' | 'demucs' | 'aceBase' | 'stableAudio' | 'aceMusic'
 
-/** The desktop app's bridge (desktop/src/preload.js); absent in a browser on a source install. */
+/** The bridge an older desktop build injected (it let the installer add or remove parts); absent in the ACRYL frame and in a browser. */
 interface DesktopBridge {
   addFeatures?: (ids: string[]) => Promise<void>
   /** What the desktop app installed; `aceMusicOffered` is false where its installer has no ACE Music (Linux, Intel Macs). */

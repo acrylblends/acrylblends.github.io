@@ -171,12 +171,15 @@ npm run dev</code></pre>
       <p>The studio also needs the engine; it starts it by itself when <code>backend/.venv</code> exists. To make it:</p>
       <pre><code>backend/run.sh     # creates backend/.venv, installs the requirements, listens on 127.0.0.1:9123</code></pre>
       <p>The app finds the engine at <code>ACRYLDAW_API</code> (default <code>http://127.0.0.1:9123</code>). If it is not there, the interface still opens and says so — everything except generating and the project library works.</p>
+      <h3>Desktop</h3>
+      <p><code>npm run desktop</code> opens the same studio in an <b>ACRYL desktop window</b> (the frame's Electron shell, <code>@acryldev/desktop-shell</code>); its menu and windows can be driven by the agent through the door (<code>acryl window list</code>, <code>acryl menu list</code>). No separate Electron app ships in this repository: the pre-Blend wrapper that did was removed in 0.11.0, because the frame provides the shell.</p>
       <h3>Development</h3>
       <table>
         <tr><th>Command</th><th>Does</th></tr>
         <tr><td><code>npm run dev</code></td><td>The app inside the ACRYL frame at <code>/app</code>: chat panel, Settings, plugins.</td></tr>
         <tr><td><code>npm start</code></td><td>The app on its own server at the root.</td></tr>
         <tr><td><code>npm test</code></td><td><code>node:test</code>: the studio row, the SPA routes against the Vue router, the engine proxy, the agent's tools.</td></tr>
+        <tr><td><code>npm run desktop</code></td><td>The app in an ACRYL desktop window (the frame's Electron shell).</td></tr>
         <tr><td><code>npm run check</code></td><td><code>tsc --noEmit</code>.</td></tr>
         <tr><td><code>cd frontend &amp;&amp; npm run build</code></td><td>Rebuild the interface into <code>frontend/dist</code>.</td></tr>
       </table>

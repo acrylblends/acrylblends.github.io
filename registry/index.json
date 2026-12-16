@@ -245,7 +245,7 @@
       "id": "acrylblends.daw",
       "name": "ACRYLDAW",
       "kind": "Blueprint",
-      "version": "0.10.5",
+      "version": "0.11.0",
       "path": "blends/acrylblends.daw",
       "license": "MIT",
       "category": "media",
