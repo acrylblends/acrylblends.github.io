@@ -297,6 +297,7 @@ function shell(base: string): string {
   <button id="stop-prog" type="button" data-primary>Stop</button>
   <label class="ctl">style <select id="style"></select></label>
   <label class="ctl"><input id="loop" type="checkbox"> loop</label>
+  <label class="ctl adv"><input id="walking" type="checkbox"> walking bass</label>
   <button id="transport-more" type="button" aria-expanded="false">More</button>
   <label class="ctl"><input id="metronome" type="checkbox"> metronome</label>
   <label class="ctl">BPM <input id="bpm" type="number" min="40" max="200" step="1" value="100"></label>
@@ -367,7 +368,7 @@ export function apply(ctx: Context): void {
     })
     .get(`${PAGE}/:file`, async (c) => {
       const file = c.req.param('file') ?? ''
-      const allowed = new Set(['app.js', 'app.css', 'roll.js', 'moods.js', 'arrange.js', 'patterns.js', 'hooks.js', 'piano.js', 'session.js', 'voicings.js', 'reharmonize.js', 'harmonize.js', 'tour.js', 'tracks.js', 'instruments.js'])
+      const allowed = new Set(['app.js', 'app.css', 'roll.js', 'moods.js', 'arrange.js', 'patterns.js', 'hooks.js', 'piano.js', 'session.js', 'voicings.js', 'reharmonize.js', 'harmonize.js', 'tour.js', 'tracks.js', 'instruments.js', 'walking.js'])
       if (!allowed.has(file)) return c.json({ error: 'no such file' }, 404)
       const type = file.endsWith('.css') ? 'text/css' : 'text/javascript'
       return c.body(await asset(file), 200, { 'content-type': `${type}; charset=utf-8`, 'cache-control': 'no-store' })

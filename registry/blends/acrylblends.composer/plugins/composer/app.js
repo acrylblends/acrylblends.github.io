@@ -13,6 +13,7 @@ import { harmonize } from './harmonize.js'
 import { TOUR } from './tour.js'
 import { defaultTracks, effectiveGain, setGain, toggleMute } from './tracks.js'
 import { INSTRUMENTS, instrumentOf } from './instruments.js'
+import { walkingBass } from './walking.js'
 
 const BASE = window.__BASE__ ?? ''
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
@@ -20,7 +21,7 @@ const nameOf = (n) => NAMES[(((n - 1) % 12) + 12) % 12]
 const $ = (id) => document.getElementById(id)
 
 const state = { root: 1, mode: 'major', scaleId: 'major:0', sevenths: true, progression: [], tempo: 100, transpose: 0, bpm: 100, loop: false, metronome: false, key: null, picking: false, picked: [], bass: false, melody: [], recording: false, style: 'block',
-  signature: '4/4', countIn: true, loopRange: false, loopFrom: 1, loopTo: 4,
+  signature: '4/4', countIn: true, loopRange: false, loopFrom: 1, loopTo: 4, walking: false,
   mix: { chords: 1, bass: 1, drums: 1, melody: 1 }, tracks: defaultTracks(), selected: null }
 
 /** The falling-note roll: what is playing, when it started, and how long it lasts. */
@@ -553,6 +554,13 @@ function startBacking(loop) {
   backing = setInterval(() => {
     while (next < context.currentTime + 0.5) {
       const numbers = played[index] ?? []
+      if (state.walking) {
+        const line = walkingBass(played.map((chord) => ({ root: chord[0], numbers: chord })))
+        const bar = line[index % line.length]
+        for (let b = 0; b < 4; b++) {
+          if (bar) voice(context, midiOf(bar.notes[b]) - 12 + state.transpose, next + b * beat, beat * 0.95, 0.14 * bassGain, bassInstrument)
+        }
+      }
       const label = `${numbers.map(nameOf).join(' ')} · ${numbers.join(' ')}`
       const following = played[index + 1] ?? played[0] ?? []
       const when = Math.max(0, (next - context.currentTime) * 1000)
@@ -563,7 +571,7 @@ function startBacking(loop) {
         for (const n of numbers) voice(context, midiOf(n) + state.transpose, next, bar * 0.9, 0.1 * chordGain, chordInstrument)
         const bassGain = effectiveGain(state.tracks.find((t) => t.id === 'bass'))
         const bassInstrument = instrumentOf(state.tracks.find((t) => t.id === 'bass')?.instrument).id
-        if (state.bass && numbers.length > 0) voice(context, midiOf(numbers[0]) - 12 + state.transpose, next, bar * 0.9, 0.14 * bassGain, bassInstrument)
+        if (!state.walking && state.bass && numbers.length > 0) voice(context, midiOf(numbers[0]) - 12 + state.transpose, next, bar * 0.9, 0.14 * bassGain, bassInstrument)
       } else {
         const events = barEvents(style, barNumber)
         const at = (offset) => next + offset * beat
@@ -571,7 +579,7 @@ function startBacking(loop) {
         for (const offset of events.kick) drumHit(context, 'kick', at(offset), 0.5 * drumGain)
         for (const offset of events.snare) drumHit(context, 'snare', at(offset), 0.5 * drumGain)
         for (const offset of events.hat) drumHit(context, 'hat', at(offset), 0.6 * drumGain)
-        for (const note of events.bass) {
+        for (const note of state.walking ? [] : events.bass) {
           if (numbers.length === 0) continue
           voice(context, midiOf(numbers[0]) - 12 + note.interval + state.transpose, at(note.beat), note.length * beat, 0.14 * bassGain, bassInstrument)
         }
@@ -906,6 +914,10 @@ function wire() {
   }
   setCompact(true)
   more.addEventListener('click', () => setCompact(!transport.classList.contains('compact')))
+
+  $('walking').addEventListener('change', (event) => {
+    state.walking = event.target.checked
+  })
 
   $('tracks').addEventListener('change', (event) => {
     const target = event.target
