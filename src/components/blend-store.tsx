@@ -42,8 +42,6 @@ const railItem = (active: boolean) =>
     active ? "bg-muted font-medium text-foreground" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
   }`;
 
-const commandFor = (entry: RegistryEntry) => `npm create @acryldev/blends my-app -- --from ${entry.id}`;
-
 /** The store on /blends: origin pills and search on top, categories on the left, the cards on the right. */
 export function BlendsStore() {
   const [params, setParams] = useSearchParams();
@@ -168,7 +166,7 @@ function StoreCard({ item, onCategory }: { item: Placed<RegistryEntry>; onCatego
           : <span className="rounded bg-muted px-2 py-1 text-foreground/85">{label}</span>}
         <span className="font-mono text-muted-foreground">{entry.version}</span>
       </div>
-      <CommandCopy command={commandFor(entry)}/>
+      <CommandCopy id={entry.id}/>
       <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-1">
         <Link to={detail} className="inline-flex items-center gap-1.5 text-sm font-semibold hover:text-accent-foreground">View <ArrowRight size={15} aria-hidden="true"/></Link>
         {href && <a href={href} target="_blank" rel="noreferrer" className="inline-flex h-9 items-center justify-center rounded-lg bg-primary px-3.5 text-sm font-semibold text-primary-foreground hover:opacity-85">Run on WebBoxes.ai</a>}
@@ -183,7 +181,8 @@ function StoreOriginBadge({ origin }: { origin: RegistryEntry["origin"] }) {
     : <span className="shrink-0 rounded-full border border-border bg-muted px-2.5 py-1 text-xs font-semibold text-foreground">Community</span>;
 }
 
-function CommandCopy({ command }: { command: string }) {
+function CommandCopy({ id }: { id: string }) {
+  const command = `npm create @acryldev/blends my-app -- --from ${id}`;
   const [copied, setCopied] = useState(false);
   const copy = async () => {
     try {
@@ -195,7 +194,10 @@ function CommandCopy({ command }: { command: string }) {
     }
   };
   return <div className="flex min-w-0 items-center gap-1 rounded-md border border-code-border bg-code py-1 pl-2.5 pr-1">
-    <code title={command} className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap font-mono text-[11px] leading-5 text-code-foreground">{command}</code>
+    <code title={command} className="min-w-0 flex-1 py-0.5 font-mono text-[11px] leading-5 text-code-foreground">
+      <span className="block whitespace-nowrap">npm create @acryldev/blends my-app --</span>
+      <span className="block break-words">--from {id}</span>
+    </code>
     <button type="button" onClick={() => void copy()} aria-label={copied ? "Copied" : `Copy command for ${command}`} title="Copy command" className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-sm text-code-muted hover:bg-code-border hover:text-code-foreground">
       {copied ? <Check size={13} aria-hidden="true"/> : <Copy size={13} aria-hidden="true"/>}
     </button>
