@@ -18,6 +18,7 @@ import { normalizeToLufs } from '../../utils/loudness'
 import { makeZip } from '../../utils/zip'
 import { projectToMidi } from '../../utils/projectMidi'
 import { timeStretchBuffer } from '../../audio/timeStretchEngine'
+import { quantizeNotes } from '../../audio/quantize'
 import { getCachedWarp, putCachedWarp } from '../../utils/warpCache'
 import { TRACK_COLORS } from '../../utils/trackColors'
 import { detectBpm } from '../../audio/bpmDetector'
@@ -1256,6 +1257,22 @@ async function stretchAll(): Promise<void> {
   for (const clip of store.project.lanes.flatMap((lane) => lane.clips)) await ensureStretched(clip)
 }
 
+/** Snaps the selected MIDI clip's notes to the grid: the shared tool for the Q key and the agent's daw_quantize. */
+function quantizeSelected(): boolean {
+  const id = store.selectedClipId
+  if (!id) return false
+  for (const lane of store.project.lanes) {
+    const clip = lane.clips.find((c) => c.id === id)
+    if (!clip) continue
+    if (clip.type !== 'midi' || !clip.notes?.length) return false
+    const step = ((60 / (store.project.bpm || 120)) * 4) / 16
+    clip.notes = quantizeNotes(clip.notes, step)
+    store.snapshot()
+    return true
+  }
+  return false
+}
+
 function onKeydown(e: KeyboardEvent) {
   // A modal dialog (help, library picker) owns the keyboard while it is open.
   if (document.querySelector('[aria-modal="true"]')) return
@@ -1348,6 +1365,11 @@ function onKeydown(e: KeyboardEvent) {
         }
       }
     }
+    return
+  }
+  // Quantize the selected MIDI clip to the grid (sixteenth notes of the project's tempo).
+  if (!e.ctrlKey && !e.metaKey && !e.altKey && e.code === 'KeyQ') {
+    if (quantizeSelected()) e.preventDefault()
     return
   }
   if (!e.ctrlKey && !e.metaKey && (e.code === 'KeyS' || e.key.toLowerCase() === 's' || e.key.toLowerCase() === 'ы')) {

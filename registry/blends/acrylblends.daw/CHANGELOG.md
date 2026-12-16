@@ -4,6 +4,7 @@ Every step ships on its own: a version, a tag, a registry entry, a line here. Fe
 
 ## 0.9.x — the harmony engine and the library safety net
 
+- **0.10.1** — Quantize: Q snaps the selected MIDI clip's notes to sixteenth notes (start to the nearest step, length to whole steps; the pure function takes a strength 0–1).
 - **0.10.0** — Sketches are scale-aware: `daw_sketch` takes a `scale` id from the harmony engine, returns the scale and a chord symbol per bar (`Dm7 · Am7b5 · Fmaj7 · C`); the chord and melody notes come from the engine's scales.
 - **0.9.15** — Warp cache: stretched clip buffers are kept in IndexedDB keyed by source + original BPM + project BPM, so a reopened project warps instantly.
 - **0.9.14** — Editor diagnostics drawer: audio context state, sample rate and base latency, project counts (lanes, clips, MIDI notes, sections, duration) and the last render's time.
