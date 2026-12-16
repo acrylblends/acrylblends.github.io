@@ -561,6 +561,34 @@ async function addLibraryTrack(track: { id: number; title: string; audio_url: st
 interface TheoryBar { bar: number; startSec: number; endSec: number; numbers: number[]; symbol: string | null; roman: string | null }
 interface TheoryKey { root: number; name: string; mode: string; score: number }
 const theoryOpen = ref(false)
+
+// ---- diagnostics: what the project holds and what the audio thread is doing ----
+const diagOpen = ref(false)
+const lastRender = ref<{ ms: number; format: string; at: number } | null>(null)
+const diag = computed(() => {
+  const ctx = getSharedAudioCtx()
+  const lanes = store.project.lanes
+  let clips = 0
+  let midiNotes = 0
+  for (const lane of lanes) {
+    for (const clip of lane.clips) {
+      clips += 1
+      if (clip.type === 'midi') midiNotes += clip.notes?.length ?? 0
+    }
+  }
+  return {
+    sampleRate: ctx.sampleRate,
+    baseLatencyMs: Math.round((ctx.baseLatency || 0) * 1000),
+    state: ctx.state,
+    lanes: lanes.length,
+    clips,
+    midiNotes,
+    seconds: Math.round(store.totalDuration * 10) / 10,
+    bpm: store.project.bpm,
+    sections: store.project.sections?.length ?? 0,
+    lastRender: lastRender.value,
+  }
+})
 const theory = ref<{ key: TheoryKey | null; bars: TheoryBar[]; notes: number; bpm: number } | null>(null)
 const theoryLoading = ref(false)
 const theoryError = ref('')
@@ -922,7 +950,9 @@ async function doExport(): Promise<void> {
       exportedOk.value = true
       return
     }
+    const renderStarted = performance.now()
     const raw = await engine.render(store.project, buffers.value, store.totalDuration)
+    lastRender.value = { ms: Math.round(performance.now() - renderStarted), format: fmt, at: Date.now() }
     const rendered = exportLoudness.value === 'off'
       ? raw
       : normalizeToLufs(raw, exportLoudness.value === 'streaming' ? -14 : -9).buffer
@@ -1650,6 +1680,7 @@ onBeforeRouteLeave((_to, _from, next) => {
           :aria-pressed="theoryOpen"
           @click="toggleTheory"
         >{{ t('editor.theory') }}</button>
+        <button type="button" class="tg" :aria-pressed="diagOpen" @click="diagOpen = !diagOpen">{{ t('editor.diagnostics') }}</button>
 
         <div class="ml-auto flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
           <!-- Stereo Master Meter -->
@@ -2027,6 +2058,28 @@ onBeforeRouteLeave((_to, _from, next) => {
     <EditorHotkeysModal :show="showHotkeys" @close="showHotkeys = false" />
     <AiArrangerGuide :open="showArrangerGuide" @close="showArrangerGuide = false" />
 
+    <!-- Diagnostics: what the project holds, and what the audio thread is doing -->
+    <aside
+      v-if="diagOpen"
+      class="fixed bottom-4 right-4 top-24 z-40 flex w-72 flex-col overflow-hidden rounded-lg border border-border bg-panel shadow-xl"
+      role="dialog" :aria-label="t('editor.diagnostics')"
+    >
+      <div class="flex items-center justify-between border-b border-border px-3 py-2">
+        <span class="text-xs font-semibold uppercase tracking-wide text-text-dim">{{ t('editor.diagnostics') }}</span>
+        <button type="button" class="rounded px-1.5 text-sm text-text-dim hover:text-text" :aria-label="t('common.close')" @click="diagOpen = false">✕</button>
+      </div>
+      <dl class="min-h-0 flex-1 space-y-1 overflow-y-auto px-3 py-2 text-xs">
+        <div class="flex justify-between gap-2"><dt class="text-text-dim">{{ t('editor.diagState') }}</dt><dd class="font-mono text-text">{{ diag.state }}</dd></div>
+        <div class="flex justify-between gap-2"><dt class="text-text-dim">{{ t('editor.diagRate') }}</dt><dd class="font-mono text-text">{{ diag.sampleRate }} Hz</dd></div>
+        <div class="flex justify-between gap-2"><dt class="text-text-dim">{{ t('editor.diagLatency') }}</dt><dd class="font-mono text-text">{{ diag.baseLatencyMs }} ms</dd></div>
+        <div class="flex justify-between gap-2"><dt class="text-text-dim">{{ t('editor.diagLanes') }}</dt><dd class="font-mono text-text">{{ diag.lanes }}</dd></div>
+        <div class="flex justify-between gap-2"><dt class="text-text-dim">{{ t('editor.diagClips') }}</dt><dd class="font-mono text-text">{{ diag.clips }}</dd></div>
+        <div class="flex justify-between gap-2"><dt class="text-text-dim">{{ t('editor.diagNotes') }}</dt><dd class="font-mono text-text">{{ diag.midiNotes }}</dd></div>
+        <div class="flex justify-between gap-2"><dt class="text-text-dim">{{ t('editor.diagSections') }}</dt><dd class="font-mono text-text">{{ diag.sections }}</dd></div>
+        <div class="flex justify-between gap-2"><dt class="text-text-dim">{{ t('editor.diagDuration') }}</dt><dd class="font-mono text-text">{{ diag.seconds }} s</dd></div>
+        <div v-if="diag.lastRender" class="flex justify-between gap-2"><dt class="text-text-dim">{{ t('editor.diagLastRender') }}</dt><dd class="font-mono text-text">{{ diag.lastRender.ms }} ms · {{ diag.lastRender.format }}</dd></div>
+      </dl>
+    </aside>
     <!-- The theory drawer: the key and the chord of each bar, from the project's own notes -->
     <aside
       v-if="theoryOpen"
