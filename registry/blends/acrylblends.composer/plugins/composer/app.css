@@ -1100,3 +1100,37 @@ body.focus #focus {
   border-color: var(--accent);
   color: var(--accent);
 }
+
+/* The context bar: the key, the mode, the style and the tempo above every screen. */
+.context-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  margin-bottom: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  position: sticky;
+  top: 0;
+  z-index: 5;
+}
+.context-bar label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.context-bar select {
+  height: 26px;
+}
+.context-rest {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 12px;
+}
+.context-rest strong {
+  color: var(--fg);
+  font-weight: 600;
+}
