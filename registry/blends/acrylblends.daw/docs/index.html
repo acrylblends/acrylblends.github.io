@@ -359,8 +359,8 @@ npm run dev</code></pre>
         <tr><th>Row</th><th>Owns</th></tr>
         <tr><td><code>daw-backend</code></td><td>Probes the engine, starts it from <code>backend/.venv</code>, stops it with the app.</td></tr>
         <tr><td><code>daw</code></td><td>The built interface at its routes and assets, <code>/docs</code>, and <code>/api/*</code> forwarded to the engine.</td></tr>
-        <tr><td><code>daw-tools</code></td><td>The eight tools above.</td></tr>
-        <tr><td><code>daw-tools</code></td><td>The eleven tools the frame's chat calls.</td></tr>
+        <tr><td><code>daw-tools</code></td><td>The twenty-two tools the frame's chat calls.</td></tr>
+        <tr><td><code>harmony</code></td><td>The music-theory service (scales, chords, keys, Roman numerals) at <code>/api/harmony</code>.</td></tr>
         <tr><td><code>sandbox</code> · <code>extensions</code> · <code>plugin-share</code></td><td>The sandbox an installed plugin runs in, the plugins, sharing.</td></tr>
         <tr><td><code>routes</code> · <code>acryl-node-server</code> · <code>acryl-door</code> · <code>home</code> · <code>router</code></td><td>The app's own pages, the server, the door, home widgets, routing.</td></tr>
       </table>
@@ -368,6 +368,7 @@ npm run dev</code></pre>
   daw/           the interface, the /api bridge, /docs
   daw-backend/   the engine's process
   daw-tools/     the agent's tools
+  harmony/       the music-theory engine, /api/harmony
   ...
 frontend/        the Vue app; `npm run build` writes dist/
 backend/         the Python engine (projects, tracks, queue, models)</code></pre>

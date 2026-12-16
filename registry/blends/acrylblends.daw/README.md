@@ -93,7 +93,7 @@ The home page opens on three templates — Lo-fi, Cinematic, Club — that are o
 
 A new project the agent creates opens with two lanes, a master and a tempo, so it is a real arrangement and not a blank page.
 
-Nineteen tools, from reading the engine to pressing Play on the open page:
+Twenty-two tools, from reading the engine to pressing Play on the open page:
 
 - `daw_status`, `daw_projects`, `daw_project`, `daw_create_project`, `daw_rename_project`, `daw_tracks`, `daw_jobs`, `daw_generate`
 - `daw_sketch`, `daw_set_tempo`, `daw_open_editor`
@@ -109,7 +109,8 @@ See the docs portal's **Milestones** page, `specs/ROADMAP.md` and `specs/OPEN.md
 | --- | --- |
 | `daw-backend` | Starts the Python engine when it is not answering, stops it with the app. |
 | `daw` | Serves the built interface, `/docs`, and `/api/*` forwarded to the engine. |
-| `daw-tools` | The studio's eleven tools for the frame's chat (DSH `defineTool`). |
+| `daw-tools` | The studio's twenty-two tools for the frame's chat (DSH `defineTool`). |
+| `harmony` | The music-theory service (scales, chords, keys, Roman numerals) at `/api/harmony`. |
 | `sandbox`, `extensions`, `plugin-share` | The sandbox installed plugins run in, the plugins themselves, sharing. |
 | `routes`, `acryl-node-server`, `acryl-door`, `home`, `router` | The app's own pages, the server, the door, home widgets, routing. |
 
