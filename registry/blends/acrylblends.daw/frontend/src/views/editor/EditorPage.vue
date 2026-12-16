@@ -17,6 +17,7 @@ import { parseMidiBytes } from '../../audio/miniMidiPlayer'
 import { saveUserTemplate } from '../../utils/userTemplates'
 import { normalizeToLufs } from '../../utils/loudness'
 import { makeZip } from '../../utils/zip'
+import { renderSignature } from '../../utils/renderCache'
 import { projectToMidi } from '../../utils/projectMidi'
 import { timeStretchBuffer } from '../../audio/timeStretchEngine'
 import { quantizeNotes } from '../../audio/quantize'
@@ -583,13 +584,16 @@ function saveAsTemplate(): void {
   if (templateSavedTimer !== null) clearTimeout(templateSavedTimer)
   templateSavedTimer = setTimeout(() => { templateSaved.value = '' }, 5000)
 }
+watch(() => store.projectId, () => { lastRenderCache = null })
 function onSetAutomation(laneId: string, points: AutomationPoint[]): void {
   const lane = store.project.lanes.find((l) => l.id === laneId)
   if (!lane) return
   lane.automation = points.length > 0 ? points : undefined
   store.snapshot()
 }
-const lastRender = ref<{ ms: number; format: string; at: number } | null>(null)
+const lastRender = ref<{ ms: number; format: string; at: number; reused?: boolean } | null>(null)
+/** The last offline render, kept for the next export when nothing changed. */
+let lastRenderCache: { signature: string; buffer: AudioBuffer } | null = null
 const diag = computed(() => {
   const ctx = getSharedAudioCtx()
   const lanes = store.project.lanes
@@ -980,9 +984,20 @@ async function doExport(): Promise<void> {
       exportedOk.value = true
       return
     }
-    const renderStarted = performance.now()
-    const raw = await engine.render(store.project, buffers.value, store.totalDuration)
-    lastRender.value = { ms: Math.round(performance.now() - renderStarted), format: fmt, at: Date.now() }
+    // The last render is kept with a signature of what made it: a second export of an unchanged project reuses it.
+    const signature = renderSignature(store.project)
+    let raw: AudioBuffer
+    let reused = false
+    if (lastRenderCache !== null && lastRenderCache.signature === signature) {
+      raw = lastRenderCache.buffer
+      reused = true
+    } else {
+      const renderStarted = performance.now()
+      raw = await engine.render(store.project, buffers.value, store.totalDuration)
+      lastRenderCache = { signature, buffer: raw }
+      lastRender.value = { ms: Math.round(performance.now() - renderStarted), format: fmt, at: Date.now(), reused: false }
+    }
+    if (reused) lastRender.value = { ms: 0, format: fmt, at: Date.now(), reused: true }
     const rendered = exportLoudness.value === 'off'
       ? raw
       : normalizeToLufs(raw, exportLoudness.value === 'streaming' ? -14 : -9).buffer
@@ -2220,7 +2235,7 @@ onBeforeRouteLeave((_to, _from, next) => {
         <div class="flex justify-between gap-2"><dt class="text-text-dim">{{ t('editor.diagNotes') }}</dt><dd class="font-mono text-text">{{ diag.midiNotes }}</dd></div>
         <div class="flex justify-between gap-2"><dt class="text-text-dim">{{ t('editor.diagSections') }}</dt><dd class="font-mono text-text">{{ diag.sections }}</dd></div>
         <div class="flex justify-between gap-2"><dt class="text-text-dim">{{ t('editor.diagDuration') }}</dt><dd class="font-mono text-text">{{ diag.seconds }} s</dd></div>
-        <div v-if="diag.lastRender" class="flex justify-between gap-2"><dt class="text-text-dim">{{ t('editor.diagLastRender') }}</dt><dd class="font-mono text-text">{{ diag.lastRender.ms }} ms · {{ diag.lastRender.format }}</dd></div>
+        <div v-if="diag.lastRender" class="flex justify-between gap-2"><dt class="text-text-dim">{{ t('editor.diagLastRender') }}</dt><dd class="font-mono text-text">{{ diag.lastRender.ms }} ms · {{ diag.lastRender.format }}{{ diag.lastRender.reused ? ' · ' + t('editor.diagReused') : '' }}</dd></div>
       </dl>
     </aside>
     <!-- The theory drawer: the key and the chord of each bar, from the project's own notes -->

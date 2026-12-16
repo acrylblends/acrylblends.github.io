@@ -68,7 +68,7 @@ A GPU is strongly recommended (CUDA or Apple Metal); the header shows what is fr
 * **Automation** — a strip under each lane: click to add volume points, drag to shape the curve; the engine ramps the gain in playback and export.
 * **Non-blocking export** — the WAV/MP3 encode yields between slices, so the page stays responsive while a long mix writes.
 * **Warp cache** — a stretched clip is computed once and kept in IndexedDB, so reopening a project plays warped audio at once.
-* **Diagnostics** — a drawer with the audio context state, sample rate, base latency, lanes, clips, notes, sections and the last render time.
+* **Diagnostics** — a drawer with the audio context state, sample rate, base latency, lanes, clips, notes, sections and the last render time; an unchanged project's repeat export reuses the last render (shown as *reused*).
 * **Theory** — the editor reads the notes: the key, and the chord and Roman numeral of each bar (the harmony engine ACRYL Composer uses: scales, chords, keys, circle of fifths, `/api/harmony`).
 * **Models and settings** — what is installed, what is downloading, downloads and deletions, the assistant's model, the interface language, and the theme (System, Dark, Light).
 

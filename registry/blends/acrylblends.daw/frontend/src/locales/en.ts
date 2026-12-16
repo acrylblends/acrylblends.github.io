@@ -1301,6 +1301,7 @@ title: 'Trash and tags', text: 'Deleted tracks go to the library\'s trash and st
     diagSections: 'Sections',
     diagDuration: 'Duration',
     diagLastRender: 'Last render',
+    diagReused: 'reused',
     midiEmpty: 'That MIDI file has no notes in it.',
     theoryNoKey: 'Not enough notes to name a key.',
     library: 'Library',
