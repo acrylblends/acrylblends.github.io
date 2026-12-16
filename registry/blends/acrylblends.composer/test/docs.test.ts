@@ -19,6 +19,7 @@ const FEATURES: [string, string][] = [
   ['intervals', 'intervals.png'],
   ['voice-leading', 'voice-leading.png'],
   ['reharmonize', 'reharmonize.png'],
+  ['chart-analysis', 'analysis.png'],
   ['tour', 'tour.png'],
 ]
 

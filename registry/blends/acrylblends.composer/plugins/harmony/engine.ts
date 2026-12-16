@@ -440,7 +440,7 @@ function intervalsFromTokens(rest: string): number[] | null {
 // Keys: the chords of a scale, and the scales of a chord
 // ---------------------------------------------------------------------------------------------------------------
 
-const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'] as const
+const NOMEN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'] as const
 
 export interface DiatonicChord {
   readonly degree: number
@@ -506,6 +506,47 @@ export function chordsOf(root: N, id: string, options: StackOptions = {}): Diato
     })
   }
   return rows
+}
+
+/** What a chord symbol is, in a key: its notes, its family, its complexity and its roman numeral. */
+export interface Analysis {
+  readonly symbol: string
+  readonly root: N
+  readonly numbers: N[]
+  readonly family: string
+  readonly complexity: number
+  readonly roman: string
+  readonly inKey: boolean
+}
+
+const FAMILY_OF: Record<string, string> = {
+  '0,4,7,11': 'major seventh', '0,4,7': 'major', '0,4,7,10': 'dominant seventh', '0,3,7,11': 'minor major seventh',
+  '0,3,7,10': 'minor seventh', '0,3,7': 'minor', '0,3,6,10': 'half-diminished', '0,3,6,9': 'diminished seventh',
+  '0,3,6': 'diminished', '0,4,8': 'augmented', '0,5,7': 'sus4', '0,2,7': 'sus2', '0,4,8,10': 'augmented seventh',
+  '0,3,7,10,14': 'minor ninth', '0,4,7,11,14': 'major ninth', '0,4,7,10,14': 'dominant ninth',
+  '0,1,3,4,6,8,10': 'altered', '0,4,6,10': 'dominant flat five',
+}
+
+const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII']
+
+export function analyze(symbol: string, keyRoot: N = 1, keyMode: 'major' | 'minor' = 'major'): Analysis | null {
+  const chord = parseChord(symbol)
+  if (!chord) return null
+  const rel = chord.intervals.join(',')
+  const family = FAMILY_OF[rel] ?? (chord.intervals.length >= 5 ? 'extended' : `${chord.intervals.length}-note`)
+  const scale = keyMode === 'minor' ? [0, 2, 3, 5, 7, 8, 10] : [0, 2, 4, 5, 7, 9, 11]
+  const offset = mod(chord.root - keyRoot, 12)
+  const degree = scale.indexOf(offset)
+  const minorish = (chord.intervals[1] ?? 4) === 3
+  return {
+    symbol,
+    root: chord.root,
+    numbers: chord.numbers,
+    family,
+    complexity: chord.intervals.length,
+    roman: degree >= 0 ? (minorish ? NOMEN[degree].toLowerCase() : NOMEN[degree]) : 'non-diatonic',
+    inKey: degree >= 0,
+  }
 }
 
 export interface ScaleMatch {
