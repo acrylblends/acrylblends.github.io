@@ -1083,6 +1083,16 @@ function wire() {
     startBacking(true)
   })
 
+  $('chart-reharm').addEventListener('click', async () => {
+    if (state.chart === undefined || state.chart === null || state.chart.sections.length === 0) await readChart()
+    reharmonizeChart()
+  })
+  $('chart-reharmony').addEventListener('click', (event) => {
+    const button = event.target.closest('button[data-reharm]')
+    if (!button) return
+    auditionReharm(button.dataset.orig.split(',').map(Number), button.dataset.sub.split(',').map(Number))
+  })
+
   $('chart-go').addEventListener('click', () => readChart())
   $('chart-play').addEventListener('click', async () => {
     if (state.chart === undefined || state.chart === null) await readChart()
@@ -1447,6 +1457,47 @@ function renderRoadmap() {
       </div>`,
     )
     .join('')
+}
+
+/** Every bar of the chart with its substitutes: the original, then the alternatives, each heard in sequence. */
+function reharmonizeChart() {
+  const chart = state.chart
+  const host = $('chart-reharmony')
+  if (!chart || !host) return
+  const rows = []
+  for (const section of chart.sections) {
+    section.bars.forEach((bar, index) => {
+      for (const chord of bar.chords) rows.push({ where: `${section.label}${index + 1}`, numbers: chord.numbers, label: `${chord.symbol} ${chord.numbers.join(' ')}` })
+    })
+  }
+  host.innerHTML =
+    `<p class="muted small">${rows.length} bars · press a substitute to hear it after the original</p>` +
+    rows
+      .map((row, index) => {
+        const alternatives = substitutions(row.numbers)
+        const buttons = alternatives
+          .map(
+            (alt, at) => `<button type="button" data-reharm="${index}" data-alt="${at}" data-orig="${row.numbers.join(',')}" data-sub="${alt.numbers.join(',')}" title="${alt.why}">${alt.label}</button>`,
+          )
+          .join(' ')
+        return `<div class="hit"><span class="mono muted" style="width:2.4em">${row.where}</span>
+          <strong class="mono grow">${row.label}</strong> ${buttons}</div>`
+      })
+      .join('')
+}
+
+/** Original bar, then the substitute: the comparison the ear needs. */
+function auditionReharm(orig, sub) {
+  const context = actx()
+  const beat = beatSeconds(state.bpm, state.signature)
+  const bar = beat * 4
+  const t0 = context.currentTime + 0.05
+  const pluck = (numbers, at) => {
+    for (const n of numbers) voice(context, midiOf(n) + state.transpose, at, bar * 0.8, 0.22)
+    voice(context, midiOf(numbers[0]) - 12 + state.transpose, at, bar * 0.8, 0.3)
+  }
+  pluck(orig, t0)
+  pluck(sub, t0 + bar)
 }
 
 /** The chart text is the source of truth: an edit writes it back and reads the chart again. */
