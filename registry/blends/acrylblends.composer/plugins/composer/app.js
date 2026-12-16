@@ -16,6 +16,7 @@ import { INSTRUMENTS, instrumentOf } from './instruments.js'
 import { walkingBass } from './walking.js'
 import { CLAVES, clave, depth, euclidean, evenness, oddness, patternString } from './rhythm.js'
 import { explore } from './explorer.js'
+import { roadmap } from './roadmap.js'
 
 const BASE = window.__BASE__ ?? ''
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
@@ -1083,6 +1084,12 @@ function wire() {
     startBacking(true)
   })
 
+  $('chart-roadmap-go').addEventListener('click', async () => {
+    if (state.chart === undefined || state.chart === null || state.chart.sections.length === 0) await readChart()
+    // The form is for playing; the roadmap reads the chart as written, bar by bar.
+    renderChartRoadmap()
+  })
+
   $('chart-analyze').addEventListener('click', async () => {
     if (state.chart === undefined || state.chart === null || state.chart.sections.length === 0) await readChart()
     analyzeChart()
@@ -1462,6 +1469,37 @@ function renderRoadmap() {
       </div>`,
     )
     .join('')
+}
+
+/** The song as a roadmap: key areas, pivots between them, each bar's numeral in its own key and the names. */
+function renderChartRoadmap() {
+  const chart = state.chart
+  const host = $('chart-roadmap-view')
+  if (!chart || !host) return
+  const bars = []
+  let bar = 0
+  for (const section of chart.sections) {
+    for (const entry of section.bars) {
+      bar += 1
+      if (entry.chords.length > 0) bars.push({ bar, numbers: entry.chords[0].numbers, label: entry.chords[0].symbol })
+    }
+  }
+  if (bars.length === 0) {
+    host.innerHTML = '<p class="muted small">Read a chart first.</p>'
+    return
+  }
+  const plan = roadmap(bars)
+  const areaName = (area) => `${area.root} ${nameOf(area.root)} ${area.mode}`
+  host.innerHTML =
+    `<div class="hit"><span class="grow"><strong>Key areas</strong> ${plan.areas.map((a) => `${areaName(a)} <span class="muted small">bars ${a.from}–${a.to}</span>`).join(' → ')}</span></div>` +
+    plan.transitions
+      .map((t) => `<div class="hit"><span class="grow"><strong>Pivots</strong> ${areaName(t.from)} → ${areaName(t.to)}: <span class="mono">${t.pivots.join(' ')}</span></span></div>`)
+      .join('') +
+    plan.names
+      .filter((entry) => entry.names.length > 0)
+      .map((entry) => `<div class="hit"><span class="grow"><strong>Names</strong> ${entry.names.join(', ')} <span class="muted small">(${areaName(entry.area)})</span></span></div>`)
+      .join('') +
+    `<div class="hit"><span class="grow"><strong>Numerals</strong> ${plan.perBar.map((row) => `${row.bar}:${row.numeral}`).join(' · ')}</span></div>`
 }
 
 /** Every distinct symbol in the chart, analysed in the current key. */
