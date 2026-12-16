@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { SCALES, chordsOf, scaleById } from '../plugins/harmony/engine.ts'
 
 test('the catalogue grew, and every scale is well formed', () => {
-  assert.ok(SCALES.length >= 57, `only ${SCALES.length} scales`)
+  assert.equal(SCALES.length, 92, `the catalogue should hold 92 scales, has ${SCALES.length}`)
   const ids = new Set()
   for (const scale of SCALES) {
     assert.ok(!ids.has(scale.id), `duplicate id ${scale.id}`)

@@ -51,7 +51,10 @@ export function numberFromChroma(chroma: number): N {
 // Scales
 // ---------------------------------------------------------------------------------------------------------------
 
-export type Family = 'major' | 'melodicMinor' | 'harmonicMinor' | 'harmonicMajor' | 'symmetric' | 'pentatonic' | 'exotic'
+export type Family =
+  | 'major' | 'melodicMinor' | 'harmonicMinor' | 'harmonicMajor'
+  | 'doubleHarmonic' | 'hungarianMinor' | 'neapolitanMinor' | 'melodicMajor' | 'persian'
+  | 'symmetric' | 'pentatonic' | 'exotic'
 
 export interface ScaleDef {
   /** Stable id: `<family>:<rotation>`, e.g. `major:1` is Dorian. */
@@ -95,6 +98,36 @@ const FAMILIES: readonly FamilyDef[] = [
     label: 'Harmonic major',
     intervals: [0, 2, 4, 5, 7, 8, 11],
     modes: ['Harmonic major', 'Dorian b5', 'Phrygian b4', 'Lydian b3', 'Mixolydian b2', 'Lydian augmented #2', 'Locrian bb7'],
+  },
+  {
+    family: 'doubleHarmonic',
+    label: 'Double harmonic',
+    intervals: [0, 1, 4, 5, 7, 8, 11],
+    modes: ['Double harmonic', 'Lydian #2 #6', 'Ultraphrygian', 'Hungarian minor (double)', 'Oriental', 'Ionian #2 #5', 'Locrian bb3 bb7'],
+  },
+  {
+    family: 'hungarianMinor',
+    label: 'Hungarian minor',
+    intervals: [0, 2, 3, 6, 7, 8, 11],
+    modes: ['Hungarian minor', 'Hungarian minor mode 2', 'Hungarian minor mode 3', 'Hungarian minor mode 4', 'Hungarian minor mode 5', 'Hungarian minor mode 6', 'Hungarian minor mode 7'],
+  },
+  {
+    family: 'neapolitanMinor',
+    label: 'Neapolitan minor',
+    intervals: [0, 1, 3, 5, 7, 8, 11],
+    modes: ['Neapolitan minor', 'Neapolitan minor mode 2', 'Neapolitan minor mode 3', 'Neapolitan minor mode 4', 'Neapolitan minor mode 5', 'Neapolitan minor mode 6', 'Neapolitan minor mode 7'],
+  },
+  {
+    family: 'melodicMajor',
+    label: 'Melodic major',
+    intervals: [0, 2, 4, 5, 7, 8, 10],
+    modes: ['Melodic major', 'Melodic major mode 2', 'Melodic major mode 3', 'Melodic major mode 4', 'Melodic major mode 5', 'Melodic major mode 6', 'Melodic major mode 7'],
+  },
+  {
+    family: 'persian',
+    label: 'Persian',
+    intervals: [0, 1, 4, 5, 6, 8, 11],
+    modes: ['Persian', 'Persian mode 2', 'Persian mode 3', 'Persian mode 4', 'Persian mode 5', 'Persian mode 6', 'Persian mode 7'],
   },
 ]
 
@@ -502,7 +535,7 @@ export function scalesContaining(numbers: readonly N[], options: { sameRoot?: N;
       if (a.root !== b.root) return a.root - b.root
       return a.scale.name.localeCompare(b.scale.name)
     })
-    .slice(0, 40)
+    .slice(0, 200)
 }
 
 /** The circle of fifths as numbers, from `root` (default C = 1). */
@@ -602,7 +635,7 @@ export function keysForNotes(numbers: readonly N[]): KeyMatch[] {
       })
     }
   }
-  return matches.sort((a, b) => b.score - a.score || a.outside - b.outside || a.root - b.root).slice(0, 12)
+  return matches.sort((a, b) => b.score - a.score || a.outside - b.outside || a.root - b.root).slice(0, 24)
 }
 
 /** The keys a set of chords fits, best first, with each chord's Roman numeral in that key. */
@@ -639,5 +672,5 @@ export function keysForChords(chords: readonly ChordSpec[]): KeyMatch[] {
       })
     }
   }
-  return matches.sort((a, b) => b.score - a.score || a.outside - b.outside || a.root - b.root).slice(0, 12)
+  return matches.sort((a, b) => b.score - a.score || a.outside - b.outside || a.root - b.root).slice(0, 24)
 }
