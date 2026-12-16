@@ -100,7 +100,7 @@ Nineteen tools, from reading the engine to pressing Play on the open page:
 - `daw_harmony`, `daw_mix`, `daw_section_mix`
 - `daw_analyse` (peak, RMS, loudness, clipping, bands of a render), `daw_play`, `daw_stop`
 
-See the docs portal's **Milestones** page, or `specs/ROADMAP.md`, for the per-milestone state.
+See the docs portal's **Milestones** page, `specs/ROADMAP.md` and `specs/OPEN.md` (what is open and why) for the state.
 
 ## The blend
 
