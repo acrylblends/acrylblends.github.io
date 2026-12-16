@@ -17,6 +17,7 @@ import { walkingBass } from './walking.js'
 import { CLAVES, clave, depth, euclidean, evenness, oddness, patternString } from './rhythm.js'
 import { explore } from './explorer.js'
 import { roadmap } from './roadmap.js'
+import { patternOver, semitone } from './notePatterns.js'
 
 const BASE = window.__BASE__ ?? ''
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
@@ -1090,6 +1091,11 @@ function wire() {
     renderChartRoadmap()
   })
 
+  $('np-go').addEventListener('click', async () => {
+    if (state.chart === undefined || state.chart === null || state.chart.sections.length === 0) await readChart()
+    playNotePattern()
+  })
+
   $('chart-analyze').addEventListener('click', async () => {
     if (state.chart === undefined || state.chart === null || state.chart.sections.length === 0) await readChart()
     analyzeChart()
@@ -1500,6 +1506,44 @@ function renderChartRoadmap() {
       .map((entry) => `<div class="hit"><span class="grow"><strong>Names</strong> ${entry.names.join(', ')} <span class="muted small">(${areaName(entry.area)})</span></span></div>`)
       .join('') +
     `<div class="hit"><span class="grow"><strong>Numerals</strong> ${plan.perBar.map((row) => `${row.bar}:${row.numeral}`).join(' · ')}</span></div>`
+}
+
+/** A note pattern through the chart: arpeggio order, index cell and register, one line per bar. */
+function playNotePattern() {
+  const chart = state.chart
+  const host = $('np-out')
+  if (!chart || !host) return
+  const bars = []
+  for (const section of chart.sections) for (const bar of section.bars) if (bar.chords.length > 0) bars.push({ numbers: bar.chords[0].numbers, label: bar.text })
+  if (bars.length === 0) {
+    host.innerHTML = '<p class="muted small">No chords to run through.</p>'
+    return
+  }
+  const cell = $('np-cell').value.split(/[^0-9]+/).map(Number).filter((n) => Number.isFinite(n))
+  const octave = Number($('np-oct').value) || 0
+  const order = $('np-order').value
+  const lines = patternOver(bars, { order, cell: cell.length > 0 ? cell : null, octave, length: 8 })
+  host.innerHTML =
+    `<p class="muted small">${order}${cell.length > 0 ? ` · cell ${cell.join(' ')}` : ''} · octave ${octave >= 0 ? '+' : ''}${octave}</p>` +
+    lines
+      .map(
+        (line, index) => `<div class="hit"><span class="mono muted" style="width:2.4em">${index + 1}</span>
+          <span class="mono grow">${line.notes.map((entry) => entry.note).join(' ')}</span>
+          <span class="muted small">${line.chord.join(' ')}</span></div>`,
+      )
+      .join('')
+  const context = actx()
+  const beat = beatSeconds(state.bpm, state.signature)
+  const t0 = context.currentTime + 0.1
+  const step = beat / 2
+  let at = t0
+  for (const line of lines) {
+    for (const entry of line.notes) {
+      const midi = 60 + semitone(entry)
+      voice(context, midi + state.transpose, at, step * 0.9, 0.12)
+      at += step
+    }
+  }
 }
 
 /** Every distinct symbol in the chart, analysed in the current key. */
