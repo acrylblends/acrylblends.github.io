@@ -94,6 +94,33 @@ function sectionsOf(project: { data?: Record<string, unknown> }): Array<{ id: st
   }))
 }
 
+/**
+ * Presses a transport button on the open page, through the door: look for the button by its accessible name, then
+ * click its ref. The page drives playback (the engine has no transport), so this is the honest way to start it.
+ */
+async function pressTransport(
+  ctx: Context,
+  label: RegExp,
+  signal: AbortSignal,
+): Promise<{ pressed: string; ref: string } | { error: string }> {
+  const door = ctx.get('door') as
+    | { run(verb: string, input: unknown, signal: AbortSignal): Promise<{ text?: string; value?: unknown }> }
+    | undefined
+  if (door === undefined) return { error: 'the door is not available here (no open page in this host)' }
+  try {
+    const looked = await door.run('look', {}, signal)
+    const text = String(looked.text ?? '')
+    const line = text.split('\n').find((l) => label.test(l) && /\d+\.\d+/.test(l))
+    if (!line) return { error: 'the open page has no such control; open a project in the editor first' }
+    const ref = /(\d+\.\d+)/.exec(line)?.[1]
+    if (!ref) return { error: 'the control was found but its ref could not be read' }
+    await door.run('act', { op: 'click', ref }, signal)
+    return { pressed: line.trim(), ref }
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : String(error) }
+  }
+}
+
 export function dawTools(ctx: Context): Array<ReturnType<typeof defineTool>> {
   return [
     defineTool({
@@ -509,6 +536,27 @@ export function dawTools(ctx: Context): Array<ReturnType<typeof defineTool>> {
           })
           return { id: (saved as { id: number }).id, movedBars: Math.round(shift / barSec), sections: sectionsOf(saved as { data?: Record<string, unknown> }) }
         }, exec.signal),
+    }),
+    defineTool({
+      name: 'daw_play',
+      description: 'Press Play (or Pause, when it is already playing) on the open studio page, through the door. The transport lives in the page, not in the engine, so a project must be open in the editor.',
+      parameters: {},
+      output,
+      execute: async (_args, exec) => {
+        const answer = await pressTransport(ctx, /(play|pause)/i, exec.signal)
+        return JSON.stringify(answer)
+      },
+    }),
+
+    defineTool({
+      name: 'daw_stop',
+      description: 'Stop playback on the open studio page (presses Pause when the transport is playing).',
+      parameters: {},
+      output,
+      execute: async (_args, exec) => {
+        const answer = await pressTransport(ctx, /(pause)/i, exec.signal)
+        return JSON.stringify('error' in answer ? { stopped: false, ...answer } : { stopped: true, ...answer })
+      },
     }),
   ]
 }

@@ -18,6 +18,10 @@
       "caption": "Sections: Intro, Verse and Chorus name the parts of the song; a click loops one and the playhead jumps to it"
     },
     {
+      "file": "library-drawer.png",
+      "caption": "The library drawer in the editor: a rack on the right, one click to place a track on the selected lane at the playhead"
+    },
+    {
       "file": "create.png",
       "caption": "Create: pick an engine, a description or your own lyrics, a length and takes — the session fills as the engine works"
     },
