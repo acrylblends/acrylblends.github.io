@@ -9,7 +9,7 @@ import { createPiano } from './piano.js'
 import { barLength, beatSeconds, faderGain, loopRange, signatureOf, tapTempo } from './session.js'
 import { voicingsFor } from './voicings.js'
 import { substitutions } from './reharmonize.js'
-import { harmonize } from './harmonize.js'
+import { harmonize, intervalHarmony } from './harmonize.js'
 import { TOUR } from './tour.js'
 import { defaultTracks, effectiveGain, setGain, toggleMute } from './tracks.js'
 import { INSTRUMENTS, instrumentOf } from './instruments.js'
@@ -22,7 +22,7 @@ const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
 const nameOf = (n) => NAMES[(((n - 1) % 12) + 12) % 12]
 const $ = (id) => document.getElementById(id)
 
-const state = { root: 1, mode: 'major', scaleId: 'major:0', sevenths: true, stack: 'thirds', chordSize: 4, keyType: 'major', progression: [], tempo: 100, transpose: 0, bpm: 100, loop: false, metronome: false, key: null, picking: false, picked: [], bass: false, melody: [], recording: false, style: 'block',
+const state = { root: 1, mode: 'major', scaleId: 'major:0', sevenths: true, stack: 'thirds', chordSize: 4, keyType: 'major', harmonyKind: 'stacked', progression: [], tempo: 100, transpose: 0, bpm: 100, loop: false, metronome: false, key: null, picking: false, picked: [], bass: false, melody: [], recording: false, style: 'block',
   signature: '4/4', countIn: true, loopRange: false, loopFrom: 1, loopTo: 4, walking: false,
   mix: { chords: 1, bass: 1, drums: 1, melody: 1 }, tracks: defaultTracks(), selected: null }
 
@@ -858,6 +858,10 @@ function wire() {
     renderFamilies()
   })
 
+  $('harmony-kind').addEventListener('change', (event) => {
+    state.harmonyKind = event.target.value
+  })
+
   $('key-type').addEventListener('change', (event) => {
     state.keyType = event.target.value
     renderExplorer()
@@ -1507,6 +1511,24 @@ function harmonizeTake(index) {
   if (!take) return
   const scale = state.key?.scale?.numbers ?? [1, 3, 5, 6, 8, 10, 12]
   const melody = take.notes.map((note) => note.degree + 1)
+  if (state.harmonyKind !== 'stacked') {
+    // Interval harmonies: a third, sixth or tenth above each note, with its consonance.
+    const line = intervalHarmony(melody, scale, state.harmonyKind === 'third' ? 'third' : state.harmonyKind === 'sixth' ? 'sixth' : 'tenth', 1)
+    state.harmony = line.map((row) => ({ note: row.note, chord: [row.note, ...row.added], label: `${row.added.join(' ')} · consonance ${Math.round(row.consonance * 100)}%` }))
+    $('harmony').innerHTML =
+      `<p class="muted">${take.label} · ${state.harmonyKind}s above the melody · key ${state.root} ${nameOf(state.root)}</p>` +
+      line
+        .map(
+          (row, index) => `<div class="hit">
+            <span class="mono muted" style="width:2.2em">${row.note}</span>
+            <span class="mono grow">${row.added.join(' ')}</span>
+            <span class="muted small">consonance ${Math.round(row.consonance * 100)}%</span>
+            <button type="button" class="play" data-harmony="${index}">▶</button>
+          </div>`,
+        )
+        .join('')
+    return
+  }
   state.harmony = harmonize(melody, scale, 4)
   // Write the harmonised line into the progression, the same way adding a chord does.
   state.progression = state.harmony.map((line) => ({ numbers: line.chord, root: line.chord[0] }))

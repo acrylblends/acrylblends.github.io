@@ -287,6 +287,14 @@ function shell(base: string): string {
           <label class="ctl">bars <input id="hook-bars" type="number" min="1" max="8" value="2"></label>
           <button id="hook-go" type="button">Generate</button>
         </div>
+        <div class="row">
+          <label class="ctl">harmony <select id="harmony-kind">
+            <option value="stacked">chord per note</option>
+            <option value="third">third above</option>
+            <option value="sixth">sixth above</option>
+            <option value="tenth">tenth above</option>
+          </select></label>
+        </div>
         <div id="hooks" class="results"></div>
         <div id="harmony" class="results"></div>
       </section>
