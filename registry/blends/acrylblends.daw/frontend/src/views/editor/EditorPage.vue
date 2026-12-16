@@ -9,13 +9,14 @@ import { useTimelineEngine } from '../../composables/useTimelineEngine'
 import { getSharedAudioCtx } from '../../composables/audioPlayback'
 import { decodeStem, defaultMasterSettings, defaultChannelSettings } from '../../audio/mixerEngine'
 import type { ChannelSettings } from '../../audio/mixerEngine'
-import { clipDuration, stretchFactor, warpKey } from '../../audio/timelineTypes'
-import type { Clip, EditorTool, Section } from '../../audio/timelineTypes'
+import { clipDuration, projectDuration, stretchFactor, warpKey } from '../../audio/timelineTypes'
+import type { Clip, EditorTool, Section, TimelineProject } from '../../audio/timelineTypes'
 import { encodeWav, encodeWavAsync } from '../../audio/wavEncoder'
 import { encodeMp3Async } from '../../audio/mp3Encoder'
 import { exportForDaw } from '../../utils/dawExport'
 import { parseMidiBytes } from '../../audio/miniMidiPlayer'
 import { saveUserTemplate } from '../../utils/userTemplates'
+import { scopeProject, type ExportScope } from '../../utils/exportScope'
 import { normalizeToLufs } from '../../utils/loudness'
 import { makeZip } from '../../utils/zip'
 import { renderSignature } from '../../utils/renderCache'
@@ -76,6 +77,13 @@ const pickerOpenForNewLane = ref(false)
 const exportFormat = ref<'wav' | 'mp3' | 'midi' | 'musicxml' | 'stems' | 'dawproject' | 'sections'>('wav')
 /** Loudness target for a mix export: off, streaming (-14), or club (-9). */
 const exportLoudness = ref<'off' | 'streaming' | 'club'>('off')
+/** What an export covers: 'all', 'section:<id>' or 'lane:<id>'. */
+const exportScope = ref<string>('all')
+function scopeOf(key: string): ExportScope {
+  if (key.startsWith('section:')) return { kind: 'section', sectionId: key.slice(8) }
+  if (key.startsWith('lane:')) return { kind: 'lane', laneId: key.slice(5) }
+  return { kind: 'all' }
+}
 /** Stem export progress ("3/7"), shown on the export button. */
 const exportProgress = ref('')
 /** Which success note to show after an export. */
@@ -972,25 +980,29 @@ async function doExport(): Promise<void> {
       && stretchFactor(c, bpm) !== 1 && !buffers.value.has(warpKey(c, bpm)))
     if (unstretched) throw new Error(t('editor.exportStretchFailed'))
     const fmt = exportFormat.value
+    // What the export covers: the whole project, one lane, or one section as its own shorter project.
+    const scoped = fmt === 'sections' ? { project: store.project, label: '' } : scopeProject(store.project as unknown as Record<string, unknown>, scopeOf(exportScope.value))
+    const exportProject = scoped.project as unknown as TimelineProject
+    const exportName = `${store.projectName || 'project'}${scoped.label}`
     if (fmt === 'musicxml') {
       // The score of the notes, as a MusicXML file any notation app opens.
-      const xml = projectToMusicXml(store.project, store.projectName || 'Untitled')
-      downloadBlob(new Blob([xml], { type: 'application/vnd.recordare.musicxml+xml' }), `${store.projectName || 'project'}.musicxml`)
+      const xml = projectToMusicXml(exportProject, exportName)
+      downloadBlob(new Blob([xml], { type: 'application/vnd.recordare.musicxml+xml' }), `${exportName}.musicxml`)
       exportedKind.value = 'daw'
       exportedOk.value = true
       return
     }
     if (fmt === 'midi') {
       // The notes only: a Standard MIDI File of every MIDI lane, with the project's tempo.
-      const bytes = projectToMidi(store.project)
-      downloadBlob(new Blob([bytes], { type: 'audio/midi' }), `${store.projectName || 'project'}.mid`)
+      const bytes = projectToMidi(exportProject)
+      downloadBlob(new Blob([bytes], { type: 'audio/midi' }), `${exportName}.mid`)
       exportedKind.value = 'daw'
       exportedOk.value = true
       return
     }
     if (fmt === 'stems' || fmt === 'dawproject') {
-      const out = await exportForDaw(fmt, store.project, buffers.value, engine.render, store.projectName,
-        (bpm, files) => t('editor.dawReadme', { name: store.projectName, bpm, files: files.join('\n') }),
+      const out = await exportForDaw(fmt, exportProject, buffers.value, engine.render, exportName,
+        (bpm, files) => t('editor.dawReadme', { name: exportName, bpm, files: files.join('\n') }),
         (done, total) => { exportProgress.value = `${done}/${total}` })
       downloadBlob(out.blob, out.fileName)
       exportedKind.value = 'daw'
@@ -998,7 +1010,7 @@ async function doExport(): Promise<void> {
       return
     }
     // The last render is kept with a signature of what made it: a second export of an unchanged project reuses it.
-    const signature = renderSignature(store.project)
+    const signature = renderSignature(exportProject)
     let raw: AudioBuffer
     let reused = false
     if (lastRenderCache !== null && lastRenderCache.signature === signature) {
@@ -1006,7 +1018,7 @@ async function doExport(): Promise<void> {
       reused = true
     } else {
       const renderStarted = performance.now()
-      raw = await engine.render(store.project, buffers.value, store.totalDuration)
+      raw = await engine.render(exportProject, buffers.value, projectDuration(exportProject))
       lastRenderCache = { signature, buffer: raw }
       lastRender.value = { ms: Math.round(performance.now() - renderStarted), format: fmt, at: Date.now(), reused: false }
     }
@@ -1016,7 +1028,7 @@ async function doExport(): Promise<void> {
       : normalizeToLufs(raw, exportLoudness.value === 'streaming' ? -14 : -9).buffer
     // The tags a WAV carries: title, artist, date, tempo (and key when the Theory drawer has read it), software.
     const wavMeta = {
-      title: store.projectName || 'Untitled',
+      title: exportName,
       artist: settingsStore.artist || undefined,
       date: new Date().toISOString().slice(0, 10),
       comment: `BPM ${store.project.bpm || 120}${theory.value?.key ? ` · ${theory.value.key.name} ${theory.value.key.mode}` : ''}`,
@@ -1045,10 +1057,10 @@ async function doExport(): Promise<void> {
     }
     // The encode yields between slices so a long mix does not freeze the page; the WAV carries the tags above.
     const blob = fmt === 'wav' ? await encodeWavAsync(rendered, undefined, wavMeta) : await encodeMp3Async(rendered, 192, undefined, wavMeta)
-    downloadBlob(blob, `${store.projectName || 'mix'}.${fmt}`)
+    downloadBlob(blob, `${exportName}.${fmt}`)
 
     await tracksApi.saveTrack(
-      { model: 'editor', title: store.projectName, lyrics: '', params: { project_export: true, project_id: store.projectId } },
+      { model: 'editor', title: exportName, lyrics: '', params: { project_export: true, project_id: store.projectId } },
       blob,
       fmt,
     )
@@ -1695,6 +1707,18 @@ onBeforeRouteLeave((_to, _from, next) => {
 
       <!-- Export controls -->
       <div class="ml-auto flex min-w-0 flex-wrap items-center gap-2 border-l border-border/60 pl-3">
+        <select
+          v-model="exportScope" class="min-w-0 max-w-[12rem] rounded-lg border border-border bg-panel-2 px-2 py-1 text-xs text-text"
+          :title="t('editor.scopeTitle')" :aria-label="t('editor.scopeTitle')"
+        >
+          <option value="all">{{ t('editor.scopeAll') }}</option>
+          <optgroup v-if="sections.length" :label="t('editor.scopeSections')">
+            <option v-for="s in sections" :key="s.id" :value="`section:${s.id}`">{{ s.name }}</option>
+          </optgroup>
+          <optgroup v-if="store.project.lanes.length" :label="t('editor.scopeLanes')">
+            <option v-for="l in store.project.lanes" :key="l.id" :value="`lane:${l.id}`">{{ l.name }}</option>
+          </optgroup>
+        </select>
         <select
           v-model="exportLoudness" class="min-w-0 rounded-lg border border-border bg-panel-2 px-2 py-1 text-xs text-text"
           :title="t('editor.loudnessTitle')" :aria-label="t('editor.loudnessTitle')"

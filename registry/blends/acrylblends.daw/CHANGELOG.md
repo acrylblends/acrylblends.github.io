@@ -4,6 +4,7 @@ Every step ships on its own: a version, a tag, a registry entry, a line here. Fe
 
 ## 0.9.x — the harmony engine and the library safety net
 
+- **0.11.10** — Export scope: a select beside the format chooses the whole project, one section (its own project: clips cut at its edges, overrides folded into lane volumes, automation shifted) or one lane, for every format; file names carry the scope. Verified: a Chorus WAV (10 s) and a Bass MIDI (2 tracks, no Chords) from the Cinematic project. Three tests; 42 total.
 - **0.11.9** — MusicXML export: *MusicXML (score)* writes a score-partwise 4.0 document of the project's MIDI notes — a part per MIDI lane, 4/4 bars, rests, notes tied across bar lines — verified by parsing a real export (3 parts, 24 measures, 76 pitched notes). Three new tests; 40 total.
 - **0.11.8** — MP3 exports carry an ID3v2.4 tag (title, artist, date, comment, encoder) and the MIDI export writes every section as a marker in its conductor track. Verified with ffprobe (MP3) and the exported .mid (Intro/Verse/Chorus/Outro). Two new tests; 37 total.
 - **0.11.7** — WAV tags: exports write a LIST/INFO chunk (title, artist when set, date, tempo and key when read, software); verified with ffprobe on a real export. `encodeWav`/`encodeWavAsync` take optional metadata; two tests.
