@@ -4,6 +4,7 @@ Every step ships on its own: a version, a tag, a registry entry, a line here. Fe
 
 ## 0.9.x — the harmony engine and the library safety net
 
+- **0.11.6** — Specs sweep: every milestone spec has a status section (shipped / open), the roadmap reflects reality, and the docs portal gains a Milestones page. Small accessibility wins: the timeline is a named region and the playhead a slider with its value; the empty editor links to the docs.
 - **0.11.5** — Render reuse: the last offline render is kept with a signature of the project; a second export of an unchanged project reuses it (diagnostics shows *reused*). Changing notes, clips, sections, settings or tempo invalidates it. Loudness targets and format changes reuse the render too (they are applied after it). Two new signature tests; 32 total.
 - **0.11.4** — Empty states: an empty/emptied project shows a hint with Add a track and Open the library; the home page says where projects will appear when there are none.
 - **0.11.3** — Your templates: Save template in the editor stores the project in localStorage; the home page lists it under Your templates (tempo, bars, open as a copy, remove).

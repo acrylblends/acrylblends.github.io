@@ -644,6 +644,8 @@ async function toggleTheory(): Promise<void> {
 
 const sections = computed(() => store.project.sections ?? [])
 const totalClips = computed(() => store.project.lanes.reduce((n, l) => n + l.clips.length, 0))
+/** The docs portal, wherever the app is mounted (root in standalone, /app/ in the frame). */
+const docsUrl = computed(() => new URL('docs/', document.baseURI).toString())
 function addEmptyLane(): void {
   const lane = store.addLane()
   store.selectedLaneId = lane.id
@@ -1926,6 +1928,7 @@ onBeforeRouteLeave((_to, _from, next) => {
           <!-- Timeline Container -->
           <div 
             ref="timelineScrollEl"
+            role="region" :aria-label="t('editor.timelineRegion')"
             class="min-h-[14rem] flex-1 overflow-x-auto rounded-xl border border-border/60 bg-gradient-to-b from-panel-2/80 to-panel-2 shadow-inner lg:overflow-auto"
             @wheel="onTimelineWheel"
             @pointerdown="onTimelinePointerDown"
@@ -2043,6 +2046,8 @@ onBeforeRouteLeave((_to, _from, next) => {
                   </div>
                   <div
                     class="absolute top-0 bottom-0 z-20 w-[2px] bg-accent1 shadow-[0_0_8px_var(--color-accent1)] pointer-events-none"
+                    role="slider" :aria-label="t('editor.playhead')" :aria-valuemin="0"
+                    :aria-valuemax="Number(store.totalDuration.toFixed(2))" :aria-valuenow="Number(store.playheadSec.toFixed(2))"
                     :style="{ left: store.playheadSec * store.project.pxPerSecond + 'px' }"
                   >
                     <div class="absolute -top-1 -left-1.5 h-3.5 w-3.5 rounded-full bg-accent1 shadow-[0_0_12px_var(--color-accent1)]"></div>
@@ -2099,9 +2104,10 @@ onBeforeRouteLeave((_to, _from, next) => {
               >
                 <p class="text-sm font-medium text-text">{{ t('editor.emptyTitle') }}</p>
                 <p class="mx-auto mt-1 max-w-md text-xs leading-5 text-text-dim">{{ t('editor.emptyText') }}</p>
-                <div class="mt-3 flex flex-wrap justify-center gap-2">
+                <div class="mt-3 flex flex-wrap items-center justify-center gap-2">
                   <button type="button" class="tg" @click="addEmptyLane">+ {{ t('editor.emptyAddTrack') }}</button>
                   <button type="button" class="tg" @click="toggleLibrary">{{ t('editor.emptyLibrary') }}</button>
+                  <a :href="docsUrl" target="_blank" rel="noopener" class="text-xs text-accent1-text underline-offset-2 hover:underline">{{ t('editor.emptyDocs') }} →</a>
                 </div>
               </div>
 

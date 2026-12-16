@@ -318,8 +318,30 @@ npm run dev</code></pre>
       <div class="note"><b>Select.</b> The frame bar's <b>Select</b> turns a click on the studio into a “Selected: …” chip; the next message carries the page and the CSS selector, so “make this louder” has a target.</div>
     </section>
 
+    <section id="milestones" data-title="Milestones" data-group="Building">
+      <h2><span class="num">10</span>Milestones</h2>
+      <p>What the studio is, feature by feature, and where each piece stands. A milestone is a folder in <code>specs/</code> with its requirements; the state below matches <code>specs/ROADMAP.md</code>.</p>
+      <table>
+        <tr><th>#</th><th>Milestone</th><th>State</th><th>In it</th></tr>
+        <tr><td>001</td><td>Ledger (tech debt)</td><td>ongoing</td><td>The standing ledger of small fixes and design decisions.</td></tr>
+        <tr><td>002</td><td>Arrangement sections</td><td>done</td><td>Sections bar: loop, rename, add, move, duplicate, mute; per-section volume; agent section tools.</td></tr>
+        <tr><td>003</td><td>Timeline editing power</td><td>active</td><td>Quantize (Q), copy/paste, ripple, volume automation lanes; open: comping (needs recording), tempo map (design note).</td></tr>
+        <tr><td>004</td><td>Mixer pro</td><td>done</td><td>Meters, channel presets, shared reverb/delay sends.</td></tr>
+        <tr><td>005</td><td>Generation workflows</td><td>active</td><td>Takes, styles, LoRA training; open: searchable prompt history.</td></tr>
+        <tr><td>006</td><td>Library and assets</td><td>done</td><td>Drawer, drag to lane, used-by + guarded delete, folders, collections, tags, trash.</td></tr>
+        <tr><td>007</td><td>Notes and score</td><td>active</td><td>Piano roll, MIDI drop/export, score workspace for library note tracks; open: clip ↔ staff round-trip.</td></tr>
+        <tr><td>008</td><td>Agent actions and playback</td><td>active</td><td>22 tools: analyse, play/stop, sections, harmony, mix, sketch; open: result cards (frame-side).</td></tr>
+        <tr><td>009</td><td>Export and interchange</td><td>active</td><td>Loudness targets, sections ZIP, MIDI, stems/DAWproject, non-blocking encode, render reuse; open: worker render, metadata.</td></tr>
+        <tr><td>010</td><td>Audio engine performance</td><td>active</td><td>Diagnostics, warp cache, non-blocking encode, render reuse; open: streaming long audio.</td></tr>
+        <tr><td>011</td><td>Onboarding and templates</td><td>active</td><td>First-run card, built-in and your templates, empty states, tour; open: tour → own-project handoff.</td></tr>
+        <tr><td>012</td><td>Keyboard and accessibility</td><td>active</td><td>Skip link, focus ring, shortcut sheet, timeline/playhead semantics, RTL-aware chrome.</td></tr>
+        <tr><td>013</td><td>Release and desktop</td><td>active</td><td>Tag → release workflow, CI on main, desktop wrapper removed (the frame is the desktop); installers shell-side.</td></tr>
+        <tr><td>014</td><td>Music theory (Tonal-derived harmony)</td><td>done</td><td>Harmony engine, /api/harmony, Theory drawer, daw_harmony, scale-aware sketches.</td></tr>
+      </table>
+    </section>
+
     <section id="blend" data-title="How the Blend is built" data-group="Building">
-      <h2><span class="num">10</span>How the Blend is built</h2>
+      <h2><span class="num">11</span>How the Blend is built</h2>
       <p>Every feature is a Cordis plugin in <code>plugins/&lt;name&gt;/</code>, and <code>blend.yaml</code> is the app: it chooses the plugins, their order and their config. Nothing is wired into <code>src/app.ts</code>.</p>
       <table>
         <tr><th>Row</th><th>Owns</th></tr>
@@ -340,7 +362,7 @@ backend/         the Python engine (projects, tracks, queue, models)</code></pre
     </section>
 
     <section id="trouble" data-title="Troubleshooting" data-group="Building">
-      <h2><span class="num">11</span>Troubleshooting</h2>
+      <h2><span class="num">12</span>Troubleshooting</h2>
       <h3>The page says “the interface is not built yet”</h3>
       <p><code>cd frontend &amp;&amp; npm install &amp;&amp; npm run build</code>, then reload.</p>
       <h3>The engine is offline</h3>
@@ -354,7 +376,7 @@ backend/         the Python engine (projects, tracks, queue, models)</code></pre
     </section>
 
     <section id="license" data-title="License" data-group="Building">
-      <h2><span class="num">12</span>License</h2>
+      <h2><span class="num">13</span>License</h2>
       <p>MIT. The license text is in the repository's <a href="https://github.com/acrylblends/13-acryl-daw/blob/main/LICENSE">LICENSE</a>, and the app credits the fonts and the other open-source work it uses in the footer's <b>Models and licenses</b> dialog.</p>
     </section>
   </main>
