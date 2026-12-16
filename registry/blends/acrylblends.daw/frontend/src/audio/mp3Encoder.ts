@@ -1,4 +1,5 @@
 import { Mp3Encoder } from '@breezystack/lamejs'
+import { id3Tag, type Id3Meta } from './id3'
 
 function floatTo16BitPCM(input: Float32Array): Int16Array {
   const output = new Int16Array(input.length)
@@ -10,7 +11,7 @@ function floatTo16BitPCM(input: Float32Array): Int16Array {
 }
 
 /** The same MP3, encoded in batches so the page stays responsive on a long mix. */
-export async function encodeMp3Async(buffer: AudioBuffer, kbps = 192, onProgress?: (done: number, total: number) => void): Promise<Blob> {
+export async function encodeMp3Async(buffer: AudioBuffer, kbps = 192, onProgress?: (done: number, total: number) => void, meta?: Id3Meta): Promise<Blob> {
   const channels = Math.min(2, buffer.numberOfChannels)
   const left = floatTo16BitPCM(buffer.getChannelData(0))
   const right = channels > 1 ? floatTo16BitPCM(buffer.getChannelData(1)) : undefined
@@ -33,11 +34,12 @@ export async function encodeMp3Async(buffer: AudioBuffer, kbps = 192, onProgress
   }
   const end = encoder.flush()
   if (end.length > 0) chunks.push(end)
-  return new Blob(chunks as BlobPart[], { type: 'audio/mpeg' })
+  const tag = id3Tag(meta)
+  return new Blob([...(tag ? [tag] : []), ...chunks] as BlobPart[], { type: 'audio/mpeg' })
 }
 
 /** Encodes an AudioBuffer to an MP3 Blob via lamejs, frame-by-frame. */
-export function encodeMp3(buffer: AudioBuffer, kbps = 192): Blob {
+export function encodeMp3(buffer: AudioBuffer, kbps = 192, meta?: Id3Meta): Blob {
   const channels = Math.min(2, buffer.numberOfChannels)
   const left = floatTo16BitPCM(buffer.getChannelData(0))
   const right = channels > 1 ? floatTo16BitPCM(buffer.getChannelData(1)) : undefined
@@ -55,5 +57,6 @@ export function encodeMp3(buffer: AudioBuffer, kbps = 192): Blob {
   const end = encoder.flush()
   if (end.length > 0) chunks.push(end)
 
-  return new Blob(chunks.map((c) => new Uint8Array(c)), { type: 'audio/mp3' })
+  const tag = id3Tag(meta)
+  return new Blob([...(tag ? [tag] : []), ...chunks.map((c) => new Uint8Array(c))] as BlobPart[], { type: 'audio/mp3' })
 }

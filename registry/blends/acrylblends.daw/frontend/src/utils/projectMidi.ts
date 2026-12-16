@@ -6,7 +6,8 @@
 interface Note { note: number; startSec: number; durationSec: number; velocity?: number }
 interface Clip { type?: string; timelineStart?: number; trimStart?: number; notes?: Note[] }
 interface Lane { name?: string; clips?: Clip[]; instrument?: string }
-interface Project { bpm?: number; lanes?: Lane[] }
+interface Section { name?: string; startSec?: number }
+interface Project { bpm?: number; lanes?: Lane[]; sections?: Section[] }
 
 const PPQ = 480
 const INSTRUMENT_PROGRAM: Record<string, number> = { piano: 0, triangle: 0, sine: 73, square: 80, sawtooth: 81 }
@@ -53,10 +54,18 @@ export function projectToMidi(project: Project): Uint8Array<ArrayBuffer> {
 
   // Conductor track: tempo (120 as the default fallback, then the real one), then the time signature 4/4.
   const tempo = Math.round(60_000_000 / bpm)
-  const conductor = buildTrack([
+  const conductorEvents: Event[] = [
     { tick: 0, order: 0, bytes: [0xff, 0x51, 0x03, (tempo >> 16) & 0xff, (tempo >> 8) & 0xff, tempo & 0xff] },
     { tick: 0, order: 1, bytes: [0xff, 0x58, 0x04, 0x04, 0x02, 0x18, 0x08] },
-  ])
+  ]
+  // Section markers in the conductor track: a DAW that opens the file shows Intro, Verse, Chorus on its timeline.
+  for (const section of project.sections ?? []) {
+    const name = String(section.name ?? '').trim()
+    if (name === '' || typeof section.startSec !== 'number') continue
+    const bytes = [...new TextEncoder().encode(name)]
+    conductorEvents.push({ tick: toTick(Math.max(0, section.startSec)), order: 2, bytes: [0xff, 0x06, ...vlq(bytes.length), ...bytes] })
+  }
+  const conductor = buildTrack(conductorEvents)
 
   const tracks: Uint8Array[] = [conductor]
   for (const lane of project.lanes ?? []) {

@@ -4,6 +4,7 @@ Every step ships on its own: a version, a tag, a registry entry, a line here. Fe
 
 ## 0.9.x — the harmony engine and the library safety net
 
+- **0.11.8** — MP3 exports carry an ID3v2.4 tag (title, artist, date, comment, encoder) and the MIDI export writes every section as a marker in its conductor track. Verified with ffprobe (MP3) and the exported .mid (Intro/Verse/Chorus/Outro). Two new tests; 37 total.
 - **0.11.7** — WAV tags: exports write a LIST/INFO chunk (title, artist when set, date, tempo and key when read, software); verified with ffprobe on a real export. `encodeWav`/`encodeWavAsync` take optional metadata; two tests.
 - **0.11.6** — Specs sweep: every milestone spec has a status section (shipped / open), the roadmap reflects reality, and the docs portal gains a Milestones page. Small accessibility wins: the timeline is a named region and the playhead a slider with its value; the empty editor links to the docs.
 - **0.11.5** — Render reuse: the last offline render is kept with a signature of the project; a second export of an unchanged project reuses it (diagnostics shows *reused*). Changing notes, clips, sections, settings or tempo invalidates it. Loudness targets and format changes reuse the render too (they are applied after it). Two new signature tests; 32 total.

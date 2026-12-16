@@ -1035,7 +1035,7 @@ async function doExport(): Promise<void> {
       return
     }
     // The encode yields between slices so a long mix does not freeze the page; the WAV carries the tags above.
-    const blob = fmt === 'wav' ? await encodeWavAsync(rendered, undefined, wavMeta) : await encodeMp3Async(rendered)
+    const blob = fmt === 'wav' ? await encodeWavAsync(rendered, undefined, wavMeta) : await encodeMp3Async(rendered, 192, undefined, wavMeta)
     downloadBlob(blob, `${store.projectName || 'mix'}.${fmt}`)
 
     await tracksApi.saveTrack(
