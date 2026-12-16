@@ -11,7 +11,8 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import { apiBase, dawJson, engineUp } from '../daw/api.ts'
-import { sketch, type SketchInput } from './sketch.ts'
+import { sketch, CHANNEL, type SketchInput } from './sketch.ts'
+import { applyMixPatch, findLaneId, findSectionId, setSectionOverride, type MixPatch } from './mix.ts'
 
 export const name = 'daw-tools'
 export const inject = ['tools', 'harmony']
@@ -618,6 +619,81 @@ export function dawTools(ctx: Context): Array<ReturnType<typeof defineTool>> {
           const harmony = ctx.get('harmony') as { analyze(data: unknown): unknown } | undefined
           if (harmony === undefined) throw new Error('the harmony service is not mounted in this app')
           return { id: project.id, name: project.name, ...(harmony.analyze(project.data) as Record<string, unknown>) }
+        }, exec.signal),
+    }),
+    defineTool({
+      name: 'daw_mix',
+      description:
+        'Set the mix of one lane (by id or name) or of the master: volume (0–2, 1 is unity), pan (-1 left … 1 right), mute, solo, and the two shared sends (reverbSend / delaySend, 0–1). Values are clamped to the fader range. The editor reads the new settings the next time it plays or opens the project.',
+      parameters: {
+        project: { type: 'integer', required: true, description: 'The project id.' },
+        lane: { type: 'string', description: 'The lane id or name; leave it out for the master.' },
+        volume: { type: 'number', description: '0–2; 1 is unity.' },
+        pan: { type: 'number', description: '-1 (left) … 1 (right); lanes only.' },
+        muted: { type: 'boolean', description: 'Mute the lane.' },
+        solo: { type: 'boolean', description: 'Solo the lane.' },
+        reverbSend: { type: 'number', description: '0–1 to the shared reverb; lanes only.' },
+        delaySend: { type: 'number', description: '0–1 to the shared delay; lanes only.' },
+      },
+      output,
+      execute: (args, exec) =>
+        withEngine(async (url) => {
+          const current = await dawJson<{ id: number; name: string; data?: Record<string, unknown> }>(url, `/api/projects/${String(args.project)}`, { signal: exec.signal })
+          const data = current.data ?? {}
+          const lanes = Array.isArray(data.lanes) ? (data.lanes as Array<Record<string, unknown>>) : []
+          const patch: MixPatch = {}
+          for (const key of ['volume', 'pan', 'reverbSend', 'delaySend'] as const) {
+            if (args[key] !== undefined) patch[key] = Number(args[key])
+          }
+          if (args.muted !== undefined) patch.muted = Boolean(args.muted)
+          if (args.solo !== undefined) patch.solo = Boolean(args.solo)
+          let settings: Record<string, unknown>
+          let target: string
+          if (args.lane === undefined || args.lane === '') {
+            settings = applyMixPatch((data.master as Record<string, unknown> | undefined) ?? {}, patch, true)
+            data.master = settings
+            target = 'master'
+          } else {
+            const laneId = findLaneId(lanes as { id?: string; name?: string }[], String(args.lane))
+            if (laneId === null) throw new Error(`no lane named ${String(args.lane)}; daw_tracks lists them`)
+            const lane = lanes.find((l) => l.id === laneId)!
+            settings = applyMixPatch((lane.settings as Record<string, unknown> | undefined) ?? { ...CHANNEL }, patch)
+            lane.settings = settings
+            target = String(lane.name ?? laneId)
+          }
+          const saved = await dawJson(url, `/api/projects/${String(args.project)}`, { method: 'PUT', body: { data }, signal: exec.signal })
+          return { id: (saved as { id: number }).id, name: (saved as { name: string }).name, target, settings }
+        }, exec.signal),
+    }),
+    defineTool({
+      name: 'daw_section_mix',
+      description:
+        'Give one lane a different volume or mute for one section only (e.g. drop the pad in the verse, bring the bass up in the chorus). The override is stored on the section and applies in playback and in the export.',
+      parameters: {
+        project: { type: 'integer', required: true, description: 'The project id.' },
+        section: { type: 'string', required: true, description: 'The section id or its name (Intro, Verse, Chorus…).' },
+        lane: { type: 'string', required: true, description: 'The lane id or name.' },
+        volume: { type: 'number', description: 'Multiplier of the lane volume for this section (1 is as it is, 0.5 half, 0 silent).' },
+        muted: { type: 'boolean', description: 'Silence the lane for this section.' },
+      },
+      output,
+      execute: (args, exec) =>
+        withEngine(async (url) => {
+          const current = await dawJson<{ id: number; name: string; data?: Record<string, unknown> }>(url, `/api/projects/${String(args.project)}`, { signal: exec.signal })
+          const data = current.data ?? {}
+          const sections = Array.isArray(data.sections) ? (data.sections as Array<Record<string, unknown>>) : []
+          const lanes = Array.isArray(data.lanes) ? (data.lanes as Array<Record<string, unknown>>) : []
+          const sectionId = findSectionId(sections as { id?: string; name?: string }[], String(args.section))
+          if (sectionId === null) throw new Error(`no section named ${String(args.section)}; daw_sections lists them`)
+          const laneId = findLaneId(lanes as { id?: string; name?: string }[], String(args.lane))
+          if (laneId === null) throw new Error(`no lane named ${String(args.lane)}; daw_tracks lists them`)
+          const section = sections.find((s) => s.id === sectionId)!
+          const patch: { volume?: number; muted?: boolean } = {}
+          if (args.volume !== undefined) patch.volume = Number(args.volume)
+          if (args.muted !== undefined) patch.muted = Boolean(args.muted)
+          section.overrides = setSectionOverride(section.overrides as Record<string, { volume?: number; muted?: boolean }> | undefined, laneId, patch)
+          const saved = await dawJson(url, `/api/projects/${String(args.project)}`, { method: 'PUT', body: { data }, signal: exec.signal })
+          return { id: (saved as { id: number }).id, section: String(section.name ?? sectionId), lane: String(lanes.find((l) => l.id === laneId)?.name ?? laneId), overrides: section.overrides }
         }, exec.signal),
     }),
   ]

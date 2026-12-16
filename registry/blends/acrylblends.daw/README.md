@@ -76,7 +76,7 @@ The app is built to be driven, and the agent lives in the ACRYL frame, not in th
 
 What the chat gets is the studio:
 
-* **tools** — `daw_status`, `daw_projects`, `daw_project`, `daw_create_project`, `daw_rename_project`, `daw_tracks`, `daw_jobs`, `daw_generate`, `daw_sketch`, `daw_set_tempo`, `daw_open_editor`, `daw_sections`, `daw_add_section`, `daw_set_section`, `daw_move_section`, `daw_duplicate_section`, `daw_analyse`, `daw_play`, `daw_stop`, `daw_harmony`: read the engine, create, rename, retune and open arrangements, search the library, watch the queue, submit an ACE-Step request, write a whole arrangement from one sentence (no model needed), name, add and move the sections of a song, measure a render (peak, RMS, loudness, bands) to describe it, and press play/stop on the open page.
+* **tools** — `daw_status`, `daw_projects`, `daw_project`, `daw_create_project`, `daw_rename_project`, `daw_tracks`, `daw_jobs`, `daw_generate`, `daw_sketch`, `daw_set_tempo`, `daw_open_editor`, `daw_sections`, `daw_add_section`, `daw_set_section`, `daw_move_section`, `daw_duplicate_section`, `daw_analyse`, `daw_play`, `daw_stop`, `daw_harmony`, `daw_mix` (a lane's or the master's level, pan, mute, solo, sends), `daw_section_mix` (a section override): read the engine, create, rename, retune and open arrangements, search the library, watch the queue, submit an ACE-Step request, write a whole arrangement from one sentence (no model needed), name, add and move the sections of a song, measure a render (peak, RMS, loudness, bands) to describe it, and press play/stop on the open page.
 * **the door** — `.acryl/bin/acryl look`, `act`, `frame` and `window`, which read the open page as text and click, type, navigate, play and switch the frame like a person. The same verbs are tools in the chat (`door_look`, `door_act`), so "press play" works;
 * **the canvas picker** — Select in the frame bar turns a click on the studio into a "Selected: …" chip the next message carries.
 
@@ -91,6 +91,7 @@ Nineteen tools, from reading the engine to pressing Play on the open page:
 - `daw_status`, `daw_projects`, `daw_project`, `daw_create_project`, `daw_rename_project`, `daw_tracks`, `daw_jobs`, `daw_generate`
 - `daw_sketch`, `daw_set_tempo`, `daw_open_editor`
 - `daw_sections`, `daw_add_section`, `daw_set_section`, `daw_move_section`, `daw_duplicate_section`
+- `daw_harmony`, `daw_mix`, `daw_section_mix`
 - `daw_analyse` (peak, RMS, loudness, clipping, bands of a render), `daw_play`, `daw_stop`
 
 ## The blend
