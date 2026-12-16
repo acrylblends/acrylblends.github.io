@@ -1276,6 +1276,8 @@ export default {
   },
   editor: {
     sections: 'Sections',
+    theory: 'Theory',
+    theoryNoKey: 'Not enough notes to name a key.',
     library: 'Library',
     libraryHint: 'Click a track to place it on the selected lane at the playhead.',
     libraryEmpty: 'Nothing in the library yet.',

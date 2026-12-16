@@ -534,6 +534,34 @@ async function addLibraryTrack(track: { id: number; title: string; audio_url: st
   }
 }
 
+// ---- the theory drawer: what the notes say (key and chord per bar) ----
+interface TheoryBar { bar: number; startSec: number; endSec: number; numbers: number[]; symbol: string | null; roman: string | null }
+interface TheoryKey { root: number; name: string; mode: string; score: number }
+const theoryOpen = ref(false)
+const theory = ref<{ key: TheoryKey | null; bars: TheoryBar[]; notes: number; bpm: number } | null>(null)
+const theoryLoading = ref(false)
+const theoryError = ref('')
+
+async function toggleTheory(): Promise<void> {
+  theoryOpen.value = !theoryOpen.value
+  if (!theoryOpen.value) return
+  theoryLoading.value = true
+  theoryError.value = ''
+  try {
+    const response = await fetch('/api/harmony/project', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ project: store.project }),
+    })
+    if (!response.ok) throw new Error(`HTTP ${response.status}`)
+    theory.value = await response.json()
+  } catch (e) {
+    theoryError.value = e instanceof Error ? e.message : String(e)
+  } finally {
+    theoryLoading.value = false
+  }
+}
+
 const sections = computed(() => store.project.sections ?? [])
 const selectedSectionId = ref<string | null>(null)
 const renamingSectionId = ref<string | null>(null)
@@ -1524,6 +1552,12 @@ onBeforeRouteLeave((_to, _from, next) => {
           :aria-pressed="libraryOpen"
           @click="toggleLibrary"
         >{{ t('editor.library') }}</button>
+        <button
+          type="button"
+          class="tg"
+          :aria-pressed="theoryOpen"
+          @click="toggleTheory"
+        >{{ t('editor.theory') }}</button>
 
         <div class="ml-auto flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
           <!-- Stereo Master Meter -->
@@ -1900,6 +1934,36 @@ onBeforeRouteLeave((_to, _from, next) => {
     <EditorHotkeysModal :show="showHotkeys" @close="showHotkeys = false" />
     <AiArrangerGuide :open="showArrangerGuide" @close="showArrangerGuide = false" />
 
+    <!-- The theory drawer: the key and the chord of each bar, from the project's own notes -->
+    <aside
+      v-if="theoryOpen"
+      class="fixed bottom-4 right-4 top-24 z-40 flex w-80 flex-col overflow-hidden rounded-lg border border-border bg-panel shadow-xl"
+      role="dialog" :aria-label="t('editor.theory')"
+    >
+      <div class="flex items-center justify-between border-b border-border px-3 py-2">
+        <span class="text-xs font-semibold uppercase tracking-wide text-text-dim">{{ t('editor.theory') }}</span>
+        <button type="button" class="rounded px-1.5 text-sm text-text-dim hover:text-text" :aria-label="t('common.close')" @click="theoryOpen = false">✕</button>
+      </div>
+      <div class="min-h-0 flex-1 overflow-y-auto px-3 py-2">
+        <p v-if="theoryLoading" class="text-xs text-text-dim">{{ t('common.loading') }}</p>
+        <p v-else-if="theoryError" class="text-xs text-status-failed">{{ theoryError }}</p>
+        <template v-else-if="theory">
+          <p v-if="theory.key" class="text-sm font-semibold text-text">
+            {{ theory.key.name }} {{ theory.key.mode }}
+            <span class="ms-1 text-[11px] font-normal text-text-dim">fit {{ Math.round(theory.key.score * 100) }}%</span>
+          </p>
+          <p v-else class="text-xs text-text-dim">{{ t('editor.theoryNoKey') }}</p>
+          <p class="mt-1 text-[11px] text-text-dim">{{ theory.notes }} notes · {{ theory.bpm }} BPM</p>
+          <ol class="mt-3 space-y-1">
+            <li v-for="bar in theory.bars" :key="bar.bar" class="flex items-center justify-between gap-2 rounded-md border border-border/60 bg-panel-2/60 px-2 py-1.5 text-xs">
+              <span class="text-text-dim">{{ bar.bar }}</span>
+              <span class="font-medium text-text">{{ bar.symbol ?? '—' }}</span>
+              <span class="text-accent1-text">{{ bar.roman ?? '' }}</span>
+            </li>
+          </ol>
+        </template>
+      </div>
+    </aside>
     <!-- The library drawer: a rack on the right, one click to place a track on a lane -->
     <aside
       v-if="libraryOpen"

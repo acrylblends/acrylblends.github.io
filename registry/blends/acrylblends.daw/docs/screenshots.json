@@ -14,6 +14,10 @@
       "caption": "The home page: describe a song, or start from an example; the recent tracks and projects beside it"
     },
     {
+      "file": "theory.png",
+      "caption": "Theory: the project's key and a chord with its Roman numeral for every bar, read from the notes"
+    },
+    {
       "file": "sections.png",
       "caption": "Sections: Intro, Verse and Chorus name the parts of the song; a click loops one and the playhead jumps to it"
     },

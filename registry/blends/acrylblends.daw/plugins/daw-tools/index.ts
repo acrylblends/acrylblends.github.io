@@ -14,7 +14,7 @@ import { apiBase, dawJson, engineUp } from '../daw/api.ts'
 import { sketch, type SketchInput } from './sketch.ts'
 
 export const name = 'daw-tools'
-export const inject = ['tools']
+export const inject = ['tools', 'harmony']
 
 /** Every tool answers with one JSON string, which is what the model reads. */
 const output = {
@@ -601,6 +601,20 @@ export function dawTools(ctx: Context): Array<ReturnType<typeof defineTool>> {
             signal: exec.signal,
           })
           return { id: (saved as { id: number }).id, sections: sectionsOf(saved as { data?: Record<string, unknown> }) }
+        }, exec.signal),
+    }),
+    defineTool({
+      name: 'daw_harmony',
+      description:
+        'The harmony of a project: the key its notes are in (tonic, mode, fit score) and, bar by bar, the pitch classes, the chord symbol and its Roman numeral in that key. Numbers are the studio\'s number system inside the answer (1 = C … 12 = B); symbols are for people.',
+      parameters: { project: { type: 'integer', required: true, description: 'The project id from daw_projects.' } },
+      output,
+      execute: (args, exec) =>
+        withEngine(async (url, signal) => {
+          const project = await dawJson<{ id: number; name: string; data?: unknown }>(url, `/api/projects/${String(args.project)}`, { signal })
+          const harmony = ctx.get('harmony') as { analyze(data: unknown): unknown } | undefined
+          if (harmony === undefined) throw new Error('the harmony service is not mounted in this app')
+          return { id: project.id, name: project.name, ...(harmony.analyze(project.data) as Record<string, unknown>) }
         }, exec.signal),
     }),
   ]

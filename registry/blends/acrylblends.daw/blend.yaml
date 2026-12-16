@@ -6,7 +6,7 @@ kind: Blueprint
 metadata:
   id: acrylblends.daw
   name: "ACRYLDAW"
-  version: 0.8.0
+  version: 0.9.0
   category: media
   description: "An agent-driven music studio: generate songs locally, arrange them on a timeline, mix, score, and let an agent run the whole session — the blend, not the desktop app."
   license: MIT
@@ -37,6 +37,10 @@ spec:
     # Sharing: `npm run acryl -- plugin pull github:<owner>/<repo>@<version>` installs a plugin someone released.
     - id: plugin-share
       name: plugin-share
+    # Music theory in numbers (1 = C … 12 = B): scales, chords, keys, Roman numerals, circle of fifths, and the
+    # analysis of a project's notes. Served under /api/harmony; it is a service (`ctx.harmony`), not a screen.
+    - id: harmony
+      name: harmony
     # The studio's tools for the frame's agent: status, projects, library, queue, one ACE-Step request, a sketch, the tempo.
     - id: daw-tools
       name: daw-tools

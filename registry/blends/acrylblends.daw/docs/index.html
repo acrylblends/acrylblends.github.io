@@ -209,6 +209,9 @@ npm run dev</code></pre>
       <p>A project has named parts. <b>Sections</b> sits above the bars: <b>Intro, Verse, Chorus</b>. Click one and it becomes the loop and the playhead jumps to its start; double-click to rename; <b>+</b> adds four bars at the playhead. A selected section shows <b>M</b> (mute every lane for its bars), <b>⧉</b> (duplicate it with its clips and overrides) and <b>×</b> (remove). Clips stay global, so a section can only name a span — and the templates open with three sections already.</p>
       <figure><img class="shot" src="screenshots/section-controls.png" alt="A section selected in the editor"><figcaption>A selected section: M (mute), ⧉ (duplicate), × (remove). Clicking it loops the part.</figcaption></figure>
       <figure><img class="shot" src="screenshots/sections.png" alt="A project with Intro, Verse and Chorus"><figcaption>Cinematic template: Intro, Verse and Chorus over three MIDI lanes.</figcaption></figure>
+      <h3>Theory</h3>
+      <p>The <b>Theory</b> button reads the project's own notes: the key it is in (with how well the notes fit) and, bar by bar, the chord symbol and its Roman numeral. Under it is the harmony engine ACRYL Composer uses — scales, chords, keys, the circle of fifths, interval arithmetic — served at <code>/api/harmony</code> and given to the agent as <code>daw_harmony</code>.</p>
+      <figure><img class="shot" src="screenshots/theory.png" alt="The Theory drawer showing the key and a chord per bar"><figcaption>Theory: D minor, 100% fit, Dm7 · Am7 … one chord per bar.</figcaption></figure>
       <h3>Getting audio in</h3>
       <ul>
         <li>From the <b>Library</b> drawer (the button in the toolbar): the newest tracks beside the timeline, one click to place one on the selected lane at the playhead, snapped to the bar.</li>
@@ -257,7 +260,7 @@ npm run dev</code></pre>
       <p>The agent is not a widget inside the page. In <code>npm run dev</code> the app runs inside the <b>ACRYL frame</b>, whose right-hand panel is the chat (Chat, Claude Code, Codex, Pi, Terminal, Files, Git). Connect a model once in <b>Settings → Models</b>; after that the chat is one keystroke from the studio.</p>
       <figure><img class="shot" src="screenshots/frame.png" alt="The ACRYL frame with the studio in the canvas and the chat on the right"><figcaption>The frame: versions on the left, the studio in the canvas, the chat on the right. No agent UI sits inside the page.</figcaption></figure>
       <h3>What the chat gets</h3>
-      <p>The <code>daw-tools</code> plugin registers nineteen tools on DSH's tool registry, which is the registry the frame's chat reads. They are ordinary tool calls: the model names them and the plugin answers from the engine.</p>
+      <p>The <code>daw-tools</code> plugin registers twenty tools on DSH's tool registry, which is the registry the frame's chat reads. They are ordinary tool calls: the model names them and the plugin answers from the engine.</p>
       <table>
         <tr><th>Tool</th><th>Answers</th></tr>
         <tr><td><code>daw_status</code></td><td>Is the engine up, which engines are ready, GPU and RAM, what the queue is doing.</td></tr>
@@ -273,6 +276,7 @@ npm run dev</code></pre>
         <tr><td><code>daw_move_section</code> · <code>daw_duplicate_section</code></td><td>Move a section with its clips; copy one with its clips and overrides.</td></tr>
         <tr><td><code>daw_analyse</code></td><td>What a render sounds like: peak, RMS, estimated LUFS, clipping, the shape second by second, the band balance — and a sentence.</td></tr>
         <tr><td><code>daw_play</code> · <code>daw_stop</code></td><td>Press the transport on the open page, through the door (the transport lives in the page, not the engine).</td></tr>
+        <tr><td><code>daw_harmony</code></td><td>The key of a project's notes and the chord + Roman numeral of each bar.</td></tr>
       </table>
       <h3>Hearing the mix</h3>
       <p>Exports are WAVs in the library, so the engine can read them back: <code>GET /api/analyze/&lt;track&gt;</code> returns peak and RMS in dBFS, an estimated integrated loudness, clipping, the loudness second by second and a coarse band balance. <code>daw_analyse</code> calls it for the newest render (or a track you name), so the agent can compare two takes and say what changed.</p>
