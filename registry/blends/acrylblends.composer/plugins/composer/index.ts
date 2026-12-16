@@ -314,9 +314,12 @@ function shell(base: string): string {
         <div class="row">
           <button id="chart-go" type="button">Read chart</button>
           <button id="chart-play" type="button">Play the song</button>
+          <button id="chart-reharm" type="button">Reharmonize</button>
           <span id="chart-count" class="muted small"></span>
         </div>
         <div id="chart-roadmap" class="roadmap"></div>
+        <h3>Alternatives per bar</h3>
+        <div id="chart-reharmony" class="results"><p class="muted small">Read a chart, then press Reharmonize.</p></div>
       </section>
     </section>
 
