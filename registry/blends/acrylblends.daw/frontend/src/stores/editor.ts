@@ -373,10 +373,10 @@ export const useEditorStore = defineStore('editor', {
       if (!section) return
       const length = section.endSec - section.startSec
       const at = section.endSec
-      const copy: typeof section = { id: crypto.randomUUID(), name: `${section.name} copy`, startSec: at, endSec: at + length, overrides: section.overrides ? structuredClone(section.overrides) : undefined }
+      const copy: typeof section = { id: crypto.randomUUID(), name: `${section.name} copy`, startSec: at, endSec: at + length, overrides: section.overrides ? JSON.parse(JSON.stringify(section.overrides)) : undefined }
       for (const lane of this.project.lanes) {
         const inside = lane.clips.filter((c) => c.timelineStart >= section.startSec && c.timelineStart < section.endSec)
-        for (const clip of inside) lane.clips.push({ ...structuredClone(clip), id: crypto.randomUUID(), timelineStart: clip.timelineStart + length })
+        for (const clip of inside) lane.clips.push({ ...(JSON.parse(JSON.stringify(clip)) as Clip), id: crypto.randomUUID(), timelineStart: clip.timelineStart + length })
       }
       this.project.sections = [...(this.project.sections ?? []), copy].sort((a, b) => a.startSec - b.startSec)
       this.snapshot()

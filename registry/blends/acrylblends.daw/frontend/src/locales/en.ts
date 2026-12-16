@@ -1473,6 +1473,7 @@ title: 'Trash and tags', text: 'Deleted tracks go to the library\'s trash and st
         { keys: 'V / C / E', action: 'Tool: select, knife, eraser' },
         { keys: 'Del', action: 'Delete the selected clip' },
         { keys: 'Ctrl+D', action: 'Duplicate the selected clip' },
+        { keys: 'Ctrl+C / Ctrl+V', action: 'Copy the selected clip; paste a copy at the playhead' },
         { keys: 'Q', action: 'Quantize the selected MIDI clip to the grid (16th notes)' },
         { keys: 'Ctrl+Z', action: 'Undo, up to 30 steps' },
         { keys: 'Ctrl+Y / Ctrl+Shift+Z', action: 'Redo' },

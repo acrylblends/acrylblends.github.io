@@ -1258,6 +1258,41 @@ async function stretchAll(): Promise<void> {
   for (const clip of store.project.lanes.flatMap((lane) => lane.clips)) await ensureStretched(clip)
 }
 
+// ---- copy and paste a clip: Ctrl+C takes the selected clip, Ctrl+V puts a fresh copy at the playhead ----
+const clipClipboard = ref<{ clip: Clip; laneId: string } | null>(null)
+function copySelectedClip(): boolean {
+  const id = store.selectedClipId
+  if (!id) return false
+  for (const lane of store.project.lanes) {
+    const clip = lane.clips.find((c) => c.id === id)
+    if (!clip) continue
+    // A plain copy: the store's objects are reactive proxies, which structuredClone refuses.
+    clipClipboard.value = { clip: { ...clip, notes: clip.notes?.map((n) => ({ ...n })) }, laneId: lane.id }
+    return true
+  }
+  return false
+}
+function pasteClipboard(): boolean {
+  const board = clipClipboard.value
+  if (!board) return false
+  const lane = store.project.lanes.find((l) => l.id === store.selectedLaneId)
+    ?? store.project.lanes.find((l) => l.id === board.laneId)
+    ?? store.project.lanes[0]
+  if (!lane) return false
+  const bar = ((60 / (store.project.bpm || 120)) * 4)
+  const at = store.project.snapEnabled ? Math.max(0, Math.round(store.playheadSec / bar) * bar) : Math.max(0, store.playheadSec)
+  const copy: Clip = {
+    ...board.clip,
+    notes: board.clip.notes?.map((n) => ({ ...n })),
+    id: crypto.randomUUID(),
+    timelineStart: at,
+  }
+  store.addClip(lane.id, copy)
+  store.selectedClipId = copy.id
+  store.selectedLaneId = lane.id
+  return true
+}
+
 /** Snaps the selected MIDI clip's notes to the grid: the shared tool for the Q key and the agent's daw_quantize. */
 function quantizeSelected(): boolean {
   const id = store.selectedClipId
@@ -1366,6 +1401,15 @@ function onKeydown(e: KeyboardEvent) {
         }
       }
     }
+    return
+  }
+  // Copy the selected clip, and paste a copy of it at the playhead.
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.code === 'KeyC') {
+    if (copySelectedClip()) e.preventDefault()
+    return
+  }
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.code === 'KeyV') {
+    if (pasteClipboard()) e.preventDefault()
     return
   }
   // Quantize the selected MIDI clip to the grid (sixteenth notes of the project's tempo).

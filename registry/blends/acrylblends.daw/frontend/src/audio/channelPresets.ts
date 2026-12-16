@@ -81,7 +81,7 @@ export function savePreset(name: string, settings: ChannelSettings): ChannelPres
   const trimmed = name.trim()
   if (trimmed === '') return loadPresets()
   const saved = loadPresets().filter((preset) => !preset.builtIn && preset.name !== trimmed)
-  saved.unshift({ id: `preset-${crypto.randomUUID()}`, name: trimmed, settings: structuredClone(settings) })
+  saved.unshift({ id: `preset-${crypto.randomUUID()}`, name: trimmed, settings: JSON.parse(JSON.stringify(settings)) as ChannelSettings })
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(saved.filter((preset) => !preset.builtIn)))
   } catch {
