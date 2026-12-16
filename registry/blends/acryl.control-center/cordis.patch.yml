@@ -22,6 +22,8 @@
       name: '@acryldev/web'
     - id: acryl-settings
       name: '@acryldev/settings'
+    - id: '@acryl/ui'
+      name: '@acryldev/ui'
     - id: acryl-app-shell
       name: '@acryldev/app-shell'
     - id: acryl-versions
@@ -30,6 +32,8 @@
       name: '@acryldev/blends-frame'
       config:
         appPage: /app
+    - id: '@acryldev/cloud-sessions'
+      name: '@acryldev/cloud-sessions'
     - id: acryl-plugin-admin
       name: '@acryldev/plugin-admin'
     - id: acryl-system-prompt
