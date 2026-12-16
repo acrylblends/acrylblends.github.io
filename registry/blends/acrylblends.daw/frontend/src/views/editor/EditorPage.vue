@@ -14,6 +14,7 @@ import { encodeWav, encodeWavAsync } from '../../audio/wavEncoder'
 import { encodeMp3Async } from '../../audio/mp3Encoder'
 import { exportForDaw } from '../../utils/dawExport'
 import { parseMidiBytes } from '../../audio/miniMidiPlayer'
+import { saveUserTemplate } from '../../utils/userTemplates'
 import { normalizeToLufs } from '../../utils/loudness'
 import { makeZip } from '../../utils/zip'
 import { projectToMidi } from '../../utils/projectMidi'
@@ -569,6 +570,19 @@ const theoryOpen = ref(false)
 const diagOpen = ref(false)
 /** Volume automation strips under the lanes. */
 const automationOpen = ref(false)
+/** A short message after saving the project as a home-page template. */
+const templateSaved = ref('')
+let templateSavedTimer: ReturnType<typeof setTimeout> | null = null
+function saveAsTemplate(): void {
+  const name = window.prompt(t('editor.templateName'), store.projectName || 'My template')
+  if (name === null) return
+  const trimmed = name.trim()
+  if (trimmed === '') return
+  saveUserTemplate(trimmed, store.project as unknown as Record<string, unknown>)
+  templateSaved.value = t('editor.templateSaved', { name: trimmed })
+  if (templateSavedTimer !== null) clearTimeout(templateSavedTimer)
+  templateSavedTimer = setTimeout(() => { templateSaved.value = '' }, 5000)
+}
 function onSetAutomation(laneId: string, points: AutomationPoint[]): void {
   const lane = store.project.lanes.find((l) => l.id === laneId)
   if (!lane) return
@@ -1588,6 +1602,11 @@ onBeforeRouteLeave((_to, _from, next) => {
         <SaveIcon class="h-3.5 w-3.5 shrink-0" />
         {{ store.saving ? t('editor.saving') : t('common.save') }}
       </button>
+      <button
+        type="button" class="rounded-lg border border-border px-2 py-1 text-xs text-text-dim hover:text-text"
+        :title="t('editor.saveTemplateTitle')" @click="saveAsTemplate"
+      >{{ t('editor.saveTemplate') }}</button>
+      <span v-if="templateSaved" role="status" class="text-xs text-status-done">{{ templateSaved }}</span>
 
       <!-- Undo / Redo controls -->
       <div class="flex items-center gap-1 border-l border-border/60 pl-2">

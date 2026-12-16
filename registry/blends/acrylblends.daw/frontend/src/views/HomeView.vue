@@ -28,6 +28,7 @@ import PlayIcon from '../components/shared/icons/PlayIcon.vue'
 import PauseIcon from '../components/shared/icons/PauseIcon.vue'
 import IdeaComposer from './home/IdeaComposer.vue'
 import { TEMPLATES, type Template } from './home/templates'
+import { listUserTemplates, removeUserTemplate, type UserTemplate } from '../utils/userTemplates'
 import type { TimelineProject } from '../audio/timelineTypes'
 import StatusLed from './home/StatusLed'
 import type { HomeKind } from './home/useIdeaComposer'
@@ -73,6 +74,27 @@ async function openFirstTemplate(): Promise<void> {
   dismissOnboarding()
   const first = TEMPLATES[0]
   if (first) await openTemplate(first)
+}
+
+// ---- templates saved from the editor, kept in this browser ----
+const userTemplates = ref<UserTemplate[]>([])
+const userError = ref('')
+onMounted(() => { userTemplates.value = listUserTemplates() })
+async function openUserTemplate(tpl: UserTemplate): Promise<void> {
+  if (opening.value) return
+  opening.value = `user:${tpl.id}`
+  userError.value = ''
+  try {
+    const created = await projectsApi.createProject(tpl.name, tpl.project as unknown as TimelineProject)
+    await router.push(`/editor/${created.id}`)
+  } catch (e) {
+    userError.value = e instanceof Error ? e.message : String(e)
+  } finally {
+    opening.value = null
+  }
+}
+function deleteUserTemplate(tpl: UserTemplate): void {
+  userTemplates.value = removeUserTemplate(tpl.id)
 }
 
 /** A template becomes an ordinary project, so the editor opens it and the person owns it from the first note. */
@@ -221,6 +243,29 @@ const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visi
           </li>
         </ul>
         <p v-if="templateError" class="mt-2 text-xs text-status-failed">{{ templateError }}</p>
+        <div v-if="userTemplates.length" class="mt-4">
+          <h3 class="text-xs font-semibold text-text-dim">{{ t('home.yourTemplates') }}</h3>
+          <ul class="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3 sm:gap-3">
+            <li v-for="tpl in userTemplates" :key="tpl.id" class="min-w-0">
+              <div class="flex h-full items-stretch gap-1 rounded-xl border border-border bg-panel">
+                <button
+                  type="button" class="flex min-w-0 flex-1 flex-col gap-0.5 p-3 text-left hover:border-accent1/60 disabled:opacity-60"
+                  :disabled="opening !== null" @click="openUserTemplate(tpl)"
+                >
+                  <span class="truncate text-sm font-semibold text-text">{{ tpl.name }}</span>
+                  <span class="text-[11px] text-text-dim">{{ tpl.bpm }} BPM · {{ tpl.bars }} bars</span>
+                  <span class="mt-auto pt-1 text-[11px] text-accent1-text">{{ opening === `user:${tpl.id}` ? t('common.loading') : t('home.openTemplate') }} →</span>
+                </button>
+                <button
+                  type="button" class="shrink-0 px-2 text-xs text-text-dim hover:text-status-failed"
+                  :aria-label="t('home.deleteTemplate', { name: tpl.name })" :title="t('home.deleteTemplate', { name: tpl.name })"
+                  @click="deleteUserTemplate(tpl)"
+                >✕</button>
+              </div>
+            </li>
+          </ul>
+          <p v-if="userError" class="mt-2 text-xs text-status-failed">{{ userError }}</p>
+        </div>
       </section>
 
       <h2 class="mt-7 text-sm font-semibold text-text">{{ t('home.askTitle') }}</h2>

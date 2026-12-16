@@ -4,6 +4,7 @@ Every step ships on its own: a version, a tag, a registry entry, a line here. Fe
 
 ## 0.9.x — the harmony engine and the library safety net
 
+- **0.11.3** — Your templates: Save template in the editor stores the project in localStorage; the home page lists it under Your templates (tempo, bars, open as a copy, remove).
 - **0.11.2** — New tour video (25 s, with the music): the home page and first-run card, the Lo-fi template playing, and the Theory, Library, Diagnostics and Automation panels; fresh desktop screenshots stay as they are. README and the docs hero use the new cut.
 - **0.11.1** — The agent can mix: `daw_mix { project, lane?, volume?, pan?, muted?, solo?, reverbSend?, delaySend? }` (omit `lane` for the master) and `daw_section_mix { project, section, lane, volume?, muted? }` for a per-section override. Tools clamp to the fader range; 30 tests.
 - **0.11.0** — The pre-Blend Electron wrapper (`desktop/`) is removed: the ACRYL frame's `npm run desktop` is the desktop build. `scripts/console.sh` reads the version from the root `package.json`; docs gain a Desktop section.
