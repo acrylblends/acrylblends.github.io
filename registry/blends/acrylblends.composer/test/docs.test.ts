@@ -16,6 +16,7 @@ const FEATURES: [string, string][] = [
   ['scale-families', 'families.png'],
   ['chart-reader', 'endings.png'],
   ['rhythm-patterns', 'rhythms.png'],
+  ['intervals', 'intervals.png'],
   ['tour', 'tour.png'],
 ]
 
