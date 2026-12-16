@@ -8,6 +8,7 @@ export default {
     reset: 'Reset',
     close: 'Close',
     loading: 'Loading…',
+    skipToContent: 'Skip to the studio',
     secondsUnit: 's',
   },
   header: {

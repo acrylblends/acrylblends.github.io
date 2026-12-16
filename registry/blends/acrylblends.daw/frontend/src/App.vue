@@ -49,8 +49,14 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="flex min-h-[100svh] flex-1 flex-col" :class="workspace && 'lg:h-[100svh] lg:min-h-0 lg:flex-none'">
+    <!-- keyboard users: skip the header and the filters, straight to the work -->
+    <a
+      href="#main-content"
+      class="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[100] focus:rounded-md focus:border focus:border-accent1 focus:bg-panel focus:px-3 focus:py-2 focus:text-sm focus:text-text"
+    >{{ t('common.skipToContent') }}</a>
     <AppHeader />
     <main
+      id="main-content" tabindex="-1"
       :class="workspace ? 'flex min-h-0 w-full flex-1 flex-col'
         : wide ? 'mx-auto w-full max-w-[1920px] flex-1 px-4 py-6 sm:px-6 2xl:px-8'
         : 'mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6'"

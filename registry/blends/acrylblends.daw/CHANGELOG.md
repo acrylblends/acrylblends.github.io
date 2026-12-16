@@ -4,6 +4,7 @@ Every step ships on its own: a version, a tag, a registry entry, a line here. Fe
 
 ## 0.9.x — the harmony engine and the library safety net
 
+- **0.9.10** — Accessibility: a *Skip to the studio* link as the first Tab, a single focus ring on every control, reduced-motion respected, `<main>` landmark.
 - **0.9.9** — Library folders: one level beside collections; a folder in the sidebar filters the list, the track's panel files it (or takes it out); deleting a folder keeps its tracks.
 - **0.9.8** — Export the notes: a Standard MIDI File (format 1, 480 PPQ) of every MIDI lane with the project's tempo.
 - **0.9.7** — Drop a `.mid` file on a lane: it becomes a MIDI clip with its notes, snapped to the bar.
