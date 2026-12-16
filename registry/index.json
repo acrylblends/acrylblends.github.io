@@ -250,8 +250,7 @@
       "license": "MIT",
       "category": "media",
       "description": "An agent-driven music studio: generate songs locally, arrange them on a timeline, mix, score, and let an agent run the whole session — the blend, not the desktop app.",
-      "runtime": "acryl",
-      "status": "converting",
+      "runtime": "acrylblends",
       "origin": "official"
     },
     {
