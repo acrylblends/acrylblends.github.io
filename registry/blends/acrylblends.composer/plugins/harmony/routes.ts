@@ -5,7 +5,7 @@
  * there is exactly one spelling of every pitch. Query parameters are numbers, not note names.
  */
 import { Acryl } from '@acryldev/blends'
-import { type N, SCALES, toNumber } from './engine.ts'
+import { chordsOf, type N, SCALES, toNumber } from './engine.ts'
 import { parseChart } from './chart.ts'
 import { type Harmony, INTERVAL_NAMES } from './index.ts'
 
@@ -75,6 +75,9 @@ export function harmonyApi(harmony: Harmony): Acryl {
       const id = c.req.query('id') ?? undefined
       if (id !== undefined && !SCALES.some((s) => s.id === id)) return bad(c, `unknown scale id: ${id}`)
       const key = harmony.key(root, mode, id)
+      const stackQuery = c.req.query('stack')
+      const stack = stackQuery === 'fourths' || stackQuery === 'seconds' ? stackQuery : 'thirds'
+      const size = Math.max(3, Math.min(5, Number(c.req.query('size')) || (stack === 'thirds' ? 4 : 3)))
       const chord = (row: (typeof key)['triads'][number]) => ({
         degree: row.degree + 1,
         roman: row.roman,
@@ -97,6 +100,8 @@ export function harmonyApi(harmony: Harmony): Acryl {
         circle: key.circle,
         triads: key.triads.map(chord),
         sevenths: key.sevenths.map(chord),
+        stack: { stack, size },
+        stacked: chordsOf(key.root, key.scale.scale.id, { stack, size }).map(chord),
         modes: key.modes.map((m) => ({
           roman: m.roman,
           root: m.root,
