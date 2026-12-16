@@ -639,6 +639,11 @@ async function toggleTheory(): Promise<void> {
 }
 
 const sections = computed(() => store.project.sections ?? [])
+const totalClips = computed(() => store.project.lanes.reduce((n, l) => n + l.clips.length, 0))
+function addEmptyLane(): void {
+  const lane = store.addLane()
+  store.selectedLaneId = lane.id
+}
 const selectedSectionId = ref<string | null>(null)
 const renamingSectionId = ref<string | null>(null)
 const sectionDraft = ref('')
@@ -2071,6 +2076,19 @@ onBeforeRouteLeave((_to, _from, next) => {
                 @toggle-solo="(payload) => onToggleSolo(lane.id, payload)"
                 @update-color="(colorId) => store.updateLaneColor(lane.id, colorId)"
               />
+
+              <!-- An empty project says what to do next, instead of showing only a ruler. -->
+              <div
+                v-if="totalClips === 0"
+                class="mx-3 mt-3 rounded-xl border border-dashed border-border bg-panel/40 p-5 text-center"
+              >
+                <p class="text-sm font-medium text-text">{{ t('editor.emptyTitle') }}</p>
+                <p class="mx-auto mt-1 max-w-md text-xs leading-5 text-text-dim">{{ t('editor.emptyText') }}</p>
+                <div class="mt-3 flex flex-wrap justify-center gap-2">
+                  <button type="button" class="tg" @click="addEmptyLane">+ {{ t('editor.emptyAddTrack') }}</button>
+                  <button type="button" class="tg" @click="toggleLibrary">{{ t('editor.emptyLibrary') }}</button>
+                </div>
+              </div>
 
               <!-- Spacer to prevent the last track from touching the scrollbar -->
               <div class="h-8 shrink-0 w-full"></div>

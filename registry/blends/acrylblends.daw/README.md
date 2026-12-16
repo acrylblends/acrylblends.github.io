@@ -58,6 +58,7 @@ A GPU is strongly recommended (CUDA or Apple Metal); the header shows what is fr
 ## The studio
 
 * **Keyboard first** — a skip link to the studio, one focus ring for every control, Space / Q (quantize) / `?` shortcuts, reduced-motion honoured.
+* **Empty projects** — a hint that says the three ways forward: add a track, drop a file, open the library.
 * **Templates** — three built-in (Lo-fi, Cinematic, Club) plus your own: *Save template* in the editor keeps a project in the browser and lists it on the home page.
 * **First run** — a once-only card: three steps to a song, starting from a template that needs no download.
 * **Create** — one prompt, or lyrics and a style. Pick the engine, length, takes and tempo; the queue runs locally and the takes land in the library.

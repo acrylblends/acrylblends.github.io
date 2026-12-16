@@ -34,6 +34,10 @@
       "caption": "Theory: the project's key and a chord with its Roman numeral for every bar, read from the notes"
     },
     {
+      "file": "empty-editor.png",
+      "caption": "An empty project: what to do next — add a track, open the library, or drop a file"
+    },
+    {
       "file": "sections.png",
       "caption": "Sections: Intro, Verse and Chorus name the parts of the song; a click loops one and the playhead jumps to it"
     },

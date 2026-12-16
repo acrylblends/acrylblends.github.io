@@ -371,6 +371,9 @@ const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visi
         </div>
       </section>
 
+      <p v-if="!recentProjects.length" class="rounded-xl border border-dashed border-border p-4 text-xs text-text-dim">
+        {{ t('home.noProjects') }}
+      </p>
       <section v-if="recentProjects.length" class="rounded-xl border border-border bg-panel" aria-labelledby="home-projects">
         <div class="flex min-h-12 items-center justify-between gap-3 px-4 pt-2">
           <h2 id="home-projects" class="text-base font-semibold text-text">{{ t('home.recentProjects') }}</h2>
