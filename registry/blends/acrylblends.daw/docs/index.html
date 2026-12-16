@@ -249,7 +249,7 @@ npm run dev</code></pre>
         <li>From the library page: a generated track, or <b>Uploaded</b> — drag a file into the library.</li>
         <li>From stems: Demucs splits a track into vocals, drums, bass and other; each stem becomes a lane.</li>
         <li>From the <b>AI arranger</b>: it writes a new part into the project, with the notes it played.</li>
-        <li><b>Drop a .mid file</b> on a lane: it becomes a MIDI clip at that bar, with the notes it contains (no upload, no engine).</li>
+        <li><b>Drop a .mid file</b> on a lane: it becomes a MIDI clip at that bar, with the notes it contains (no upload, no engine). A file with several tracks makes a <b>lane per track</b> (the dropped lane takes the first; the rest are added under it, named after their track).</li>
         <li><b>+ Track</b> adds an empty lane; a MIDI lane takes notes and an instrument.</li>
       </ul>
       <figure><img class="shot" src="screenshots/library-drawer.png" alt="The library drawer in the editor"><figcaption>The library drawer: one click to place a track on the selected lane.</figcaption></figure>

@@ -1226,17 +1226,44 @@ async function onDropAudio(laneId: string, payload: { file: File; timelineStart:
       }
       const bar = barSec.value
       const at = store.project.snapEnabled ? Math.max(0, Math.round(payload.timelineStart / bar) * bar) : Math.max(0, payload.timelineStart)
-      store.addClip(laneId, {
-        id: crypto.randomUUID(),
-        type: 'midi',
-        sourceLabel: payload.file.name.replace(/\.(mid|midi)$/i, ''),
-        timelineStart: at,
-        trimStart: 0,
-        trimEnd: parsed.durationSec,
-        instrument: 'triangle',
-        notes: parsed.notes,
+      const baseName = payload.file.name.replace(/\.(mid|midi)$/i, '')
+      const tracks = (parsed.tracks ?? []).filter((track) => track.notes.length > 0)
+      // A file with several tracks gets a lane per track: the dropped lane takes the first, the rest are added under it.
+      const first = tracks.length > 1 ? tracks : null
+      if (first === null) {
+        store.addClip(laneId, {
+          id: crypto.randomUUID(),
+          type: 'midi',
+          sourceLabel: baseName,
+          timelineStart: at,
+          trimStart: 0,
+          trimEnd: parsed.durationSec,
+          instrument: 'triangle',
+          notes: parsed.notes,
+        })
+        store.selectedLaneId = laneId
+        return
+      }
+      let firstLaneId = laneId
+      first.forEach((track, i) => {
+        const target = i === 0
+          ? (store.project.lanes.find((l) => l.id === laneId) ?? null)
+          : null
+        const lane = target ?? store.addLane()
+        if (target === null) store.renameLane(lane.id, track.name || `${baseName} ${i + 1}`)
+        if (i === 0) firstLaneId = lane.id
+        store.addClip(lane.id, {
+          id: crypto.randomUUID(),
+          type: 'midi',
+          sourceLabel: track.name || `${baseName} ${i + 1}`,
+          timelineStart: at,
+          trimStart: 0,
+          trimEnd: parsed.durationSec,
+          instrument: 'triangle',
+          notes: track.notes,
+        })
       })
-      store.selectedLaneId = laneId
+      store.selectedLaneId = firstLaneId
       return
     } catch (e) {
       store.error = e instanceof Error ? e.message : String(e)
