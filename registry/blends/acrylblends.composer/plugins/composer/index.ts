@@ -326,6 +326,14 @@ function shell(base: string): string {
         <div id="chart-analysis" class="results"><p class="muted small">Every symbol: notes, family, complexity, numeral in the key.</p></div>
         <h3>Roadmap</h3>
         <div id="chart-roadmap-view" class="results"><p class="muted small">Key areas over time, the pivots between them, the numerals in each key, the named progressions.</p></div>
+        <h3>Note pattern</h3>
+        <div class="row">
+          <label class="ctl">order <select id="np-order"><option value="up">up</option><option value="down">down</option><option value="updown">up then down</option></select></label>
+          <label class="ctl">cell <input id="np-cell" type="text" value="0 2 1" style="width:6em"></label>
+          <label class="ctl">octave <select id="np-oct"><option value="-1">−1</option><option value="0" selected>0</option><option value="1">+1</option></select></label>
+          <button id="np-go" type="button">▶ play the pattern</button>
+        </div>
+        <div id="np-out" class="results"><p class="muted small">Read a chart, then play a line through it.</p></div>
       </section>
     </section>
 
@@ -422,7 +430,7 @@ export function apply(ctx: Context): void {
     })
     .get(`${PAGE}/:file`, async (c) => {
       const file = c.req.param('file') ?? ''
-      const allowed = new Set(['app.js', 'app.css', 'roll.js', 'moods.js', 'arrange.js', 'patterns.js', 'hooks.js', 'piano.js', 'session.js', 'voicings.js', 'reharmonize.js', 'harmonize.js', 'tour.js', 'tracks.js', 'instruments.js', 'walking.js', 'rhythm.js', 'explorer.js', 'roadmap.js'])
+      const allowed = new Set(['app.js', 'app.css', 'roll.js', 'moods.js', 'arrange.js', 'patterns.js', 'hooks.js', 'piano.js', 'session.js', 'voicings.js', 'reharmonize.js', 'harmonize.js', 'tour.js', 'tracks.js', 'instruments.js', 'walking.js', 'rhythm.js', 'explorer.js', 'roadmap.js', 'notePatterns.js'])
       if (!allowed.has(file)) return c.json({ error: 'no such file' }, 404)
       const type = file.endsWith('.css') ? 'text/css' : 'text/javascript'
       return c.body(await asset(file), 200, { 'content-type': `${type}; charset=utf-8`, 'cache-control': 'no-store' })

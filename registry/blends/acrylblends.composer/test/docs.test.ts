@@ -21,6 +21,7 @@ const FEATURES: [string, string][] = [
   ['reharmonize', 'reharmonize.png'],
   ['chart-analysis', 'analysis.png'],
   ['song-roadmap', 'roadmap.png'],
+  ['note-patterns', 'note-pattern.png'],
   ['tour', 'tour.png'],
 ]
 
