@@ -4,7 +4,7 @@
 
 export const TRACKS = [
   { id: 'chords', label: 'Chords', instrument: 'piano', gain: 1, mute: false },
-  { id: 'bass', label: 'Bass', instrument: 'upright', gain: 1, mute: false },
+  { id: 'bass', label: 'Bass', instrument: 'bass', gain: 1, mute: false },
   { id: 'drums', label: 'Drums', instrument: 'kit', gain: 1, mute: false },
   { id: 'melody', label: 'Melody', instrument: 'piano', gain: 1, mute: false },
 ]
