@@ -264,6 +264,15 @@ function shell(base: string): string {
         <h3>Chord scales</h3>
         <div id="explorer-scales" class="results"></div>
       </section>
+      <section class="panel">
+        <h2>Scale families</h2>
+        <div class="row">
+          <label>fits <input id="family-fit" type="text" placeholder="1 5 8 12" style="width:9em"></label>
+          <button id="family-clear" type="button">clear</button>
+          <span class="muted small">every mode of every family, side by side; filter by the notes of a chord</span>
+        </div>
+        <div id="families" class="families"></div>
+      </section>
     </section>
 
     <section class="screen" data-screen="hook">

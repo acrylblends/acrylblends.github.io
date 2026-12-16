@@ -1060,3 +1060,23 @@ input[type='checkbox'] {
   font-size: 12px;
   width: 100%;
 }
+
+/* Scale families: columns of modes, dimmed when they do not hold the chord. */
+.families {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 12px;
+  margin-top: 10px;
+}
+.family-col .mode-row {
+  display: grid;
+  gap: 2px;
+  padding: 3px 6px;
+  border-radius: 4px;
+}
+.family-col .mode-row:hover {
+  background: var(--surface);
+}
+.family-col .mode-row.dim {
+  opacity: 0.28;
+}
