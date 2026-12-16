@@ -14,6 +14,7 @@ import { encodeWav } from '../../audio/wavEncoder'
 import { encodeMp3 } from '../../audio/mp3Encoder'
 import { exportForDaw } from '../../utils/dawExport'
 import { normalizeToLufs } from '../../utils/loudness'
+import { makeZip } from '../../utils/zip'
 import { timeStretchBuffer } from '../../audio/timeStretchEngine'
 import { TRACK_COLORS } from '../../utils/trackColors'
 import { detectBpm } from '../../audio/bpmDetector'
@@ -62,7 +63,7 @@ const { t } = useI18n()
 const buffers = ref<Map<string, AudioBuffer>>(new Map())
 const loadingAudio = ref(true)
 const pickerOpenForNewLane = ref(false)
-const exportFormat = ref<'wav' | 'mp3' | 'stems' | 'dawproject'>('wav')
+const exportFormat = ref<'wav' | 'mp3' | 'stems' | 'dawproject' | 'sections'>('wav')
 /** Loudness target for a mix export: off, streaming (-14), or club (-9). */
 const exportLoudness = ref<'off' | 'streaming' | 'club'>('off')
 /** Stem export progress ("3/7"), shown on the export button. */
@@ -915,6 +916,27 @@ async function doExport(): Promise<void> {
     const rendered = exportLoudness.value === 'off'
       ? raw
       : normalizeToLufs(raw, exportLoudness.value === 'streaming' ? -14 : -9).buffer
+    if (fmt === 'sections' && store.project.sections && store.project.sections.length > 0) {
+      // One WAV per named part, in a ZIP: the batch a person hands to a collaborator or checks part by part.
+      const files: { name: string; data: Uint8Array }[] = []
+      for (const [i, section] of [...store.project.sections].sort((a, b) => a.startSec - b.startSec).entries()) {
+        const start = Math.max(0, Math.floor(section.startSec * rendered.sampleRate))
+        const end = Math.min(rendered.length, Math.ceil(section.endSec * rendered.sampleRate))
+        const length = Math.max(1, end - start)
+        const part = new AudioBuffer({ length, numberOfChannels: rendered.numberOfChannels, sampleRate: rendered.sampleRate })
+        for (let c = 0; c < rendered.numberOfChannels; c += 1) {
+          part.copyToChannel(rendered.getChannelData(c).subarray(start, end), c)
+        }
+        const bytes = new Uint8Array(await encodeWav(part).arrayBuffer())
+        const safe = section.name.replace(/[\/:*?"<>|]+/g, ' ').trim() || `Section ${i + 1}`
+        files.push({ name: `${String(i + 1).padStart(2, '0')} ${safe}.wav`, data: bytes })
+      }
+      const blob = makeZip(files)
+      downloadBlob(blob, `${store.projectName || 'project'}-sections.zip`)
+      exportedKind.value = 'daw'
+      exportedOk.value = true
+      return
+    }
     const blob = fmt === 'wav' ? encodeWav(rendered) : encodeMp3(rendered)
     downloadBlob(blob, `${store.projectName || 'mix'}.${fmt}`)
 
@@ -1466,6 +1488,7 @@ onBeforeRouteLeave((_to, _from, next) => {
           <option value="mp3">MP3</option>
           <option value="stems">{{ t('editor.exportStems') }}</option>
           <option value="dawproject">{{ t('editor.exportDawproject') }}</option>
+          <option value="sections">{{ t('editor.exportSections') }}</option>
         </select>
         <button
           type="button"

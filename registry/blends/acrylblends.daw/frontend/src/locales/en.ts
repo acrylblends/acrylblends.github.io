@@ -1326,6 +1326,7 @@ title: 'Trash and tags', text: 'Deleted tracks go to the library\'s trash and st
     export: 'Export',
     exportedAsNewTrack: 'Exported as a new track.',
     exportStems: 'Stems + Reaper (.zip)',
+    exportSections: 'Sections (one WAV each, ZIP)',
     exportDawproject: 'DAWproject (Bitwig, Studio One, Cubase)',
     exportStretchFailed: 'A warped clip could not be time-stretched, so the export was stopped. Try again, or turn Warp off for that clip.',
     exportedForDaw: 'Done: every track was exported as its own file from the start of the project, with the tempo. Open it in your DAW.',

@@ -4,6 +4,7 @@ Every step ships on its own: a version, a tag, a registry entry, a line here. Fe
 
 ## 0.9.x — the harmony engine and the library safety net
 
+- **0.9.6** — Batch export: *Sections (one WAV each, ZIP)* — every named part rendered and packed into one archive, loudness target applied.
 - **0.9.5** — First-run card on the home page: *Three steps to a song* (open the Lo-fi template, play, change the tempo), shown once, dismissable.
 - **0.9.4** — Loudness-targeted export: *As mixed*, *−14 LUFS (streaming)* or *−9 LUFS (club)* next to the format; the render is scaled with a soft ceiling (a −14 export measures −14 on the analyser).
 - **0.9.3** — Delete asks once when a project still plays the track (used-by list guards the trash).
