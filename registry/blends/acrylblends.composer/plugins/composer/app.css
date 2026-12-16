@@ -1051,3 +1051,12 @@ input[type='checkbox'] {
 .track .mono {
   text-align: right;
 }
+
+.track {
+  grid-template-columns: 92px 128px 1fr 36px;
+}
+.track select {
+  height: 24px;
+  font-size: 12px;
+  width: 100%;
+}

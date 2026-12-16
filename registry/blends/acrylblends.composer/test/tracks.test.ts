@@ -28,5 +28,5 @@ test('gains are clamped, and a stored payload round-trips', () => {
 test('a broken or old payload falls back to the defaults', () => {
   assert.deepEqual(parse(undefined), defaultTracks())
   assert.deepEqual(parse('nonsense'), defaultTracks())
-  assert.deepEqual(parse([{ id: 'bass', gain: 0.25, mute: true }])[1], { id: 'bass', label: 'Bass', instrument: 'upright', gain: 0.25, mute: true })
+  assert.deepEqual(parse([{ id: 'bass', gain: 0.25, mute: true }])[1], { id: 'bass', label: 'Bass', instrument: 'bass', gain: 0.25, mute: true })
 })

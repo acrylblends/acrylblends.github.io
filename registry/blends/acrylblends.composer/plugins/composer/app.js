@@ -12,6 +12,7 @@ import { substitutions } from './reharmonize.js'
 import { harmonize } from './harmonize.js'
 import { TOUR } from './tour.js'
 import { defaultTracks, effectiveGain, setGain, toggleMute } from './tracks.js'
+import { INSTRUMENTS, instrumentOf } from './instruments.js'
 
 const BASE = window.__BASE__ ?? ''
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
@@ -68,18 +69,28 @@ function actx() {
 const frequency = (midi) => 440 * Math.pow(2, (midi - 69) / 12)
 const midiOf = (number) => 59 + number
 
-function voice(context, midi, at, duration, gain = 0.16) {
-  if (piano !== null && piano.ready() && piano.play(midi, at, duration, gain * 3)) return
-  const osc = context.createOscillator()
+/** Play one note: the sampled piano when asked for it, otherwise the instrument's partials. */
+function voice(context, midi, at, duration, gain = 0.16, instrumentId = 'piano') {
+  const instrument = instrumentOf(instrumentId)
+  if (instrument.kind === 'sampled' && piano !== null && piano.ready() && piano.play(midi, at, duration, gain * 3)) return
   const amp = context.createGain()
-  osc.type = 'triangle'
-  osc.frequency.value = frequency(midi)
+  const shared = Math.max(0.02, duration - 0.03)
   amp.gain.setValueAtTime(0.0001, at)
-  amp.gain.exponentialRampToValueAtTime(gain, at + 0.012)
+  amp.gain.exponentialRampToValueAtTime(Math.max(0.0002, gain * (instrument.kind === 'synth' ? 1.4 : 1)), at + 0.012)
   amp.gain.exponentialRampToValueAtTime(0.0001, at + duration)
-  osc.connect(amp).connect(context.destination)
-  osc.start(at)
-  osc.stop(at + duration + 0.05)
+  amp.connect(context.destination)
+  const waves = instrument.kind === 'synth' ? instrument.waves : [{ type: 'triangle', ratio: 1, gain: 1 }]
+  for (const wave of waves) {
+    const osc = context.createOscillator()
+    osc.type = wave.type
+    osc.frequency.value = frequency(midi) * wave.ratio
+    osc.detune.value = instrument.kind === 'synth' && wave.ratio === 1.006 ? 4 : 0
+    const level = context.createGain()
+    level.gain.value = wave.gain
+    osc.connect(level).connect(amp)
+    osc.start(at)
+    osc.stop(at + shared + 0.05)
+  }
 }
 
 function beginRoll(items, label, lead = 0.04) {
@@ -548,9 +559,11 @@ function startBacking(loop) {
       setTimeout(() => prompt(label, `next ${following.map(nameOf).join(' ')} · ${following.join(' ')}`), when)
       if (style.id === 'block') {
         const chordGain = effectiveGain(state.tracks.find((t) => t.id === 'chords'))
-        for (const n of numbers) voice(context, midiOf(n) + state.transpose, next, bar * 0.9, 0.1 * chordGain)
+        const chordInstrument = instrumentOf(state.tracks.find((t) => t.id === 'chords')?.instrument).id
+        for (const n of numbers) voice(context, midiOf(n) + state.transpose, next, bar * 0.9, 0.1 * chordGain, chordInstrument)
         const bassGain = effectiveGain(state.tracks.find((t) => t.id === 'bass'))
-        if (state.bass && numbers.length > 0) voice(context, midiOf(numbers[0]) - 12 + state.transpose, next, bar * 0.9, 0.14 * bassGain)
+        const bassInstrument = instrumentOf(state.tracks.find((t) => t.id === 'bass')?.instrument).id
+        if (state.bass && numbers.length > 0) voice(context, midiOf(numbers[0]) - 12 + state.transpose, next, bar * 0.9, 0.14 * bassGain, bassInstrument)
       } else {
         const events = barEvents(style, barNumber)
         const at = (offset) => next + offset * beat
@@ -560,10 +573,10 @@ function startBacking(loop) {
         for (const offset of events.hat) drumHit(context, 'hat', at(offset), 0.6 * drumGain)
         for (const note of events.bass) {
           if (numbers.length === 0) continue
-          voice(context, midiOf(numbers[0]) - 12 + note.interval + state.transpose, at(note.beat), note.length * beat, 0.14 * bassGain)
+          voice(context, midiOf(numbers[0]) - 12 + note.interval + state.transpose, at(note.beat), note.length * beat, 0.14 * bassGain, bassInstrument)
         }
         for (const note of events.comp) {
-          for (const n of numbers) voice(context, midiOf(n) + state.transpose, at(note.beat), note.length * beat, 0.07 * chordGain)
+          for (const n of numbers) voice(context, midiOf(n) + state.transpose, at(note.beat), note.length * beat, 0.07 * chordGain, chordInstrument)
         }
       }
       if (state.metronome) for (let b = 0; b < beats; b++) clickAt(context, next + b * beat, b === 0)
@@ -898,6 +911,10 @@ function wire() {
     const target = event.target
     if (target.dataset.mute) state.tracks = toggleMute(state.tracks, target.dataset.mute)
     if (target.dataset.gain) state.tracks = setGain(state.tracks, target.dataset.gain, Number(target.value) / 100)
+    if (target.dataset.instrument) {
+      const id = target.dataset.instrument
+      state.tracks = state.tracks.map((track) => (track.id === id ? { ...track, instrument: target.value } : track))
+    }
     renderTracks()
   })
   $('tracks').addEventListener('input', (event) => {
@@ -1471,6 +1488,9 @@ function renderTracks() {
     .map(
       (track) => `<div class="track">
         <label class="ctl"><input type="checkbox" data-mute="${track.id}" ${track.mute ? 'checked' : ''}> ${track.label}</label>
+        <select data-instrument="${track.id}" aria-label="${track.label} instrument" ${track.id === 'drums' ? 'disabled' : ''}>
+          ${INSTRUMENTS.map((instrument) => `<option value="${instrument.id}" ${instrument.id === track.instrument ? 'selected' : ''}>${instrument.label}</option>`).join('')}
+        </select>
         <input type="range" min="0" max="100" value="${Math.round(track.gain * 100)}" data-gain="${track.id}" aria-label="${track.label} volume">
         <span class="mono muted small">${Math.round(effectiveGain(track) * 100)}%</span>
       </div>`,
