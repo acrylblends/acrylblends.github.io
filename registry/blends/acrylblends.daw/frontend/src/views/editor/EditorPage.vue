@@ -33,6 +33,11 @@ import ChannelStrip from '../../components/shared/ChannelStrip.vue'
 import { loadPresets, savePreset, removePreset, type ChannelPreset } from '../../audio/channelPresets'
 import TimelineLane from '../../components/editor/TimelineLane.vue'
 import MidiNoteEditor from '../../components/editor/MidiNoteEditor.vue'
+import ScoreEditor from '../../components/score/ScoreEditor.vue'
+import { scoreToAbc } from '../../audio/score/write'
+import { abcToScore } from '../../audio/score/parse'
+import { clipNotesFromScore, scoreFromClipNotes } from '../../audio/score/bridge'
+import type { Score } from '../../audio/score/types'
 import type { MidiNote } from '../../audio/miniMidiPlayer'
 import LibraryPicker from '../../components/editor/LibraryPicker.vue'
 import EditorHelpModal from '../../components/editor/EditorHelpModal.vue'
@@ -602,6 +607,31 @@ function togglePianoRoll(): void {
   if (!selectedMidiClip.value) return
   pianoRollOpen.value = !pianoRollOpen.value
 }
+/** The selected MIDI clip in the full staff editor: the clip's notes as a score (ABC v-model), applied back on Save. */
+const scoreOpen = ref(false)
+const scoreAbc = ref('')
+const scoreError = ref('')
+function openScore(): void {
+  const clip = selectedMidiClip.value
+  if (!clip) return
+  const score = scoreFromClipNotes(clip.notes ?? [], store.project.bpm || 120, clip.sourceLabel ?? '') as unknown as Score
+  scoreAbc.value = scoreToAbc(score)
+  scoreError.value = ''
+  scoreOpen.value = true
+}
+function applyScore(): void {
+  const clip = selectedMidiClip.value
+  if (!clip) return
+  try {
+    const parsed = abcToScore(scoreAbc.value)
+    const notes = clipNotesFromScore(parsed.score).map((n) => ({ note: n.note, startSec: n.startSec, durationSec: n.durationSec, velocity: n.velocity ?? 80, channel: n.channel ?? 1 }))
+    store.updateClip(clip.id, { notes }, true)
+    scoreOpen.value = false
+  } catch (e) {
+    scoreError.value = e instanceof Error ? e.message : String(e)
+  }
+}
+
 function applyMidiNotes(notes: MidiNote[]): void {
   const clip = selectedMidiClip.value
   if (!clip) return
@@ -1899,6 +1929,10 @@ onBeforeRouteLeave((_to, _from, next) => {
           @click="togglePianoRoll"
         >{{ t('editor.notesButton') }}</button>
         <button
+          type="button" class="tg" :disabled="!selectedMidiClip" :title="t('editor.scoreTitle')"
+          @click="openScore"
+        >{{ t('editor.scoreButton') }}</button>
+        <button
           type="button"
           class="tg"
           :aria-pressed="libraryOpen"
@@ -2205,6 +2239,28 @@ onBeforeRouteLeave((_to, _from, next) => {
           <p v-if="exportedOk" class="rounded-lg bg-panel-2 p-2 text-xs text-text-dim">{{ exportedKind === 'daw' ? t('editor.exportedForDaw') : t('editor.exportedAsNewTrack') }}</p>
         </div>
         <div v-show="rightDockUsed" id="editor-dock-right" class="flex min-h-0 w-[26rem] shrink-0 flex-col gap-3 overflow-y-auto"></div>
+
+        <!-- The selected MIDI clip in the staff editor (the ABC model the score workspace uses) -->
+        <Teleport to="body">
+          <div
+            v-if="scoreOpen" class="fixed inset-0 z-[80] flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
+            role="dialog" aria-modal="true" :aria-label="t('editor.scoreDialog')"
+          >
+            <div class="flex h-[86vh] w-[min(96vw,84rem)] flex-col overflow-hidden rounded-xl border border-border bg-panel shadow-2xl">
+              <div class="flex items-center justify-between gap-3 border-b border-border px-4 py-2">
+                <strong class="text-sm font-semibold text-text">{{ t('editor.scoreDialog') }} · {{ selectedMidiClip?.sourceLabel || t('editor.pianoRollUntitled') }}</strong>
+                <div class="flex items-center gap-2">
+                  <span v-if="scoreError" class="text-xs text-status-failed">{{ scoreError }}</span>
+                  <button type="button" class="rounded-lg border border-border px-2 py-1 text-xs text-text-dim hover:text-text" @click="scoreOpen = false">{{ t('common.cancel') }}</button>
+                  <button type="button" class="accent-gradient rounded-lg px-3 py-1 text-xs font-medium text-white" @click="applyScore">{{ t('editor.scoreApply') }}</button>
+                </div>
+              </div>
+              <div class="min-h-0 flex-1 overflow-auto">
+                <ScoreEditor v-model="scoreAbc" />
+              </div>
+            </div>
+          </div>
+        </Teleport>
 
         <!-- The piano roll of the selected MIDI clip -->
         <div v-if="pianoRollOpen && selectedMidiClip" class="fixed bottom-4 left-1/2 z-40 w-[min(62rem,92vw)] -translate-x-1/2 shadow-2xl">

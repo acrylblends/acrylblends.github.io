@@ -4,6 +4,7 @@ Every step ships on its own: a version, a tag, a registry entry, a line here. Fe
 
 ## 0.9.x — the harmony engine and the library safety net
 
+- **0.12.3** — Edit in the staff: the editor's Score button opens the selected MIDI clip in the full score editor (the ABC model of Create's notes) via a pure bridge (clip notes ↔ score ticks, 3 tests); Apply writes the notes back into the clip. Verified in the browser: the Chords clip opened with its 32 notes in the Instrument voice and Apply closed cleanly. 52 tests.
 - **0.12.2** — New tour video (23 s, with the music): home and first-run card, the Lo-fi template playing, its piano roll, the Theory panel, the Automation strips; the export scope is visible in the toolbar. Docs hero, README and the release asset use the new cut.
 - **0.12.1** — Piano roll: Notes opens the selected MIDI clip as a grid (a row per semitone, a column per sixteenth) — click adds, drag moves, the right edge resizes, double-click removes; undoable. `audio/midiEdit.ts` pure helpers + four tests; 49 total. Verified: the Chords clip opened with 32 notes and a grid click added one.
 - **0.12.0** — Export progress and cancel: the offline render suspends at eight points (OfflineAudioContext.suspend) to report a 0–100% progress and to stop when Cancel is pressed (nothing is written). Verified: cancelling a 5-minute render shows 'Export cancelled.' with no download; a normal export still completes. Two new tests; 45 total.

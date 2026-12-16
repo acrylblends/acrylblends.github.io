@@ -58,6 +58,7 @@ A GPU is strongly recommended (CUDA or Apple Metal); the header shows what is fr
 ## The studio
 
 * **Keyboard first** — a skip link to the studio, one focus ring for every control, Space / Q (quantize) / `?` shortcuts, reduced-motion honoured.
+* **Edit in the staff** — Score opens the selected MIDI clip in the full score editor (piano roll, staff, properties, ABC); Apply writes the notes back.
 * **Piano roll** — Notes opens the selected MIDI clip as a grid: click adds, drag moves, the right edge resizes, double-click removes; Q quantizes.
 * **Empty projects** — a hint that says the three ways forward: add a track, drop a file, open the library.
 * **Templates** — three built-in (Lo-fi, Cinematic, Club) plus your own: *Save template* in the editor keeps a project in the browser and lists it on the home page.
