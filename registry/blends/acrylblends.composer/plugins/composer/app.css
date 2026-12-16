@@ -1080,3 +1080,23 @@ input[type='checkbox'] {
 .family-col .mode-row.dim {
   opacity: 0.28;
 }
+
+/* Focus mode: the panels step aside and the roll takes the room. */
+body.focus .wheel-panel,
+body.focus .key-panel,
+body.focus .inspector-panel,
+body.focus .progression-panel,
+body.focus .screen-head .hint {
+  display: none !important;
+}
+body.focus #roll {
+  height: 360px;
+}
+body.focus .roll-panel {
+  min-height: 560px;
+}
+body.focus #focus {
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+  border-color: var(--accent);
+  color: var(--accent);
+}

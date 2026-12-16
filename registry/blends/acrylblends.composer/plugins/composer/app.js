@@ -1019,6 +1019,12 @@ function wire() {
     }
   })
 
+  $('focus').addEventListener('click', () => applyFocus(!document.body.classList.contains('focus')))
+  try {
+    applyFocus(localStorage.getItem('composer.focus') === '1')
+  } catch {
+    applyFocus(false)
+  }
   $('tour').addEventListener('click', () => startTour())
   $('mode-switch').addEventListener('click', (event) => {
     const button = event.target.closest('button[data-mode]')
@@ -1855,6 +1861,16 @@ async function renderFamilies() {
       return `<div class="family-col"><strong class="section-label">${family.label}</strong>${rows}</div>`
     })
     .join('')
+}
+
+/** Focus mode: the roll, the keyboard and the transport; the panels step aside. Remembered per browser. */
+function applyFocus(focus) {
+  document.body.classList.toggle('focus', focus)
+  const button = $('focus')
+  if (button) button.setAttribute('aria-pressed', String(focus))
+  try {
+    localStorage.setItem('composer.focus', focus ? '1' : '0')
+  } catch {}
 }
 
 function startTour() {
