@@ -1,0 +1,33 @@
+import assert from 'node:assert/strict'
+import { existsSync, readFileSync } from 'node:fs'
+import { test } from 'node:test'
+
+const docs = new URL('../docs/', import.meta.url)
+
+/** Every feature the app ships must have a section and a screenshot in the docs, or the two drift apart. */
+const FEATURES: [string, string][] = [
+  ['prompter', 'prompter.png'],
+  ['alternatives', 'alternatives.png'],
+  ['harmonize', 'harmonize.png'],
+  ['tracks', 'tracks.png'],
+  ['euclid', 'euclid.png'],
+  ['tour', 'tour.png'],
+]
+
+test('every released feature has a docs section and its screenshot', () => {
+  const html = readFileSync(new URL('index.html', docs), 'utf8')
+  for (const [id, image] of FEATURES) {
+    assert.ok(html.includes(`id="${id}"`), `docs section #${id} is missing`)
+    assert.ok(html.includes(`src="${image}"`), `docs image ${image} is not referenced`)
+    assert.ok(existsSync(new URL(image, docs)), `docs image ${image} does not exist`)
+  }
+})
+
+test('the docs portal lists its sections, and the images it references exist', () => {
+  const html = readFileSync(new URL('index.html', docs), 'utf8')
+  const sections = html.match(/<section id="[^"]+" data-title=/g) ?? []
+  assert.ok(sections.length >= 10, `only ${sections.length} sections in the docs`)
+  for (const match of html.matchAll(/<img src="([^"]+)"/g)) {
+    assert.ok(existsSync(new URL(match[1], docs)), `referenced image ${match[1]} is missing`)
+  }
+})
