@@ -1755,6 +1755,13 @@ onBeforeRouteLeave((_to, _from, next) => {
         <button
           type="button"
           class="tg"
+          :aria-pressed="!!store.project.rippleEdit"
+          :title="t('editor.rippleTitle')"
+          @click="store.toggleRipple()"
+        >{{ t('editor.ripple') }}</button>
+        <button
+          type="button"
+          class="tg"
           :aria-pressed="libraryOpen"
           @click="toggleLibrary"
         >{{ t('editor.library') }}</button>

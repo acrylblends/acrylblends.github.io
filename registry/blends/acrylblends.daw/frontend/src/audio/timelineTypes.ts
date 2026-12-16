@@ -64,6 +64,8 @@ export interface TimelineProject {
   snapEnabled: boolean
   loopRegion?: { start: number; end: number; enabled: boolean }
   sections?: Section[]
+  /** Ripple edit: deleting a clip closes the gap by moving the later clips on that lane left. */
+  rippleEdit?: boolean
 }
 
 /**

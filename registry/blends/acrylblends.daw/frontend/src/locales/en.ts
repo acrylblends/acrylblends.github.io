@@ -1356,6 +1356,8 @@ title: 'Trash and tags', text: 'Deleted tracks go to the library\'s trash and st
     bpm: 'BPM',
     snap: 'Magnet',
     snapTitle: 'Snap to the grid and to clip edges',
+    ripple: 'Ripple',
+    rippleTitle: 'Ripple edit: deleting a clip closes the gap for the clips after it on the lane',
     rulerTitle: 'Ruler and grid: seconds or bars',
     trackHeight: 'Track height',
     tools: {

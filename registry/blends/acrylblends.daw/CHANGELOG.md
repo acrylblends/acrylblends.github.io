@@ -4,6 +4,7 @@ Every step ships on its own: a version, a tag, a registry entry, a line here. Fe
 
 ## 0.9.x — the harmony engine and the library safety net
 
+- **0.10.4** — Ripple edit: a Ripple toggle in the editor toolbar; deleting a clip shifts the later clips on that lane left by its length (the project remembers the setting).
 - **0.10.3** — Copy and paste: Ctrl+C takes the selected clip, Ctrl+V puts a copy at the playhead (bar-snapped), on the selected lane or the clip's own. Also replaced `structuredClone` of reactive store objects with JSON copies in preset saving and section duplication, so they can't fail on Vue proxies.
 - **0.10.2** — Non-blocking encode: WAV and MP3 are written in slices with a yield between them (`encodeWavAsync` / `encodeMp3Async`), so exporting a long mix no longer freezes the page. Verified: the export of the same mix is byte-for-byte equivalent by analysis (peak −4.2, RMS −11.0, −14.0 LUFS, same shape).
 - **0.10.1** — Quantize: Q snaps the selected MIDI clip's notes to sixteenth notes (start to the nearest step, length to whole steps; the pure function takes a strength 0–1).

@@ -2,7 +2,8 @@ import { acceptHMRUpdate, defineStore } from 'pinia'
 import * as projectsApi from '../api/projects'
 import { defaultChannelSettings, defaultMasterSettings } from '../audio/mixerEngine'
 import type { ChannelSettings, MasterSettings } from '../audio/mixerEngine'
-import { clipEnd, projectDuration, stretchFactor } from '../audio/timelineTypes'
+import { clipEnd, clipDuration, projectDuration, stretchFactor } from '../audio/timelineTypes'
+import { rippleAfterRemoval } from '../audio/ripple'
 import type { Clip, TimelineLane, TimelineProject } from '../audio/timelineTypes'
 import { i18n } from '../i18n'
 
@@ -402,11 +403,22 @@ export const useEditorStore = defineStore('editor', {
         this.snapshot()
       }
     },
+    /** Turns ripple edit on or off (it is remembered in the project). */
+    toggleRipple() {
+      this.project.rippleEdit = !this.project.rippleEdit
+      this.snapshot()
+    },
     removeClip(clipId: string) {
       for (const lane of this.project.lanes) {
         const idx = lane.clips.findIndex((c) => c.id === clipId)
         if (idx !== -1) {
-          lane.clips.splice(idx, 1)
+          const removed = lane.clips[idx]!
+          if (this.project.rippleEdit) {
+            const duration = clipDuration(removed, this.project.bpm)
+            lane.clips = rippleAfterRemoval(lane.clips.filter((c) => c.id !== clipId), removed.timelineStart, duration)
+          } else {
+            lane.clips.splice(idx, 1)
+          }
           if (this.selectedClipId === clipId) this.selectedClipId = null
           this.snapshot()
           return
