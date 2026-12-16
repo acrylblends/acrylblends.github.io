@@ -23,6 +23,7 @@ const FEATURES: [string, string][] = [
   ['song-roadmap', 'roadmap.png'],
   ['note-patterns', 'note-pattern.png'],
   ['tour', 'tour.png'],
+  ['focus-mode', 'focus.png'],
 ]
 
 test('every released feature has a docs section and its screenshot', () => {
