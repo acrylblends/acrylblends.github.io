@@ -79,9 +79,11 @@ export interface ChannelSettings {
   chorus: ChorusSettings
   bitcrusher: BitcrusherSettings
   delay: DelaySettings
+  /** Amounts sent to the graph's shared reverb and delay buses, 0..1. */
+  sends?: { reverb?: number; delay?: number }
 }
 
-export type MasterSettings = Omit<ChannelSettings, 'pan' | 'muted' | 'solo'>
+export type MasterSettings = Omit<ChannelSettings, 'pan' | 'muted' | 'solo' | 'sends'>
 
 export type StemName = 'vocals' | 'drums' | 'bass' | 'other'
 export const STEM_NAMES: StemName[] = ['vocals', 'drums', 'bass', 'other']
@@ -106,11 +108,12 @@ export function defaultChannelSettings(): ChannelSettings {
     chorus: { enabled: false, rate: 1.5, depth: 0.002, mix: 0 },
     bitcrusher: { enabled: false, bits: 8, mix: 0 },
     delay: { enabled: false, time: 0.3, feedback: 0.4, mix: 0 },
+    sends: { reverb: 0, delay: 0 },
   }
 }
 
 export function defaultMasterSettings(): MasterSettings {
-  const { pan: _pan, muted: _muted, solo: _solo, ...rest } = defaultChannelSettings()
+  const { pan: _pan, muted: _muted, solo: _solo, sends: _sends, ...rest } = defaultChannelSettings()
   return rest
 }
 
@@ -166,6 +169,9 @@ export interface BuiltChannel {
   splitter?: ChannelSplitterNode | null
   limiterComp: DynamicsCompressorNode | null
   limiterShaper: WaveShaperNode | null
+  /** Set for a lane channel when the graph has shared buses; the gains that feed them. */
+  sendReverb?: GainNode
+  sendDelay?: GainNode
 }
 
 /**
@@ -364,6 +370,18 @@ export function buildChannel(ctx: BaseAudioContext, isMaster: boolean, impulse: 
   // Stems: volume is first in the chain (already the `input`). Master:
   // volume is deliberately LAST, after the reverb mix - do not swap these.
   const output = isMaster ? limiterShaper! : reverbOut
+  // Shared buses, wired by the graph that owns this channel (timeline, mix): the send gains live here so a lane can
+  // feed them without the effect's own wet path growing a second copy.
+  let sendReverb: GainNode | undefined
+  let sendDelay: GainNode | undefined
+  if (!isMaster) {
+    sendReverb = ctx.createGain()
+    sendReverb.gain.value = 0
+    output.connect(sendReverb)
+    sendDelay = ctx.createGain()
+    sendDelay.gain.value = 0
+    output.connect(sendDelay)
+  }
   if (isMaster) {
     reverbOut.connect(volumeGain)
     volumeGain.connect(limiterComp!)
@@ -443,6 +461,8 @@ export function buildChannel(ctx: BaseAudioContext, isMaster: boolean, impulse: 
  * "silent stream" detection to stop heavy nodes from processing.
  */
 export function applyChannelSettings(ch: BuiltChannel, s: ChannelSettings | MasterSettings, effectiveVolume: number): void {
+  if (ch.sendReverb) ch.sendReverb.gain.value = (s as ChannelSettings).sends?.reverb ?? 0
+  if (ch.sendDelay) ch.sendDelay.gain.value = (s as ChannelSettings).sends?.delay ?? 0
   ch.volumeGain.gain.value = effectiveVolume
   ch.eqLow.gain.value = s.eq.low
   ch.eqMid.gain.value = s.eq.mid
@@ -518,6 +538,8 @@ export interface MixGraph {
   ctx: BaseAudioContext
   stems: Record<StemName, BuiltChannel>
   master: BuiltChannel
+  reverbSend?: GainNode
+  delaySend?: GainNode
 }
 
 /**
@@ -527,13 +549,36 @@ export interface MixGraph {
 export function buildMixGraph(ctx: BaseAudioContext, impulse: AudioBuffer): MixGraph {
   const master = buildChannel(ctx, true, impulse)
   master.output.connect(ctx.destination)
+  // The shared reverb and delay buses: every stem sends to them instead of carrying its own.
+  const reverbSend = ctx.createGain()
+  const convolver = ctx.createConvolver()
+  convolver.buffer = impulse
+  const reverbReturn = ctx.createGain()
+  reverbReturn.gain.value = 0.9
+  reverbSend.connect(convolver)
+  convolver.connect(reverbReturn)
+  reverbReturn.connect(master.input)
+  const delaySend = ctx.createGain()
+  const delay = ctx.createDelay(2)
+  delay.delayTime.value = 0.34
+  const feedback = ctx.createGain()
+  feedback.gain.value = 0.32
+  const delayReturn = ctx.createGain()
+  delayReturn.gain.value = 0.8
+  delaySend.connect(delay)
+  delay.connect(feedback)
+  feedback.connect(delay)
+  delay.connect(delayReturn)
+  delayReturn.connect(master.input)
   const stems = {} as Record<StemName, BuiltChannel>
   for (const name of STEM_NAMES) {
     const ch = buildChannel(ctx, false, impulse)
     ch.output.connect(master.input)
+    if (ch.sendReverb) ch.sendReverb.connect(reverbSend)
+    if (ch.sendDelay) ch.sendDelay.connect(delaySend)
     stems[name] = ch
   }
-  return { ctx, stems, master }
+  return { ctx, stems, master, reverbSend, delaySend }
 }
 
 export function applyMixSettings(graph: MixGraph, settings: MixSettings): void {

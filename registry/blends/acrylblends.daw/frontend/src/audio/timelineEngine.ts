@@ -13,12 +13,42 @@ export interface TimelineGraph {
   ctx: BaseAudioContext
   lanes: BuiltChannel[]
   master: BuiltChannel
+  /** The two shared send buses: lanes feed them through their send gains, they return to the master. */
+  reverbSend?: GainNode
+  delaySend?: GainNode
 }
 
 export function buildTimelineGraph(ctx: BaseAudioContext, laneCount: number, impulse: AudioBuffer): TimelineGraph {
   const master = buildChannel(ctx, true, impulse)
   master.output.connect(ctx.destination)
   const graph: TimelineGraph = { ctx, lanes: [], master }
+
+  // One reverb and one delay for the whole project: a lane sends to them instead of each carrying its own copy, so
+  // two channels share a space and the CPU pays for one.
+  const reverbSend = ctx.createGain()
+  const convolver = ctx.createConvolver()
+  convolver.buffer = impulse
+  const reverbReturn = ctx.createGain()
+  reverbReturn.gain.value = 0.9
+  reverbSend.connect(convolver)
+  convolver.connect(reverbReturn)
+  reverbReturn.connect(master.input)
+
+  const delaySend = ctx.createGain()
+  const delay = ctx.createDelay(2)
+  delay.delayTime.value = 0.34
+  const feedback = ctx.createGain()
+  feedback.gain.value = 0.32
+  const delayReturn = ctx.createGain()
+  delayReturn.gain.value = 0.8
+  delaySend.connect(delay)
+  delay.connect(feedback)
+  feedback.connect(delay)
+  delay.connect(delayReturn)
+  delayReturn.connect(master.input)
+
+  graph.reverbSend = reverbSend
+  graph.delaySend = delaySend
   for (let i = 0; i < laneCount; i++) graph.lanes.push(buildLaneChannel(graph, impulse))
   return graph
 }
@@ -27,6 +57,8 @@ export function buildTimelineGraph(ctx: BaseAudioContext, laneCount: number, imp
 export function buildLaneChannel(graph: TimelineGraph, impulse: AudioBuffer): BuiltChannel {
   const ch = buildChannel(graph.ctx, false, impulse)
   ch.output.connect(graph.master.input)
+  if (graph.reverbSend && ch.sendReverb) ch.sendReverb.connect(graph.reverbSend)
+  if (graph.delaySend && ch.sendDelay) ch.sendDelay.connect(graph.delaySend)
   return ch
 }
 

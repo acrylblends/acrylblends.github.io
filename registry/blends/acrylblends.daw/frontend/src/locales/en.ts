@@ -610,6 +610,8 @@ export default {
       },
       planInstrumental: 'An instrumental is always made with Melody and chords',
       params: {
+        delaySend: 'To delay',
+        reverbSend: 'To reverb',
         precision: 'Model precision',
         steps: 'Decoding steps',
         cfg: 'Closeness to the style',
@@ -2363,6 +2365,7 @@ export default {
       reverb: 'Reverb',
       distort: 'Distort',
       bitcrush: 'Bitcrush',
+      sends: 'Sends',
     },
     params: {
       low: 'Low',
@@ -2379,6 +2382,8 @@ export default {
       fdbk: 'Fdbk',
       drive: 'Drive',
       bits: 'Bits',
+      reverbSend: 'To reverb',
+      delaySend: 'To delay',
     },
   },
   waveformPlayer: {

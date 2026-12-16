@@ -68,6 +68,16 @@ const compRatio = computed({
   get: () => props.modelValue.comp.ratio,
   set: (v: number) => emit('update:modelValue', { ...props.modelValue, comp: { ...props.modelValue.comp, ratio: v } }),
 })
+// The shared buses: how much of this channel goes to the graph's reverb and delay.
+const sendReverb = computed({
+  get: () => props.modelValue.sends?.reverb ?? 0,
+  set: (v: number) => emit('update:modelValue', { ...props.modelValue, sends: { ...props.modelValue.sends, reverb: v } }),
+})
+const sendDelay = computed({
+  get: () => props.modelValue.sends?.delay ?? 0,
+  set: (v: number) => emit('update:modelValue', { ...props.modelValue, sends: { ...props.modelValue.sends, delay: v } }),
+})
+
 const reverbMix = computed({
   get: () => props.modelValue.reverb.mix,
   set: (v: number) => emit('update:modelValue', { ...props.modelValue, reverb: { ...props.modelValue.reverb, mix: v } }),
@@ -350,6 +360,25 @@ const bcMix = computed({
         </div>
       </div>
       
+      <!-- Sends: the shared reverb and delay buses -->
+      <div class="flex flex-col rounded-lg border border-border/50 bg-panel/30 overflow-hidden shrink-0 shadow-inner w-36">
+        <div class="bg-panel-2/50 px-2 py-0.5 border-b border-border/50 flex items-center justify-between">
+          <span class="text-[11px] font-bold text-text uppercase tracking-wider">{{ t('channelStrip.modules.sends') }}</span>
+        </div>
+        <div class="flex flex-col gap-1.5 p-1.5">
+          <label class="flex items-center gap-1 text-[11px] text-text-dim">
+            <span class="w-[3.25rem] shrink-0 truncate">{{ t('channelStrip.params.reverbSend') }}</span>
+            <input v-model.number="sendReverb" type="range" :aria-label="fxLabel('send', 'reverb')" min="0" max="1" step="0.01" class="flex-1 min-w-0 h-1 bg-panel-2 rounded-full appearance-none accent-accent1" />
+            <span class="w-7 text-right tabular-nums text-[11px]">{{ Math.round(sendReverb * 100) }}%</span>
+          </label>
+          <label class="flex items-center gap-1 text-[11px] text-text-dim">
+            <span class="w-[3.25rem] shrink-0 truncate">{{ t('channelStrip.params.delaySend') }}</span>
+            <input v-model.number="sendDelay" type="range" :aria-label="fxLabel('send', 'delay')" min="0" max="1" step="0.01" class="flex-1 min-w-0 h-1 bg-panel-2 rounded-full appearance-none accent-accent1" />
+            <span class="w-7 text-right tabular-nums text-[11px]">{{ Math.round(sendDelay * 100) }}%</span>
+          </label>
+        </div>
+      </div>
+
       <!-- Reverb Module -->
       <div class="flex flex-col rounded-lg border border-border/50 bg-panel/30 overflow-hidden shrink-0 shadow-inner w-36">
         <div class="bg-panel-2/50 px-2 py-0.5 border-b border-border/50 flex items-center justify-between">
