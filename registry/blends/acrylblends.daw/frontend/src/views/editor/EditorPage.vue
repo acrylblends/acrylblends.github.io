@@ -18,6 +18,7 @@ import { TRACK_COLORS } from '../../utils/trackColors'
 import { detectBpm } from '../../audio/bpmDetector'
 import * as tracksApi from '../../api/tracks'
 import ChannelStrip from '../../components/shared/ChannelStrip.vue'
+import { loadPresets, savePreset, removePreset, type ChannelPreset } from '../../audio/channelPresets'
 import TimelineLane from '../../components/editor/TimelineLane.vue'
 import LibraryPicker from '../../components/editor/LibraryPicker.vue'
 import EditorHelpModal from '../../components/editor/EditorHelpModal.vue'
@@ -456,6 +457,83 @@ function readRulerMode(): RulerMode {
 const rulerMode = ref<RulerMode>(readRulerMode())
 
 // ---- sections: named spans of the song (Intro, Verse, Chorus) ----
+// ---- channel presets: a chain saved once, applied anywhere ----
+// ---- per-section mix: when on and a section is selected, the volume slider edits that section's override ----
+const sectionMix = ref(false)
+function onLaneVolumeChange(v: Parameters<typeof store.updateLaneSettings>[1]) {
+  const lane = selectedLane.value
+  if (!lane) return
+  if (sectionMix.value && selectedSectionId.value) {
+    const section = sections.value.find((x) => x.id === selectedSectionId.value)
+    if (section) {
+      section.overrides = { ...(section.overrides ?? {}), [lane.id]: { ...(section.overrides?.[lane.id] ?? {}), volume: v.volume, muted: v.muted } }
+      store.snapshot()
+      return
+    }
+  }
+  store.updateLaneSettings(lane.id, v, false)
+}
+
+const presets = ref<ChannelPreset[]>(loadPresets())
+const presetId = ref('')
+
+function applyPreset(id: string): void {
+  const preset = presets.value.find((p) => p.id === id)
+  if (!preset || !selectedLane.value) return
+  store.updateLaneSettings(selectedLane.value.id, structuredClone(preset.settings), false)
+  store.commitSnapshot()
+}
+
+function saveCurrentAsPreset(): void {
+  if (!selectedLane.value) return
+  const name = window.prompt(t('editor.presetName'), `${selectedLane.value.name} chain`)
+  if (!name) return
+  presets.value = savePreset(name, selectedLane.value.settings)
+  presetId.value = presets.value.find((p) => p.name === name.trim())?.id ?? ''
+}
+
+function deletePreset(id: string): void {
+  presets.value = removePreset(id)
+  if (presetId.value === id) presetId.value = ''
+}
+
+// ---- the library drawer: the rack, without leaving the project ----
+const libraryOpen = ref(false)
+const libraryTracks = ref<Awaited<ReturnType<typeof tracksApi.listTracks>>>([])
+const libraryLoading = ref(false)
+
+async function toggleLibrary(): Promise<void> {
+  libraryOpen.value = !libraryOpen.value
+  if (!libraryOpen.value || libraryTracks.value.length > 0) return
+  libraryLoading.value = true
+  try {
+    const all = await tracksApi.listTracks()
+    libraryTracks.value = [...all].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)).slice(0, 60)
+  } finally {
+    libraryLoading.value = false
+  }
+}
+
+/** Drops a library track onto the selected lane (or the first) at the playhead, snapped to the bar. */
+async function addLibraryTrack(track: { id: number; title: string; audio_url: string; duration_ms: number | null }): Promise<void> {
+  const lane = selectedLane.value ?? store.project.lanes[0]
+  if (!lane) return
+  const bar = barSec.value
+  const at = Math.max(0, Math.floor(store.playheadSec / bar) * bar)
+  {
+    store.addClip(lane.id, {
+      id: crypto.randomUUID(),
+      type: 'audio',
+      sourceUrl: track.audio_url,
+      sourceLabel: track.title,
+      timelineStart: at,
+      trimStart: 0,
+      trimEnd: track.duration_ms ? track.duration_ms / 1000 : 4,
+    })
+    store.selectedLaneId = lane.id
+  }
+}
+
 const sections = computed(() => store.project.sections ?? [])
 const selectedSectionId = ref<string | null>(null)
 const renamingSectionId = ref<string | null>(null)
@@ -488,6 +566,21 @@ function addSection(): void {
   store.addSection(`Section ${sections.value.length + 1}`, start, end)
   store.project.loopRegion = { start, end, enabled: true }
   store.playheadSec = start
+}
+
+/** Silences (or brings back) every lane for this section only. */
+function toggleSectionMute(section: Section): void {
+  const laneIds = store.project.lanes.map((l) => l.id)
+  const anyUnmuted = laneIds.some((id) => !section.overrides?.[id]?.muted)
+  const overrides = { ...(section.overrides ?? {}) }
+  for (const id of laneIds) overrides[id] = { ...(overrides[id] ?? {}), muted: anyUnmuted }
+  section.overrides = overrides
+  store.snapshot()
+}
+
+function duplicateSection(section: Section): void {
+  store.duplicateSection(section.id)
+  selectedSectionId.value = null
 }
 
 function removeSection(section: Section): void {
@@ -1343,7 +1436,11 @@ onBeforeRouteLeave((_to, _from, next) => {
           <PlayIcon v-if="!store.playing" class="w-[13px] h-[13px]" />
           <PauseIcon v-else class="w-[13px] h-[13px]" />
         </button>
-        <span class="w-24 shrink-0 text-xs tabular-nums text-text-dim">{{ formatTime(store.playheadSec) }} / {{ formatTime(store.totalDuration) }}</span>
+        <!-- the readout: the one place the Winamp LCD idea survives — monospace, tabular, a quiet well -->
+        <span class="flex shrink-0 items-baseline gap-1 rounded-md border border-border/70 bg-panel-2 px-2 py-1 font-mono text-sm tabular-nums leading-none text-text">
+          <span>{{ formatTime(store.playheadSec) }}</span>
+          <span class="text-[11px] text-text-dim">/ {{ formatTime(store.totalDuration) }}</span>
+        </span>
         <label class="flex items-center gap-2 text-xs text-text-dim">
           {{ t('editor.zoom') }}
           <input
@@ -1383,13 +1480,12 @@ onBeforeRouteLeave((_to, _from, next) => {
           />
         </label>
 
-        <div class="flex items-center overflow-hidden rounded border border-border" role="group" :aria-label="t('editor.tools.label')">
+        <div class="seg" role="group" :aria-label="t('editor.tools.label')">
           <button
-            v-for="(x, i) in TOOLS"
+            v-for="x in TOOLS"
             :key="x.id"
             type="button"
-            class="flex items-center px-2 py-1.5"
-            :class="[tool === x.id ? 'bg-accent1/10 text-accent1' : 'text-text-dim hover:bg-panel', i ? 'border-l border-border' : '']"
+            class="flex items-center"
             :aria-pressed="tool === x.id"
             :aria-label="t(`editor.tools.${x.id}`)"
             :title="`${t(`editor.tools.${x.id}`)} (${x.key})`"
@@ -1398,21 +1494,13 @@ onBeforeRouteLeave((_to, _from, next) => {
             <component :is="x.icon" class="h-3.5 w-3.5 shrink-0" />
           </button>
         </div>
+        <div class="seg" role="group" :aria-label="t('editor.rulerTitle')">
+          <button type="button" class="tabular-nums" :title="t('editor.rulerTitle')" :aria-pressed="rulerMode === 'time'" @click="rulerMode !== 'time' && toggleRulerMode()">0:00</button>
+          <button type="button" class="tabular-nums" :title="t('editor.rulerTitle')" :aria-pressed="rulerMode === 'bars'" @click="rulerMode !== 'bars' && toggleRulerMode()">1 | 2</button>
+        </div>
         <button
           type="button"
-          class="flex items-center overflow-hidden rounded border border-border text-xs font-medium tabular-nums"
-          :title="t('editor.rulerTitle')"
-          :aria-label="t('editor.rulerTitle')"
-          :aria-pressed="rulerMode === 'bars'"
-          @click="toggleRulerMode"
-        >
-          <span class="px-2 py-1" :class="rulerMode === 'time' ? 'bg-accent1/10 text-accent1' : 'text-text-dim'">0:00</span>
-          <span class="border-l border-border px-2 py-1" :class="rulerMode === 'bars' ? 'bg-accent1/10 text-accent1' : 'text-text-dim'">1 | 2</span>
-        </button>
-        <button
-          type="button"
-          class="flex items-center gap-1.5 rounded border px-2 py-1 text-xs font-medium"
-          :class="store.project.snapEnabled ? 'border-accent1 text-accent1 bg-accent1/10' : 'border-border text-text-dim hover:bg-panel'"
+          class="tg"
           :aria-pressed="store.project.snapEnabled"
           :title="t('editor.snapTitle')"
           @click="store.toggleSnap()"
@@ -1422,8 +1510,7 @@ onBeforeRouteLeave((_to, _from, next) => {
         </button>
         <button
           type="button"
-          class="flex items-center gap-1.5 rounded border px-2 py-1 text-xs font-medium"
-          :class="store.project.loopRegion?.enabled ? 'border-status-done text-status-done bg-status-done/10' : 'border-border text-text-dim hover:bg-panel'"
+          class="tg"
           :aria-pressed="!!store.project.loopRegion?.enabled"
           :title="t('editor.loopTitle')"
           @click="store.toggleLoop()"
@@ -1431,6 +1518,12 @@ onBeforeRouteLeave((_to, _from, next) => {
           <LoopIcon class="h-3.5 w-3.5 shrink-0" />
           {{ t('editor.loop') }}
         </button>
+        <button
+          type="button"
+          class="tg"
+          :aria-pressed="libraryOpen"
+          @click="toggleLibrary"
+        >{{ t('editor.library') }}</button>
 
         <div class="ml-auto flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
           <!-- Stereo Master Meter -->
@@ -1562,6 +1655,15 @@ onBeforeRouteLeave((_to, _from, next) => {
                       @keydown.enter.prevent="commitRename" @keydown.esc.prevent="renamingSectionId = null" @blur="commitRename"
                     >
                     <button v-else type="button" class="w-full min-w-0 truncate text-left text-[11px] font-medium" @click="onSectionClick(s)" @dblclick="startRename(s)">{{ s.name }}</button>
+                    <button
+                      v-if="selectedSectionId === s.id" type="button" class="ms-1 shrink-0 text-xs font-semibold text-text-dim hover:text-text"
+                      :aria-label="t('editor.muteSection')" :aria-pressed="store.project.lanes.every((l) => s.overrides?.[l.id]?.muted)"
+                      :title="t('editor.muteSection')" @click.stop="toggleSectionMute(s)"
+                    >M</button>
+                    <button
+                      v-if="selectedSectionId === s.id" type="button" class="ms-1 shrink-0 text-xs text-text-dim hover:text-text"
+                      :aria-label="t('editor.duplicateSection')" :title="t('editor.duplicateSection')" @click.stop="duplicateSection(s)"
+                    >⧉</button>
                     <button
                       v-if="selectedSectionId === s.id" type="button" class="ms-1 shrink-0 text-xs text-text-dim hover:text-status-failed"
                       :aria-label="t('editor.removeSection')" :title="t('editor.removeSection')" @click.stop="removeSection(s)"
@@ -1736,6 +1838,26 @@ onBeforeRouteLeave((_to, _from, next) => {
           <div class="flex min-w-0 flex-1 gap-4" :class="placeOf('mixer') === 'right' ? 'flex-col' : 'items-start'">
             <!-- Left sidebar (Channel Strip) -->
             <div class="flex-1 min-w-0 flex flex-col gap-2">
+              <!-- Presets: a chain saved once, applied to the channel that is selected -->
+              <div v-if="selectedLane" class="flex min-w-0 items-center gap-1.5">
+                <select
+                  :value="presetId" class="min-w-0 flex-1 rounded-lg border border-border bg-panel-2 px-2 py-1 text-xs text-text"
+                  :aria-label="t('editor.presets')" @change="presetId = ($event.target as HTMLSelectElement).value; applyPreset(presetId)"
+                >
+                  <option value="">{{ t('editor.presets') }}</option>
+                  <option v-for="p in presets" :key="p.id" :value="p.id">{{ p.name }}</option>
+                </select>
+                <button type="button" class="shrink-0 rounded-lg border border-border px-2 py-1 text-xs text-text-dim hover:text-text" :title="t('editor.savePreset')" @click="saveCurrentAsPreset">{{ t('editor.savePreset') }}</button>
+                <button
+                  type="button" class="tg shrink-0" :aria-pressed="sectionMix" :disabled="!selectedSectionId"
+                  :title="t('editor.sectionMixHint')" @click="sectionMix = !sectionMix"
+                >{{ t('editor.sectionMix') }}</button>
+                <button
+                  v-if="presetId && !presets.find((p) => p.id === presetId)?.builtIn" type="button"
+                  class="shrink-0 rounded-lg border border-border px-2 py-1 text-xs text-text-dim hover:text-status-failed"
+                  :aria-label="t('editor.deletePreset')" @click="deletePreset(presetId)"
+                >×</button>
+              </div>
               <ChannelStrip
                 v-if="selectedLane"
                 :model-value="selectedLane.settings"
@@ -1744,7 +1866,7 @@ onBeforeRouteLeave((_to, _from, next) => {
                 show-meter
                 :level="selectedLaneLevel.peak || 0"
                 :clipping="selectedLaneLevel.clipping || false"
-                @update:model-value="(v) => store.updateLaneSettings(selectedLane!.id, v, false)"
+                @update:model-value="onLaneVolumeChange"
                 @commit="store.commitSnapshot()"
                 @reset="store.updateLaneSettings(selectedLane!.id, defaultChannelSettings())"
               />
@@ -1777,5 +1899,33 @@ onBeforeRouteLeave((_to, _from, next) => {
     />
     <EditorHotkeysModal :show="showHotkeys" @close="showHotkeys = false" />
     <AiArrangerGuide :open="showArrangerGuide" @close="showArrangerGuide = false" />
+
+    <!-- The library drawer: a rack on the right, one click to place a track on a lane -->
+    <aside
+      v-if="libraryOpen"
+      class="fixed bottom-4 right-4 top-24 z-40 flex w-80 flex-col overflow-hidden rounded-lg border border-border bg-panel shadow-xl"
+      role="dialog" :aria-label="t('editor.library')"
+    >
+      <div class="flex items-center justify-between border-b border-border px-3 py-2">
+        <span class="text-xs font-semibold uppercase tracking-wide text-text-dim">{{ t('editor.library') }}</span>
+        <button type="button" class="rounded px-1.5 text-sm text-text-dim hover:text-text" :aria-label="t('common.close')" @click="libraryOpen = false">✕</button>
+      </div>
+      <p class="px-3 py-2 text-[11px] leading-4 text-text-dim">{{ t('editor.libraryHint') }}</p>
+      <div class="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
+        <p v-if="libraryLoading" class="px-2 py-3 text-xs text-text-dim">{{ t('common.loading') }}</p>
+        <button
+          v-for="track in libraryTracks" :key="track.id" type="button"
+          class="mb-1 flex w-full items-center gap-2 rounded-md border border-border/70 bg-panel-2/60 px-2 py-2 text-left hover:border-accent1/60"
+          :title="track.title" @click="addLibraryTrack(track)"
+        >
+          <span class="min-w-0 flex-1">
+            <span class="block truncate text-xs font-medium text-text">{{ track.title }}</span>
+            <span class="block text-[11px] text-text-dim">{{ track.duration_ms ? Math.round(track.duration_ms / 1000) + ' s' : track.model }}</span>
+          </span>
+          <span class="shrink-0 text-[11px] text-accent1-text">+ lane</span>
+        </button>
+        <p v-if="!libraryLoading && !libraryTracks.length" class="px-2 py-3 text-xs text-text-dim">{{ t('editor.libraryEmpty') }}</p>
+      </div>
+    </aside>
   </div>
 </template>

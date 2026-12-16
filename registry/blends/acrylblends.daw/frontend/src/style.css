@@ -6,6 +6,15 @@
  * purple=running, green=done, red=failed, gray=cancelled).
  */
 @theme {
+  /* Crisper controls: GarageBand-sized corners, not the 12–16 px pills of a card grid. Pills stay pills
+     (rounded-full is its own value); this only shrinks the lg/xl family the buttons use. */
+  --radius-sm: 3px;
+  --radius-md: 5px;
+  --radius-lg: 6px;
+  --radius-xl: 8px;
+  --radius-2xl: 10px;
+  --radius-3xl: 12px;
+
   /* An instrument, not a demo: warm graphite surfaces, one amber signal colour, and the instrument conventions
      for play (green) and record (red). No violet, no gradient in the chrome — the logo keeps its own. */
   --color-bg: #121110;
@@ -124,12 +133,72 @@ button:not(:disabled) {
   cursor: pointer;
 }
 
+/* Controls read as hardware: 500-weight labels, slightly open tracking, and a hairline top light so a bordered
+   button has an edge without a shadow. Nothing here animates or glows. */
+button,
+select,
+input,
+textarea {
+  letter-spacing: 0.01em;
+}
+
+button {
+  font-weight: 500;
+  text-shadow: none;
+}
+
+/* The frame of every control: a 1px line at the border tone, with the top light of a real key. */
+button:not([class*='border-0']) {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.045);
+}
+
+html[data-theme='light'] button:not([class*='border-0']) {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.7);
+}
+
 /* A flat fill behind white text. It used to be a purple→pink gradient, which is the house style of every AI demo
    and is what made the app read as one; the instrument keeps a single, quiet accent. The logo keeps its gradient. */
 .accent-gradient {
   background-image: none;
   background-color: var(--color-accent1-strong);
 }
+
+/* Segmented control, the GarageBand shape: one frame, thin dividers, and the active segment filled with the signal
+   colour and near-black text (8:1). No pills, no glow, no shadow — the fill is the state. */
+.seg {
+  display: inline-flex;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-panel-2);
+}
+.seg > button {
+  padding: 5px 9px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.1;
+  color: var(--color-text-dim);
+  transition: background-color 120ms ease, color 120ms ease;
+}
+.seg > button + button { border-left: 1px solid var(--color-border); }
+.seg > button:hover { background: color-mix(in srgb, var(--color-panel-2) 60%, var(--color-panel)); color: var(--color-text); }
+.seg > button[aria-pressed='true'] { background: var(--color-accent1); color: #1b1409; }
+.seg > button[aria-pressed='true']:hover { background: var(--color-accent1); }
+
+/* A toggle that fills when on: the same idea as a one-segment control. */
+.tg {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-panel-2);
+  padding: 5px 9px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--color-text-dim);
+}
+.tg[aria-pressed='true'] { background: var(--color-accent1); border-color: var(--color-accent1); color: #1b1409; }
 
 /* Page fade transition */
 .fade-enter-active,

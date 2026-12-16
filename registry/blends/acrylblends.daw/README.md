@@ -61,7 +61,7 @@ A GPU is strongly recommended (CUDA or Apple Metal); the header shows what is fr
 * **Library** — every track: generated, uploaded, from the editor. Favourites, collections, tags, search, trash — and a **library drawer in the editor** to place a track on a lane at the playhead.
 * **Editor** — a multitrack timeline with **sections** (Intro, Verse, Chorus) that name the parts of a song and loop on a click; cut, trim, split, duplicate and erase clips; snap, loop, tempo, warp; stems; the AI arranger writes new parts into the project; a channel strip and a master with EQ, compressor, filter, drive, chorus, delay, reverb and bitcrush, **channel presets**, and **per-section volume overrides** (a section can make a lane quieter or louder for its bars, in playback and in the render); export WAV/MP3 and stems.
 * **Notes** — the score YuE2 and ACE Music sing, editable, exported as MIDI or MusicXML.
-* **Models and settings** — what is installed, what is downloading, downloads and deletions, the assistant's model, the interface language.
+* **Models and settings** — what is installed, what is downloading, downloads and deletions, the assistant's model, the interface language, and the theme (System, Dark, Light).
 
 ## The agent
 
@@ -78,6 +78,13 @@ The home page opens on three templates — Lo-fi, Cinematic, Club — that are o
 `daw_sketch` is the writing one: “dark 8-bar intro, night train” becomes A minor at 84 BPM, `i–VI–III–VII`, three MIDI lanes — a chord pad, a bass and a melody — in a saved project the editor opens and plays. It needs no engine and no model, so it works before anything is downloaded.
 
 A new project the agent creates opens with two lanes, a master and a tempo, so it is a real arrangement and not a blank page.
+
+Nineteen tools, from reading the engine to pressing Play on the open page:
+
+- `daw_status`, `daw_projects`, `daw_project`, `daw_create_project`, `daw_rename_project`, `daw_tracks`, `daw_jobs`, `daw_generate`
+- `daw_sketch`, `daw_set_tempo`, `daw_open_editor`
+- `daw_sections`, `daw_add_section`, `daw_set_section`, `daw_move_section`, `daw_duplicate_section`
+- `daw_analyse` (peak, RMS, loudness, clipping, bands of a render), `daw_play`, `daw_stop`
 
 ## The blend
 

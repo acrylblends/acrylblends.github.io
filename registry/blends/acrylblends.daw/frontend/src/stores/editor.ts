@@ -367,6 +367,21 @@ export const useEditorStore = defineStore('editor', {
       section.name = name
       this.snapshot()
     },
+    /** Copies a section and the clips that start inside it to just after it, with fresh ids. */
+    duplicateSection(id: string) {
+      const section = this.project.sections?.find((s) => s.id === id)
+      if (!section) return
+      const length = section.endSec - section.startSec
+      const at = section.endSec
+      const copy: typeof section = { id: crypto.randomUUID(), name: `${section.name} copy`, startSec: at, endSec: at + length, overrides: section.overrides ? structuredClone(section.overrides) : undefined }
+      for (const lane of this.project.lanes) {
+        const inside = lane.clips.filter((c) => c.timelineStart >= section.startSec && c.timelineStart < section.endSec)
+        for (const clip of inside) lane.clips.push({ ...structuredClone(clip), id: crypto.randomUUID(), timelineStart: clip.timelineStart + length })
+      }
+      this.project.sections = [...(this.project.sections ?? []), copy].sort((a, b) => a.startSec - b.startSec)
+      this.snapshot()
+    },
+
     removeSection(id: string) {
       if (!this.project.sections) return
       this.project.sections = this.project.sections.filter((s) => s.id !== id)

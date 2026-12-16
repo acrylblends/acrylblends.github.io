@@ -7,6 +7,7 @@
  */
 import { applyChannelSettings, buildChannel, disconnectChannel, effectTailSeconds, getReverbImpulse } from './mixerEngine'
 import type { BuiltChannel, ChannelSettings, MasterSettings } from './mixerEngine'
+import type { Section } from './timelineTypes'
 
 export interface TimelineGraph {
   ctx: BaseAudioContext
@@ -67,6 +68,45 @@ export interface ScheduledClip {
   instrument?: OscillatorType
 }
 
+/**
+ * The gains of one lane over time: its own volume, multiplied by the override of the section the playhead is in.
+ * Sections only name whether a lane sounds different; the lane's own settings stay the baseline.
+ */
+export function laneGainAt(base: number, sections: Section[] | undefined, laneId: string, atSec: number): number {
+  if (!sections) return base
+  const section = sections.find((s) => atSec >= s.startSec && atSec < s.endSec)
+  const override = section?.overrides?.[laneId]
+  if (override?.muted) return 0
+  return typeof override?.volume === 'number' && override.volume >= 0 ? base * override.volume : base
+}
+
+/** Writes a lane's gain at each section boundary (and at the start) so overrides are heard during playback. */
+export function scheduleSectionAutomation(
+  graph: TimelineGraph,
+  laneSettings: ChannelSettings[],
+  laneIds: string[],
+  sections: Section[] | undefined,
+  anySolo: boolean,
+  playFromSec: number,
+  ctxStartTime: number,
+  untilSec: number,
+): void {
+  if (!sections || sections.length === 0) return
+  const boundaries = [...new Set(sections.flatMap((s) => [s.startSec, s.endSec]))].sort((a, b) => a - b)
+  laneSettings.forEach((settings, i) => {
+    const laneId = laneIds[i]
+    const channel = graph.lanes[i]
+    if (!laneId || !channel) return
+    const base = effectiveLaneGain(settings, anySolo)
+    const gain = channel.volumeGain.gain
+    gain.setValueAtTime(laneGainAt(base, sections, laneId, playFromSec), ctxStartTime)
+    for (const t of boundaries) {
+      if (t <= playFromSec || t >= untilSec) continue
+      gain.setValueAtTime(laneGainAt(base, sections, laneId, t), ctxStartTime + (t - playFromSec))
+    }
+  })
+}
+
 export interface TimelinePlaybackHandle {
   stop(): void
 }
@@ -79,8 +119,14 @@ export function scheduleTimeline(
   onEnded: () => void,
   /** Timeline second where this pass stops (a loop's end); clips are cut there. */
   untilSec = Infinity,
+  /** Lane settings, ids and sections: when given, per-section overrides are written onto the lane gains. */
+  automation?: { laneSettings: ChannelSettings[]; laneIds: string[]; sections?: Section[] },
 ): TimelinePlaybackHandle {
   const ctx = graph.ctx as AudioContext
+  if (automation) {
+    const anySolo = automation.laneSettings.some((s) => s.solo)
+    scheduleSectionAutomation(graph, automation.laneSettings, automation.laneIds, automation.sections, anySolo, playFromSec, ctxStartTime, untilSec)
+  }
   const sources: (AudioBufferSourceNode | OscillatorNode)[] = []
   const fadeGains: GainNode[] = []
   let lastEnd = -Infinity
@@ -308,6 +354,7 @@ export async function renderTimeline(
   masterSettings: MasterSettings,
   totalDurationSec: number,
   sampleRate: number,
+  automation?: { laneIds: string[]; sections?: Section[] },
 ): Promise<AudioBuffer> {
   const contentFrames = Math.max(1, Math.ceil(totalDurationSec * sampleRate))
   const tailFrames = Math.ceil(exportTailSeconds(laneSettings, masterSettings) * sampleRate)
@@ -316,7 +363,10 @@ export async function renderTimeline(
   const anySolo = laneSettings.some((s) => s.solo)
   laneSettings.forEach((s, i) => applyLaneSettings(graph, i, s, effectiveLaneGain(s, anySolo)))
   applyMasterSettings(graph, masterSettings)
-  
+  if (automation) {
+    scheduleSectionAutomation(graph, laneSettings, automation.laneIds, automation.sections, anySolo, 0, 0, Infinity)
+  }
+
   for (const clip of clips) {
     const sf = clip.stretchFactor || 1.0
     const stretchedTrimStart = clip.trimStart * sf

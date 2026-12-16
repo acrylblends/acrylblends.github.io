@@ -205,25 +205,36 @@ npm run dev</code></pre>
       <h2><span class="num">06</span>The editor: timeline and clips</h2>
       <p>A project is lanes of clips. A clip is audio or MIDI; drag it, trim it, cut it in two with the knife, erase a piece with the eraser. <b>Magnet</b> snaps to the bar, <b>Loop</b> repeats the region, <b>BPM</b> sets the grid, and <b>Warp</b> stretches a clip to the project tempo.</p>
       <figure><img class="shot" src="screenshots/editor.png" alt="Two lanes with clips in the timeline"><figcaption>A pad and a drum loop: waveforms drawn from the real audio, the mixer strip on the left of each lane.</figcaption></figure>
+      <h3>Sections</h3>
+      <p>A project has named parts. <b>Sections</b> sits above the bars: <b>Intro, Verse, Chorus</b>. Click one and it becomes the loop and the playhead jumps to its start; double-click to rename; <b>+</b> adds four bars at the playhead. A selected section shows <b>M</b> (mute every lane for its bars), <b>⧉</b> (duplicate it with its clips and overrides) and <b>×</b> (remove). Clips stay global, so a section can only name a span — and the templates open with three sections already.</p>
+      <figure><img class="shot" src="screenshots/section-controls.png" alt="A section selected in the editor"><figcaption>A selected section: M (mute), ⧉ (duplicate), × (remove). Clicking it loops the part.</figcaption></figure>
+      <figure><img class="shot" src="screenshots/sections.png" alt="A project with Intro, Verse and Chorus"><figcaption>Cinematic template: Intro, Verse and Chorus over three MIDI lanes.</figcaption></figure>
       <h3>Getting audio in</h3>
       <ul>
-        <li>From the library: a generated track, or <b>Uploaded</b> — drag a file into the library.</li>
+        <li>From the <b>Library</b> drawer (the button in the toolbar): the newest tracks beside the timeline, one click to place one on the selected lane at the playhead, snapped to the bar.</li>
+        <li>From the library page: a generated track, or <b>Uploaded</b> — drag a file into the library.</li>
         <li>From stems: Demucs splits a track into vocals, drums, bass and other; each stem becomes a lane.</li>
         <li>From the <b>AI arranger</b>: it writes a new part into the project, with the notes it played.</li>
         <li><b>+ Track</b> adds an empty lane; a MIDI lane takes notes and an instrument.</li>
       </ul>
+      <figure><img class="shot" src="screenshots/library-drawer.png" alt="The library drawer in the editor"><figcaption>The library drawer: one click to place a track on the selected lane.</figcaption></figure>
     </section>
 
     <section id="mixer" data-title="The editor: mixer and effects" data-group="Using it">
       <h2><span class="num">07</span>The editor: mixer and effects</h2>
       <p>Every lane has volume, mute and solo; click it to open its strip. The master and each channel share the same chain: EQ (low, mid, high), compressor (threshold, ratio), filter, chorus, delay, reverb, distortion and bitcrush. <b>Reset</b> puts a channel back.</p>
+      <h3>Presets</h3>
+      <p>A chain saved once, applied anywhere. Three built-ins — <b>Warm pad</b>, <b>Tight drums</b>, <b>Bright vocal</b> — and <b>Save chain</b> for your own; they live in this browser, with no server or account.</p>
+      <h3>This section</h3>
+      <p>With a section selected, turn on <b>This section</b> and the volume and mute you set apply to that section only. The engine writes the gains at every section boundary, in playback and in the export — so the arrangement is something you hear, not just something you see.</p>
       <figure><img class="shot" src="screenshots/mixer.png" alt="The mixer under the timeline"><figcaption>The mixer folds under the timeline; the master and the selected channel side by side.</figcaption></figure>
       <p><b>Export</b> renders the whole project to WAV or MP3, and can export a single lane. Rendering happens in the browser with the same graph you hear.</p>
     </section>
 
     <section id="models" data-title="Models and settings" data-group="Engines">
       <h2><span class="num">08</span>Models and settings</h2>
-      <p>One page per engine, with its parts, sizes, and what is installed. Downloads run in the background, one at a time, and the page can be closed while they do. Also here: your artist name (written into downloaded tracks), the download format, the prompt assistant's model, and the interface language.</p>
+      <p>One page per engine, with its parts, sizes, and what is installed. Downloads run in the background, one at a time, and the page can be closed while they do. Also here: your artist name (written into downloaded tracks), the download format, the prompt assistant's model, the interface language, and the <b>theme</b> — System, Dark or Light. The theme is applied before the first paint and follows the OS live while set to System.</p>
+      <figure><img class="shot" src="screenshots/theme-light.png" alt="The studio in the light theme"><figcaption>The light theme: warm paper and the same amber signal colour.</figcaption></figure>
       <figure><img class="shot" src="screenshots/models.png" alt="Models and settings"><figcaption>Models and settings: the engine rail on the left, the selected engine's settings on the right.</figcaption></figure>
       <h3>Samples on the CPU</h3>
       <p>The editor's <b>Samples</b> panel asks a second Stable Audio build that runs on the CPU, next to whatever holds the GPU: a kick does not unload the model that is loaded. The <code>-base</code> checkpoints are open, so this works without a licence click; the small models are 433M parameters and a two-second one-shot takes about twenty seconds on a ten-core machine.</p>
@@ -244,7 +255,7 @@ npm run dev</code></pre>
       <p>The agent is not a widget inside the page. In <code>npm run dev</code> the app runs inside the <b>ACRYL frame</b>, whose right-hand panel is the chat (Chat, Claude Code, Codex, Pi, Terminal, Files, Git). Connect a model once in <b>Settings → Models</b>; after that the chat is one keystroke from the studio.</p>
       <figure><img class="shot" src="screenshots/frame.png" alt="The ACRYL frame with the studio in the canvas and the chat on the right"><figcaption>The frame: versions on the left, the studio in the canvas, the chat on the right. No agent UI sits inside the page.</figcaption></figure>
       <h3>What the chat gets</h3>
-      <p>The <code>daw-tools</code> plugin registers eleven tools on DSH's tool registry, which is the registry the frame's chat reads. They are ordinary tool calls: the model names them and the plugin answers from the engine.</p>
+      <p>The <code>daw-tools</code> plugin registers nineteen tools on DSH's tool registry, which is the registry the frame's chat reads. They are ordinary tool calls: the model names them and the plugin answers from the engine.</p>
       <table>
         <tr><th>Tool</th><th>Answers</th></tr>
         <tr><td><code>daw_status</code></td><td>Is the engine up, which engines are ready, GPU and RAM, what the queue is doing.</td></tr>
@@ -256,7 +267,13 @@ npm run dev</code></pre>
         <tr><td><code>daw_jobs</code></td><td>The queue: status, progress, errors.</td></tr>
         <tr><td><code>daw_generate</code></td><td>Submit an ACE-Step request: prompt, lyrics, length, tempo, key.</td></tr>
         <tr><td><code>daw_sketch</code></td><td>Write an arrangement from one sentence. No model needed.</td></tr>
+        <tr><td><code>daw_sections</code> · <code>daw_add_section</code> · <code>daw_set_section</code></td><td>Read, add, rename and resize the parts of a song.</td></tr>
+        <tr><td><code>daw_move_section</code> · <code>daw_duplicate_section</code></td><td>Move a section with its clips; copy one with its clips and overrides.</td></tr>
+        <tr><td><code>daw_analyse</code></td><td>What a render sounds like: peak, RMS, estimated LUFS, clipping, the shape second by second, the band balance — and a sentence.</td></tr>
+        <tr><td><code>daw_play</code> · <code>daw_stop</code></td><td>Press the transport on the open page, through the door (the transport lives in the page, not the engine).</td></tr>
       </table>
+      <h3>Hearing the mix</h3>
+      <p>Exports are WAVs in the library, so the engine can read them back: <code>GET /api/analyze/&lt;track&gt;</code> returns peak and RMS in dBFS, an estimated integrated loudness, clipping, the loudness second by second and a coarse band balance. <code>daw_analyse</code> calls it for the newest render (or a track you name), so the agent can compare two takes and say what changed.</p>
       <h3>A sketch, from one sentence</h3>
       <p>“dark 8-bar intro, night train” reaches the engine as <code>daw_sketch { brief, root }</code> and comes back as a saved project: A minor at 84, <code>i–VI–III–VII</code>, a chord pad, a bass line and a melody, with the loop over the whole eight bars. The notes are written, not generated, so it works on a machine with nothing downloaded.</p>
       <figure><img class="shot" src="screenshots/sketch.png" alt="A project written by daw_sketch: chords, bass and melody lanes"><figcaption>daw_sketch: A minor at 84, i–VI–III–VII, three MIDI lanes the transport plays.</figcaption></figure>

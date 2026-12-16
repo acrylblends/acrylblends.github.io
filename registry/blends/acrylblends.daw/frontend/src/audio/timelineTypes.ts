@@ -39,11 +39,20 @@ export interface TimelineLane {
  * A named span of the song: Intro, Verse, Chorus. It owns no clips — a section moves the clips that start inside it
  * — and it can carry a loop and, later, its own mix overrides.
  */
+export interface SectionOverride {
+  /** Relative to the lane's own volume: 1 is the channel as it is, 0.5 is half. */
+  volume?: number
+  /** Silent for this span, whatever the lane's own level. */
+  muted?: boolean
+}
+
 export interface Section {
   id: string
   name: string
   startSec: number
   endSec: number
+  /** Per-lane mix for this span only, keyed by lane id; a lane without one plays at its usual volume. */
+  overrides?: Record<string, SectionOverride>
 }
 
 export interface TimelineProject {

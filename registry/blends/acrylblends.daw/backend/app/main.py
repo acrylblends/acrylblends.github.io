@@ -21,6 +21,7 @@ from .api.routes_proxy import router as proxy_router
 from .api.routes_stems import router as stems_router
 from .api.routes_system import router as system_router
 from .api.routes_tags import router as tags_router
+from .api.routes_analysis import router as analysis_router
 from .api.routes_tracks import router as tracks_router
 from .api.routes_yue2_upload import router as yue2_upload_router
 from . import db, stems, tagging
@@ -76,6 +77,7 @@ app.include_router(tags_router)
 app.include_router(stems_router)
 app.include_router(midi_router)
 app.include_router(projects_router)
+app.include_router(analysis_router)
 app.include_router(settings_router)
 app.include_router(system_router)
 app.include_router(lora_dataset_router)

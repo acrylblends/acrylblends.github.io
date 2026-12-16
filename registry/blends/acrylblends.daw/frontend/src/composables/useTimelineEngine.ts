@@ -166,7 +166,7 @@ export function useTimelineEngine() {
     stopPasses()
     applySettings(project)
     const startAt = (graph.ctx as AudioContext).currentTime + 0.05
-    passes = [scheduleTimeline(graph, toScheduledClips(project, buffers), fromSec, startAt, onEnded, untilSec)]
+    passes = [scheduleTimeline(graph, toScheduledClips(project, buffers), fromSec, startAt, onEnded, untilSec, { laneSettings: project.lanes.map((l) => l.settings), laneIds: project.lanes.map((l) => l.id), sections: project.sections })]
     return startAt
   }
 
@@ -177,7 +177,7 @@ export function useTimelineEngine() {
    */
   function queuePass(project: TimelineProject, buffers: Map<string, AudioBuffer>, fromSec: number, untilSec: number, ctxStartTime: number): void {
     if (!graph) return
-    passes.push(scheduleTimeline(graph, toScheduledClips(project, buffers), fromSec, ctxStartTime, () => {}, untilSec))
+    passes.push(scheduleTimeline(graph, toScheduledClips(project, buffers), fromSec, ctxStartTime, () => {}, untilSec, { laneSettings: project.lanes.map((l) => l.settings), laneIds: project.lanes.map((l) => l.id), sections: project.sections }))
     while (passes.length > 2) passes.shift()!.stop()
   }
 
@@ -202,7 +202,7 @@ export function useTimelineEngine() {
     const sampleRate = getSharedAudioCtx().sampleRate
     const clips = toScheduledClips(project, buffers)
     const laneSettings = project.lanes.map((l) => l.settings)
-    return renderTimeline(clips, laneSettings, project.master, totalDurationSec, sampleRate)
+    return renderTimeline(clips, laneSettings, project.master, totalDurationSec, sampleRate, { laneIds: project.lanes.map((l) => l.id), sections: project.sections })
   }
 
   function getLaneLevel(laneIndex: number): { peak: number; clipping: boolean; peakL: number; peakR: number } {
