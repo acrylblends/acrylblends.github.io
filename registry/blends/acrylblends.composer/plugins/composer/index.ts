@@ -207,6 +207,14 @@ function shell(base: string): string {
           <div id="borrow" class="chips borrow advanced"></div>
           <h3>Tracks</h3>
           <div id="tracks" class="tracks advanced"></div>
+          <h3 class="advanced">Euclidean rhythm</h3>
+          <div class="row advanced">
+            <label class="ctl">steps <input id="eu-steps" type="number" min="1" max="32" value="16" style="width:4.2em"></label>
+            <label class="ctl">pulses <input id="eu-pulses" type="number" min="1" max="32" value="5" style="width:4.2em"></label>
+            <button id="eu-play" type="button">▶ play</button>
+            <span id="eu-even" class="muted small"></span>
+          </div>
+          <div id="eu-grid" class="grid16"></div>
           <h3>Mixer</h3>
           <div class="mixer advanced">
             <label class="ctl">chords <input id="mix-chords" type="range" min="0" max="100" value="100"></label>
@@ -368,7 +376,7 @@ export function apply(ctx: Context): void {
     })
     .get(`${PAGE}/:file`, async (c) => {
       const file = c.req.param('file') ?? ''
-      const allowed = new Set(['app.js', 'app.css', 'roll.js', 'moods.js', 'arrange.js', 'patterns.js', 'hooks.js', 'piano.js', 'session.js', 'voicings.js', 'reharmonize.js', 'harmonize.js', 'tour.js', 'tracks.js', 'instruments.js', 'walking.js'])
+      const allowed = new Set(['app.js', 'app.css', 'roll.js', 'moods.js', 'arrange.js', 'patterns.js', 'hooks.js', 'piano.js', 'session.js', 'voicings.js', 'reharmonize.js', 'harmonize.js', 'tour.js', 'tracks.js', 'instruments.js', 'walking.js', 'rhythm.js'])
       if (!allowed.has(file)) return c.json({ error: 'no such file' }, 404)
       const type = file.endsWith('.css') ? 'text/css' : 'text/javascript'
       return c.body(await asset(file), 200, { 'content-type': `${type}; charset=utf-8`, 'cache-control': 'no-store' })

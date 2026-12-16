@@ -49,6 +49,8 @@ function checkApp(dir: string): string[] {
         if (name === "node_modules" || name === ".git") problems.push(`${rel} must not be in an entry`);
         else walk(path);
       } else {
+        // A `.gitignore` inside an entry is read by this repository's git, which silently skips the files it names (frontend/.gitignore hid the built dist).
+        if (name === ".gitignore") problems.push(`${rel} is a .gitignore; a registry entry carries its ignore rules as gitignore`);
         files += 1;
         bytes += info.size;
         if (info.size < 1024 * 1024 && !/\.(png|jpe?g|gif|ico|woff2?|tgz|gz|zip)$/i.test(name)) {
