@@ -42,6 +42,7 @@ export type ExportScope =
   | { kind: 'all' }
   | { kind: 'lane'; laneId: string }
   | { kind: 'section'; sectionId: string }
+  | { kind: 'loop' }
 
 export interface ScopedExport {
   project: Project
@@ -76,6 +77,22 @@ function cutClip(clip: Clip, from: number, to: number): Clip | null {
   return next
 }
 
+/** Cuts every lane to [from, to]: clips trimmed and moved to zero, automation shifted, sections and the loop dropped. */
+function cutToRange(copy: Project, from: number, to: number): void {
+  for (const lane of copy.lanes ?? []) {
+    lane.clips = (lane.clips ?? []).map((clip) => cutClip(clip, from, to)).filter((clip): clip is Clip => clip !== null)
+    if (Array.isArray(lane.automation)) {
+      const points = lane.automation.filter((p) => p.timeSec >= from && p.timeSec <= to).map((p) => ({ timeSec: p.timeSec - from, value: p.value }))
+      // Keep the curve's value at the range start as its first point.
+      const atStart = [...lane.automation].filter((p) => p.timeSec <= from).sort((a, b) => b.timeSec - a.timeSec)[0]
+      if (atStart && (points.length === 0 || points[0]!.timeSec > 0)) points.unshift({ timeSec: 0, value: atStart.value })
+      lane.automation = points.length > 0 ? points : undefined
+    }
+  }
+  delete copy.sections
+  delete copy.loopRegion
+}
+
 export function scopeProject(project: Project, scope: ExportScope): ScopedExport {
   const copy = clone(project)
   if (scope.kind === 'all') return { project: copy, label: '' }
@@ -86,6 +103,15 @@ export function scopeProject(project: Project, scope: ExportScope): ScopedExport
     copy.lanes = [lane]
     // Sections stay: their overrides are keyed by lane id and still mean the same for this lane.
     return { project: copy, label: ` - ${lane.name ?? 'Lane'}` }
+  }
+
+  if (scope.kind === 'loop') {
+    const loop = copy.loopRegion as { start?: number; end?: number; enabled?: boolean } | undefined
+    if (!loop || typeof loop.start !== 'number' || typeof loop.end !== 'number' || loop.end <= loop.start) {
+      return { project: copy, label: '' }
+    }
+    cutToRange(copy, Math.max(0, loop.start), loop.end)
+    return { project: copy, label: ' - loop' }
   }
 
   const section = (copy.sections ?? []).find((s) => s.id === scope.sectionId)
@@ -99,16 +125,7 @@ export function scopeProject(project: Project, scope: ExportScope): ScopedExport
     const volume = Number(lane.settings.volume ?? 1)
     if (override?.muted) lane.settings.muted = true
     else if (typeof override?.volume === 'number') lane.settings.volume = volume * override.volume
-    lane.clips = (lane.clips ?? []).map((clip) => cutClip(clip, from, to)).filter((clip): clip is Clip => clip !== null)
-    if (Array.isArray(lane.automation)) {
-      const points = lane.automation.filter((p) => p.timeSec >= from && p.timeSec <= to).map((p) => ({ timeSec: p.timeSec - from, value: p.value }))
-      // Keep the curve's value at the section start as its first point.
-      const atStart = [...lane.automation].filter((p) => p.timeSec <= from).sort((a, b) => b.timeSec - a.timeSec)[0]
-      if (atStart && (points.length === 0 || points[0]!.timeSec > 0)) points.unshift({ timeSec: 0, value: atStart.value })
-      lane.automation = points.length > 0 ? points : undefined
-    }
   }
-  delete copy.sections
-  delete copy.loopRegion
+  cutToRange(copy, from, to)
   return { project: copy, label: ` - ${section.name ?? 'Section'}` }
 }

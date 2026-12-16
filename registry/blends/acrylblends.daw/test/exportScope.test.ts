@@ -38,3 +38,15 @@ test('a section export becomes a project of the section length, with its overrid
   // automation shifted: the point at 5 s is now at 1 s, and a point at 0 holds the start value
   assert.deepEqual(chords.automation, [{ timeSec: 0, value: 1 }, { timeSec: 1, value: 0.5 }])
 })
+
+test('a loop-region export is the loop range as its own project', () => {
+  const withLoop = { ...project, loopRegion: { start: 2, end: 6, enabled: true } }
+  const out = scopeProject(withLoop as never, { kind: 'loop' })
+  assert.equal(out.label, ' - loop')
+  assert.equal(out.project.loopRegion, undefined)
+  assert.equal(out.project.sections, undefined)
+  assert.equal(out.project.lanes![0]!.clips![0]!.trimStart, 2)
+  assert.equal(out.project.lanes![0]!.clips![0]!.trimEnd, 6)
+  // no section was named, so its overrides are not folded in
+  assert.equal(out.project.lanes![0]!.settings!.volume, 1)
+})

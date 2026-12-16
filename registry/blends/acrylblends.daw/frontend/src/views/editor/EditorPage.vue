@@ -82,6 +82,7 @@ const exportScope = ref<string>('all')
 function scopeOf(key: string): ExportScope {
   if (key.startsWith('section:')) return { kind: 'section', sectionId: key.slice(8) }
   if (key.startsWith('lane:')) return { kind: 'lane', laneId: key.slice(5) }
+  if (key === 'loop') return { kind: 'loop' }
   return { kind: 'all' }
 }
 /** Stem export progress ("3/7"), shown on the export button. */
@@ -1712,6 +1713,7 @@ onBeforeRouteLeave((_to, _from, next) => {
           :title="t('editor.scopeTitle')" :aria-label="t('editor.scopeTitle')"
         >
           <option value="all">{{ t('editor.scopeAll') }}</option>
+          <option v-if="store.project.loopRegion" value="loop">{{ t('editor.scopeLoop') }}</option>
           <optgroup v-if="sections.length" :label="t('editor.scopeSections')">
             <option v-for="s in sections" :key="s.id" :value="`section:${s.id}`">{{ s.name }}</option>
           </optgroup>
