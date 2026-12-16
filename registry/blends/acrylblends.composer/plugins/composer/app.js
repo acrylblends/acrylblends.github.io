@@ -7,7 +7,7 @@ import { STYLES, barEvents, styleById } from './patterns.js'
 import { syllables, toMidi, variations } from './hooks.js'
 import { createPiano } from './piano.js'
 import { barLength, beatSeconds, faderGain, loopRange, signatureOf, tapTempo } from './session.js'
-import { voicingsFor } from './voicings.js'
+import { rootless, soWhat, voiceLead, voicingsFor } from './voicings.js'
 import { substitutions } from './reharmonize.js'
 import { harmonize, intervalHarmony } from './harmonize.js'
 import { TOUR } from './tour.js'
@@ -675,6 +675,7 @@ function renderProgression() {
         <button type="button" class="x" data-remove="${index}" aria-label="remove">\u00d7</button></span>`,
     )
     .join('')
+  renderVoiceLeading()
   $('borrow').innerHTML = borrowed(state.root)
     .map(
       (chord) => `<button type="button" class="chip" data-borrow="${chord.label}" data-numbers="${chord.numbers.join(',')}" title="borrow ${chord.label}">${chord.label}</button>`,
@@ -685,13 +686,37 @@ function renderProgression() {
 
 const intervalsOf = (chord) => [...new Set(chord.numbers.map((n) => (((n - chord.root) % 12) + 12) % 12))].sort((a, b) => a - b)
 
+/** The smoothest voicing of the progression: the label and how far it moved from the bar before. */
+function renderVoiceLeading() {
+  const host = $('voiceleading')
+  if (!host) return
+  const progression = state.progression ?? []
+  if (progression.length === 0) {
+    host.innerHTML = '<p class="muted small">Add a chord — the smoothest voicings show here.</p>'
+    return
+  }
+  const intervals = progression.map((item) => item.numbers.map((n) => ((((n - item.numbers[0]) % 12) + 12) % 12)).sort((a, b) => a - b))
+  const line = voiceLead(intervals)
+  host.innerHTML = line
+    .map(
+      (voicing, index) => `<div class="hit"><span class="grow"><strong>${progression[index]?.numbers.join(' ')}</strong>
+        <span class="muted small">${voicing.label} · moves ${voicing.movementFromPrevious}</span></span></div>`,
+    )
+    .join('')
+}
+
 /** The selected chord, and every way to voice it. */
 function selectChord(index) {
   const chord = state.chordRows?.[index]
   if (!chord) return
   state.selected = index
   $('inspect-title').textContent = `· ${chord.roman} ${chord.name}`
-  const voicings = voicingsFor(intervalsOf(chord))
+  const intervals = intervalsOf(chord)
+  const voicings = [
+    ...voicingsFor(intervals),
+    { id: 'rootless', label: 'rootless', notes: rootless(intervals) },
+    { id: 'sowhat', label: 'So What', notes: soWhat(intervals) },
+  ]
   $('inspector').innerHTML = voicings
     .map(
       (voicing) => `<div class="hit">

@@ -200,6 +200,8 @@ function shell(base: string): string {
         <section class="panel inspector-panel advanced">
           <h2>Inspector <span id="inspect-title" class="muted small"></span></h2>
           <div id="inspector" class="results"><p class="muted small">Select a chord in the table to see its voicings.</p></div>
+          <h3>Voice leading</h3>
+          <div id="voiceleading" class="results"></div>
         </section>
 
         <section class="panel progression-panel">

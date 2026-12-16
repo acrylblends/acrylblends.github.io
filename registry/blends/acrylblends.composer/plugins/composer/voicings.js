@@ -58,3 +58,66 @@ export function voicingsFor(intervals) {
   // A triad has three inversions, not four: keep only the voicings that exist.
   return out.filter((voicing) => Array.isArray(voicing.notes) && voicing.notes.length > 0)
 }
+
+/** Rootless: the root is assumed by the bass; the chord is the upper structure plus the ninth. */
+export function rootless(intervals) {
+  const base = close(intervals).filter((note) => note !== close(intervals)[0])
+  const ninth = (base.length > 0 ? close(intervals)[1] : 4) + 12
+  return [...base, ninth].sort((a, b) => a - b)
+}
+
+/** So What: the third, fifth, seventh and ninth of a minor seventh — the McCoy Tyner stack. */
+export const soWhat = (intervals) => {
+  const base = close(intervals)
+  const third = base[1] ?? 3
+  const fifth = base[2] ?? 7
+  const seventh = base[base.length - 1] ?? 10
+  return [third, fifth, seventh, third + 11].sort((a, b) => a - b)
+}
+
+/** Add a tension (9, 11, 13) when the scale holds it, leaving the chord a chord. */
+export function withTensions(intervals, scaleIntervals, max = 2) {
+  const pcs = new Set(close(intervals).map((n) => ((n % 12) + 12) % 12))
+  const root = close(intervals)[0] ?? 0
+  const added = []
+  for (const degree of [2, 5, 9]) {
+    const semitone = root + degree
+    if (pcs.has(semitone % 12)) continue
+    if (!scaleIntervals.some((s) => ((s % 12) + 12) % 12 === semitone % 12)) continue
+    added.push(semitone)
+    if (added.length >= max) break
+  }
+  return [...close(intervals), ...added].sort((a, b) => a - b)
+}
+
+/** The sum of the nearest-note distances between two voicings — the movement a player would feel. */
+export function movement(a, b) {
+  if (a.length === 0 || b.length === 0) return 0
+  return a.reduce((sum, note) => sum + Math.min(...b.map((other) => Math.abs(note - other))), 0)
+}
+
+/**
+ * A progression voiced for smooth leading: each bar takes the voicing of the chord that moves least from the bar
+ * before. Candidates are the inversions of the chord's close position (and a drop-2 for the richer chords).
+ */
+export function voiceLead(progression) {
+  const out = []
+  let previous = null
+  for (const raw of progression) {
+    const intervals = Array.isArray(raw) ? raw : raw?.intervals ?? raw?.numbers ?? []
+    const closePosition = close(intervals)
+    const candidates = [
+      { label: 'root', notes: inversions(closePosition)[0] ?? closePosition },
+      { label: '1st inv', notes: inversions(closePosition)[1] },
+      { label: '2nd inv', notes: inversions(closePosition)[2] },
+      { label: 'drop-2', notes: drop(closePosition, 2) },
+    ].filter((candidate) => Array.isArray(candidate.notes) && candidate.notes.length > 0)
+    let best = candidates[0]
+    if (previous !== null) {
+      best = candidates.reduce((chosen, candidate) => (movement(previous, candidate.notes) < movement(previous, chosen.notes) ? candidate : chosen))
+    }
+    out.push({ label: best.label, notes: best.notes, movementFromPrevious: previous === null ? 0 : movement(previous, best.notes) })
+    previous = best.notes
+  }
+  return out
+}
