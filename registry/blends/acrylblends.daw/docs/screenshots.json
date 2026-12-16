@@ -38,6 +38,10 @@
       "caption": "An empty project: what to do next — add a track, open the library, or drop a file"
     },
     {
+      "file": "piano-roll.png",
+      "caption": "The piano roll: click adds a note, drag moves it, the right edge resizes, double-click removes"
+    },
+    {
       "file": "sections.png",
       "caption": "Sections: Intro, Verse and Chorus name the parts of the song; a click loops one and the playhead jumps to it"
     },

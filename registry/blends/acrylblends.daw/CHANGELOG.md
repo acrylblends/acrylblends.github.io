@@ -4,6 +4,7 @@ Every step ships on its own: a version, a tag, a registry entry, a line here. Fe
 
 ## 0.9.x — the harmony engine and the library safety net
 
+- **0.12.1** — Piano roll: Notes opens the selected MIDI clip as a grid (a row per semitone, a column per sixteenth) — click adds, drag moves, the right edge resizes, double-click removes; undoable. `audio/midiEdit.ts` pure helpers + four tests; 49 total. Verified: the Chords clip opened with 32 notes and a grid click added one.
 - **0.12.0** — Export progress and cancel: the offline render suspends at eight points (OfflineAudioContext.suspend) to report a 0–100% progress and to stop when Cancel is pressed (nothing is written). Verified: cancelling a 5-minute render shows 'Export cancelled.' with no download; a normal export still completes. Two new tests; 45 total.
 - **0.11.11** — The loop region is an export scope too: the loop range becomes its own project (clips cut, automation shifted, no sections). Verified: 'Cinematic template - loop.wav' from the editor's scope select. One new test; 43 total.
 - **0.11.10** — Export scope: a select beside the format chooses the whole project, one section (its own project: clips cut at its edges, overrides folded into lane volumes, automation shifted) or one lane, for every format; file names carry the scope. Verified: a Chorus WAV (10 s) and a Bass MIDI (2 tracks, no Chords) from the Cinematic project. Three tests; 42 total.

@@ -32,6 +32,8 @@ import * as tracksApi from '../../api/tracks'
 import ChannelStrip from '../../components/shared/ChannelStrip.vue'
 import { loadPresets, savePreset, removePreset, type ChannelPreset } from '../../audio/channelPresets'
 import TimelineLane from '../../components/editor/TimelineLane.vue'
+import MidiNoteEditor from '../../components/editor/MidiNoteEditor.vue'
+import type { MidiNote } from '../../audio/miniMidiPlayer'
 import LibraryPicker from '../../components/editor/LibraryPicker.vue'
 import EditorHelpModal from '../../components/editor/EditorHelpModal.vue'
 import AiPartPanel from '../../components/editor/AiPartPanel.vue'
@@ -585,6 +587,26 @@ const theoryOpen = ref(false)
 const diagOpen = ref(false)
 /** Volume automation strips under the lanes. */
 const automationOpen = ref(false)
+/** The piano roll of the selected MIDI clip. */
+const pianoRollOpen = ref(false)
+const selectedMidiClip = computed(() => {
+  const id = store.selectedClipId
+  if (!id) return null
+  for (const lane of store.project.lanes) {
+    const clip = lane.clips.find((c) => c.id === id)
+    if (clip) return clip.type === 'midi' ? clip : null
+  }
+  return null
+})
+function togglePianoRoll(): void {
+  if (!selectedMidiClip.value) return
+  pianoRollOpen.value = !pianoRollOpen.value
+}
+function applyMidiNotes(notes: MidiNote[]): void {
+  const clip = selectedMidiClip.value
+  if (!clip) return
+  store.updateClip(clip.id, { notes }, true)
+}
 /** A short message after saving the project as a home-page template. */
 const templateSaved = ref('')
 let templateSavedTimer: ReturnType<typeof setTimeout> | null = null
@@ -1873,6 +1895,10 @@ onBeforeRouteLeave((_to, _from, next) => {
           @click="automationOpen = !automationOpen"
         >{{ t('editor.automation') }}</button>
         <button
+          type="button" class="tg" :aria-pressed="pianoRollOpen" :disabled="!selectedMidiClip" :title="t('editor.pianoRollTitle')"
+          @click="togglePianoRoll"
+        >{{ t('editor.notesButton') }}</button>
+        <button
           type="button"
           class="tg"
           :aria-pressed="libraryOpen"
@@ -2179,6 +2205,11 @@ onBeforeRouteLeave((_to, _from, next) => {
           <p v-if="exportedOk" class="rounded-lg bg-panel-2 p-2 text-xs text-text-dim">{{ exportedKind === 'daw' ? t('editor.exportedForDaw') : t('editor.exportedAsNewTrack') }}</p>
         </div>
         <div v-show="rightDockUsed" id="editor-dock-right" class="flex min-h-0 w-[26rem] shrink-0 flex-col gap-3 overflow-y-auto"></div>
+
+        <!-- The piano roll of the selected MIDI clip -->
+        <div v-if="pianoRollOpen && selectedMidiClip" class="fixed bottom-4 left-1/2 z-40 w-[min(62rem,92vw)] -translate-x-1/2 shadow-2xl">
+          <MidiNoteEditor :clip="selectedMidiClip" :bpm="store.project.bpm || 120" @close="pianoRollOpen = false" @apply="applyMidiNotes" />
+        </div>
 
         <!-- Drop zones while a panel is dragged by its grip -->
         <div v-if="draggingPanel" class="pointer-events-none absolute inset-0 z-40" aria-hidden="true">
