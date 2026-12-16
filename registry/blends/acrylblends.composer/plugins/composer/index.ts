@@ -205,6 +205,8 @@ function shell(base: string): string {
           <div id="moods" class="chips mood-chips"></div>
           <div id="progression" class="chips" data-primary></div>
           <div id="borrow" class="chips borrow advanced"></div>
+          <h3>Tracks</h3>
+          <div id="tracks" class="tracks advanced"></div>
           <h3>Mixer</h3>
           <div class="mixer advanced">
             <label class="ctl">chords <input id="mix-chords" type="range" min="0" max="100" value="100"></label>
@@ -365,7 +367,7 @@ export function apply(ctx: Context): void {
     })
     .get(`${PAGE}/:file`, async (c) => {
       const file = c.req.param('file') ?? ''
-      const allowed = new Set(['app.js', 'app.css', 'roll.js', 'moods.js', 'arrange.js', 'patterns.js', 'hooks.js', 'piano.js', 'session.js', 'voicings.js', 'reharmonize.js', 'harmonize.js', 'tour.js'])
+      const allowed = new Set(['app.js', 'app.css', 'roll.js', 'moods.js', 'arrange.js', 'patterns.js', 'hooks.js', 'piano.js', 'session.js', 'voicings.js', 'reharmonize.js', 'harmonize.js', 'tour.js', 'tracks.js'])
       if (!allowed.has(file)) return c.json({ error: 'no such file' }, 404)
       const type = file.endsWith('.css') ? 'text/css' : 'text/javascript'
       return c.body(await asset(file), 200, { 'content-type': `${type}; charset=utf-8`, 'cache-control': 'no-store' })

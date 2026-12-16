@@ -1032,3 +1032,22 @@ input[type='checkbox'] {
   background: #222936;
   border-color: #3a4354;
 }
+
+/* Track rows: one line each, mute on the left, fader in the middle. */
+.tracks {
+  display: grid;
+  gap: 4px;
+  margin: 6px 0 12px;
+}
+.track {
+  display: grid;
+  grid-template-columns: 92px 1fr 36px;
+  gap: 8px;
+  align-items: center;
+}
+.track .ctl {
+  margin: 0;
+}
+.track .mono {
+  text-align: right;
+}

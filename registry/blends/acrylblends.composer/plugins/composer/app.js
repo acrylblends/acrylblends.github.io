@@ -11,6 +11,7 @@ import { voicingsFor } from './voicings.js'
 import { substitutions } from './reharmonize.js'
 import { harmonize } from './harmonize.js'
 import { TOUR } from './tour.js'
+import { defaultTracks, effectiveGain, setGain, toggleMute } from './tracks.js'
 
 const BASE = window.__BASE__ ?? ''
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
@@ -19,7 +20,7 @@ const $ = (id) => document.getElementById(id)
 
 const state = { root: 1, mode: 'major', scaleId: 'major:0', sevenths: true, progression: [], tempo: 100, transpose: 0, bpm: 100, loop: false, metronome: false, key: null, picking: false, picked: [], bass: false, melody: [], recording: false, style: 'block',
   signature: '4/4', countIn: true, loopRange: false, loopFrom: 1, loopTo: 4,
-  mix: { chords: 1, bass: 1, drums: 1, melody: 1 }, selected: null }
+  mix: { chords: 1, bass: 1, drums: 1, melody: 1 }, tracks: defaultTracks(), selected: null }
 
 /** The falling-note roll: what is playing, when it started, and how long it lasts. */
 const roll = { items: null, label: '', startedAt: 0 }
@@ -546,20 +547,23 @@ function startBacking(loop) {
       const when = Math.max(0, (next - context.currentTime) * 1000)
       setTimeout(() => prompt(label, `next ${following.map(nameOf).join(' ')} · ${following.join(' ')}`), when)
       if (style.id === 'block') {
-        for (const n of numbers) voice(context, midiOf(n) + state.transpose, next, bar * 0.9, 0.1 * state.mix.chords)
-        if (state.bass && numbers.length > 0) voice(context, midiOf(numbers[0]) - 12 + state.transpose, next, bar * 0.9, 0.14 * state.mix.bass)
+        const chordGain = effectiveGain(state.tracks.find((t) => t.id === 'chords'))
+        for (const n of numbers) voice(context, midiOf(n) + state.transpose, next, bar * 0.9, 0.1 * chordGain)
+        const bassGain = effectiveGain(state.tracks.find((t) => t.id === 'bass'))
+        if (state.bass && numbers.length > 0) voice(context, midiOf(numbers[0]) - 12 + state.transpose, next, bar * 0.9, 0.14 * bassGain)
       } else {
         const events = barEvents(style, barNumber)
         const at = (offset) => next + offset * beat
-        for (const offset of events.kick) drumHit(context, 'kick', at(offset), 0.5 * state.mix.drums)
-        for (const offset of events.snare) drumHit(context, 'snare', at(offset), 0.5 * state.mix.drums)
-        for (const offset of events.hat) drumHit(context, 'hat', at(offset), 0.6 * state.mix.drums)
+        const drumGain = effectiveGain(state.tracks.find((t) => t.id === 'drums'))
+        for (const offset of events.kick) drumHit(context, 'kick', at(offset), 0.5 * drumGain)
+        for (const offset of events.snare) drumHit(context, 'snare', at(offset), 0.5 * drumGain)
+        for (const offset of events.hat) drumHit(context, 'hat', at(offset), 0.6 * drumGain)
         for (const note of events.bass) {
           if (numbers.length === 0) continue
-          voice(context, midiOf(numbers[0]) - 12 + note.interval + state.transpose, at(note.beat), note.length * beat, 0.14 * state.mix.bass)
+          voice(context, midiOf(numbers[0]) - 12 + note.interval + state.transpose, at(note.beat), note.length * beat, 0.14 * bassGain)
         }
         for (const note of events.comp) {
-          for (const n of numbers) voice(context, midiOf(n) + state.transpose, at(note.beat), note.length * beat, 0.07 * state.mix.chords)
+          for (const n of numbers) voice(context, midiOf(n) + state.transpose, at(note.beat), note.length * beat, 0.07 * chordGain)
         }
       }
       if (state.metronome) for (let b = 0; b < beats; b++) clickAt(context, next + b * beat, b === 0)
@@ -890,6 +894,20 @@ function wire() {
   setCompact(true)
   more.addEventListener('click', () => setCompact(!transport.classList.contains('compact')))
 
+  $('tracks').addEventListener('change', (event) => {
+    const target = event.target
+    if (target.dataset.mute) state.tracks = toggleMute(state.tracks, target.dataset.mute)
+    if (target.dataset.gain) state.tracks = setGain(state.tracks, target.dataset.gain, Number(target.value) / 100)
+    renderTracks()
+  })
+  $('tracks').addEventListener('input', (event) => {
+    const target = event.target
+    if (target.dataset.gain) {
+      state.tracks = setGain(state.tracks, target.dataset.gain, Number(target.value) / 100)
+      renderTracks()
+    }
+  })
+
   $('tour').addEventListener('click', () => startTour())
   $('mode-switch').addEventListener('click', (event) => {
     const button = event.target.closest('button[data-mode]')
@@ -901,6 +919,7 @@ function wire() {
   $('tour-next').addEventListener('click', () => tourStep(tourAt + 1))
   $('tour-skip').addEventListener('click', () => tourStep(-1))
   applySimple(true)
+  renderTracks()
 
   $('signature').addEventListener('change', (event) => {
     state.signature = event.target.value
@@ -1442,6 +1461,21 @@ function tourStep(index) {
   $('tour-text').textContent = step.text
   $('tour-count').textContent = `${index + 1} / ${TOUR.length}`
   box.classList.add('on')
+}
+
+/** The four parts, each with a mute and a fader. */
+function renderTracks() {
+  const host = $('tracks')
+  if (!host) return
+  host.innerHTML = state.tracks
+    .map(
+      (track) => `<div class="track">
+        <label class="ctl"><input type="checkbox" data-mute="${track.id}" ${track.mute ? 'checked' : ''}> ${track.label}</label>
+        <input type="range" min="0" max="100" value="${Math.round(track.gain * 100)}" data-gain="${track.id}" aria-label="${track.label} volume">
+        <span class="mono muted small">${Math.round(effectiveGain(track) * 100)}%</span>
+      </div>`,
+    )
+    .join('')
 }
 
 function startTour() {
