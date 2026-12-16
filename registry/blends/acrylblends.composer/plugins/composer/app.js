@@ -15,13 +15,14 @@ import { defaultTracks, effectiveGain, setGain, toggleMute } from './tracks.js'
 import { INSTRUMENTS, instrumentOf } from './instruments.js'
 import { walkingBass } from './walking.js'
 import { euclidean, evenness, patternString } from './rhythm.js'
+import { explore } from './explorer.js'
 
 const BASE = window.__BASE__ ?? ''
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
 const nameOf = (n) => NAMES[(((n - 1) % 12) + 12) % 12]
 const $ = (id) => document.getElementById(id)
 
-const state = { root: 1, mode: 'major', scaleId: 'major:0', sevenths: true, stack: 'thirds', chordSize: 4, progression: [], tempo: 100, transpose: 0, bpm: 100, loop: false, metronome: false, key: null, picking: false, picked: [], bass: false, melody: [], recording: false, style: 'block',
+const state = { root: 1, mode: 'major', scaleId: 'major:0', sevenths: true, stack: 'thirds', chordSize: 4, keyType: 'major', progression: [], tempo: 100, transpose: 0, bpm: 100, loop: false, metronome: false, key: null, picking: false, picked: [], bass: false, melody: [], recording: false, style: 'block',
   signature: '4/4', countIn: true, loopRange: false, loopFrom: 1, loopTo: 4, walking: false,
   mix: { chords: 1, bass: 1, drums: 1, melody: 1 }, tracks: defaultTracks(), selected: null }
 
@@ -334,6 +335,7 @@ async function refresh() {
     return
   }
   state.key = key
+  renderExplorer()
   renderWheel()
   $('key-title').textContent = `· ${nameOf(state.root)} ${state.mode} · ${state.scaleId}`
   $('keyline').innerHTML = `<div class="numbers">${key.shape}</div><div class="muted">positions ${key.positions}</div><div class="muted">${key.pattern}</div>` +
@@ -846,6 +848,11 @@ function wire() {
     state.scaleId = event.target.value
     refresh()
   })
+  $('key-type').addEventListener('change', (event) => {
+    state.keyType = event.target.value
+    renderExplorer()
+  })
+
   $('stack').addEventListener('change', (event) => {
     state.stack = event.target.value
     state.chordSize = state.stack === 'thirds' ? 4 : 3
@@ -1558,6 +1565,30 @@ function playEuclid() {
     if (!on) return
     drumHit(context, index === 0 ? 'kick' : 'hat', at + index * sixteenth, 0.6 * drumGain)
   })
+}
+
+/** Key explorer: what else lives in the key — secondary dominants, their ii, substitutes, chord scales. */
+function renderExplorer() {
+  const host = $('explorer-secondary')
+  if (!host) return
+  const data = explore(state.root, state.keyType)
+  $('explorer-key').textContent = `· key ${state.root} ${nameOf(state.root)} · ${state.keyType}`
+  const line = (label, numbers, extra = '') => {
+    const midi = numbers.map((n) => midiOf(n) + state.transpose).join(',')
+    return `<div class="hit">
+      <button type="button" class="play" data-notes="${midi}">▶</button>
+      <span class="grow"><strong>${label}</strong> <span class="mono muted">${numbers.join(' ')}</span>${extra}</span>
+    </div>`
+  }
+  host.innerHTML =
+    data.secondary.length === 0
+      ? '<p class="muted small">Secondary dominants are a major-key idea; the chord scales below still apply.</p>'
+      : data.secondary
+          .map((entry) => `${line(entry.ii.label, entry.ii.numbers, ' → ')}${line(entry.dominant.label, entry.dominant.numbers, ` → ${entry.of}`)}${line(entry.substitute.label, entry.substitute.numbers, ` (tritone, for ${entry.dominant.label})`)}`)
+          .join('')
+  $('explorer-scales').innerHTML = data.chordScales
+    .map((row) => `<div class="hit"><span class="grow"><strong>${row.roman} ${row.quality}</strong> <span class="mono muted">${row.numbers.join(' ')}</span></span><span class="mono muted small">${row.scaleId}</span></div>`)
+    .join('')
 }
 
 function startTour() {

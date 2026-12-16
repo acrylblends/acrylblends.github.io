@@ -12,6 +12,7 @@ const FEATURES: [string, string][] = [
   ['tracks', 'tracks.png'],
   ['euclid', 'euclid.png'],
   ['scale-chords', 'scales.png'],
+  ['key-explorer', 'key-explorer.png'],
   ['tour', 'tour.png'],
 ]
 

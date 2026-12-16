@@ -249,6 +249,21 @@ function shell(base: string): string {
         </div>
         <div id="chord-scales" class="results"></div>
       </section>
+      <section class="panel">
+        <h2>Key explorer <span id="explorer-key" class="muted"></span></h2>
+        <div class="row">
+          <label>key type <select id="key-type">
+            <option value="major">major</option>
+            <option value="naturalMinor">natural minor</option>
+            <option value="harmonicMinor">harmonic minor</option>
+            <option value="melodicMinor">melodic minor</option>
+          </select></label>
+          <span class="muted small">secondary dominants, their ii and substitutes; the scale each chord takes</span>
+        </div>
+        <div id="explorer-secondary" class="results"></div>
+        <h3>Chord scales</h3>
+        <div id="explorer-scales" class="results"></div>
+      </section>
     </section>
 
     <section class="screen" data-screen="hook">
@@ -378,7 +393,7 @@ export function apply(ctx: Context): void {
     })
     .get(`${PAGE}/:file`, async (c) => {
       const file = c.req.param('file') ?? ''
-      const allowed = new Set(['app.js', 'app.css', 'roll.js', 'moods.js', 'arrange.js', 'patterns.js', 'hooks.js', 'piano.js', 'session.js', 'voicings.js', 'reharmonize.js', 'harmonize.js', 'tour.js', 'tracks.js', 'instruments.js', 'walking.js', 'rhythm.js'])
+      const allowed = new Set(['app.js', 'app.css', 'roll.js', 'moods.js', 'arrange.js', 'patterns.js', 'hooks.js', 'piano.js', 'session.js', 'voicings.js', 'reharmonize.js', 'harmonize.js', 'tour.js', 'tracks.js', 'instruments.js', 'walking.js', 'rhythm.js', 'explorer.js'])
       if (!allowed.has(file)) return c.json({ error: 'no such file' }, 404)
       const type = file.endsWith('.css') ? 'text/css' : 'text/javascript'
       return c.body(await asset(file), 200, { 'content-type': `${type}; charset=utf-8`, 'cache-control': 'no-store' })
