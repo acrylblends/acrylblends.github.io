@@ -42,6 +42,7 @@ export function parseChart(input: string): Chart {
   let label = 'A'
   let current: ChartBar[] = []
   let previous: ChartBar | null = null
+  let repeatFrom = -1
 
   const commit = (): void => {
     if (current.length > 0) sections.push({ label, bars: current })
@@ -59,17 +60,29 @@ export function parseChart(input: string): Chart {
       continue
     }
     for (const raw of part.split(/\r?\n|\|/)) {
+      const opens = /^\s*:/.test(raw)
+      const closes = /:\s*$/.test(raw)
       const bar = raw.replace(/\|:/g, '').replace(/:\|/g, '').replace(/^:+|:+$/g, '').trim()
-      if (bar === '') continue
+      if (bar === '') {
+        if (opens) repeatFrom = current.length
+        continue
+      }
       if (bar === '%') {
         if (previous !== null) current.push({ chords: previous.chords, repeat: true, text: '%' })
         continue
       }
+      if (opens) repeatFrom = current.length
       const symbols = bar.split(/[\s,]+/).filter(Boolean)
       const chords = symbols.map((symbol) => parseChord(symbol)).filter((chord): chord is ChordSpec => chord !== null)
       const built: ChartBar = { chords, repeat: false, text: bar }
       current.push(built)
       previous = built
+      if (closes && repeatFrom >= 0) {
+        // |: ... :| — play the bars between the markers twice.
+        const span = current.slice(repeatFrom)
+        current.push(...span.map((item) => ({ ...item, repeat: true })))
+        repeatFrom = -1
+      }
     }
   }
   commit()

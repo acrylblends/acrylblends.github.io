@@ -30,7 +30,7 @@ test('% repeats the bar before it', () => {
 
 test('repeat marks are stripped from the bars', () => {
   const chart = parseChart('[A] |: Cmaj7 | Dm7 :|')
-  assert.deepEqual(chart.sections[0]?.bars.map((b) => b.text), ['Cmaj7', 'Dm7'])
+  assert.deepEqual(chart.sections[0]?.bars.map((b) => b.text), ['Cmaj7', 'Dm7', 'Cmaj7', 'Dm7'])
 })
 
 test('a typo costs one chord, not the chart', () => {
@@ -44,4 +44,12 @@ test('a typo costs one chord, not the chart', () => {
 test('an empty chart is empty, not a failure', () => {
   assert.deepEqual(parseChart(''), { sections: [], bars: 0 })
   assert.deepEqual(parseChart('   \n  '), { sections: [], bars: 0 })
+})
+
+test('|: ... :| plays the span twice', () => {
+  const chart = parseChart('[A] |: Cmaj7 | Dm7 :| Cmaj7 |')
+  const bars = chart.sections[0]?.bars ?? []
+  assert.equal(bars.length, 5)
+  assert.deepEqual(bars.map((b) => b.chords[0]?.symbol), ['Cmaj7', 'Dm7', 'Cmaj7', 'Dm7', 'Cmaj7'])
+  assert.equal(bars[2]?.repeat, true)
 })
