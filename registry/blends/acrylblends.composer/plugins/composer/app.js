@@ -21,7 +21,7 @@ const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
 const nameOf = (n) => NAMES[(((n - 1) % 12) + 12) % 12]
 const $ = (id) => document.getElementById(id)
 
-const state = { root: 1, mode: 'major', scaleId: 'major:0', sevenths: true, progression: [], tempo: 100, transpose: 0, bpm: 100, loop: false, metronome: false, key: null, picking: false, picked: [], bass: false, melody: [], recording: false, style: 'block',
+const state = { root: 1, mode: 'major', scaleId: 'major:0', sevenths: true, stack: 'thirds', chordSize: 4, progression: [], tempo: 100, transpose: 0, bpm: 100, loop: false, metronome: false, key: null, picking: false, picked: [], bass: false, melody: [], recording: false, style: 'block',
   signature: '4/4', countIn: true, loopRange: false, loopFrom: 1, loopTo: 4, walking: false,
   mix: { chords: 1, bass: 1, drums: 1, melody: 1 }, tracks: defaultTracks(), selected: null }
 
@@ -325,7 +325,7 @@ const PROGRESSIONS = [
 ]
 
 async function refresh() {
-  const query = `root=${state.root}&mode=${state.mode}&id=${encodeURIComponent(state.scaleId)}`
+  const query = `root=${state.root}&mode=${state.mode}&id=${encodeURIComponent(state.scaleId)}&stack=${state.stack}&size=${state.chordSize}`
   let key
   try {
     key = await getJSON(`${BASE}/harmony/key?${query}`)
@@ -339,7 +339,7 @@ async function refresh() {
   $('keyline').innerHTML = `<div class="numbers">${key.shape}</div><div class="muted">positions ${key.positions}</div><div class="muted">${key.pattern}</div>` +
     (key.parent ? `<div class="muted">parent ${key.parent.label} (${key.parent.root})</div>` : '')
 
-  const rows = state.sevenths ? key.sevenths : key.triads
+  const rows = key.stacked ?? (state.sevenths ? key.sevenths : key.triads)
   const body = rows
     .map(
       (chord, index) => `<tr data-select="${index}" class="${state.selected === index ? 'sel' : ''}">
@@ -846,6 +846,17 @@ function wire() {
     state.scaleId = event.target.value
     refresh()
   })
+  $('stack').addEventListener('change', (event) => {
+    state.stack = event.target.value
+    state.chordSize = state.stack === 'thirds' ? 4 : 3
+    $('chord-size').value = String(state.chordSize)
+    refresh()
+  })
+  $('chord-size').addEventListener('change', (event) => {
+    state.chordSize = Number(event.target.value)
+    refresh()
+  })
+
   $('sevenths').addEventListener('change', (event) => {
     state.sevenths = event.target.checked
     refresh()

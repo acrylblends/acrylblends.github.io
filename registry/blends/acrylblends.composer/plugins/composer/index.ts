@@ -187,6 +187,8 @@ function shell(base: string): string {
           <div class="row">
             <label class="toggle"><input id="sevenths" type="checkbox" checked> sevenths</label>
             <label>Scale <select id="scale"></select></label>
+            <label>stack <select id="stack"><option value="thirds">thirds</option><option value="fourths">fourths</option><option value="seconds">seconds</option></select></label>
+            <label>size <select id="chord-size"><option>3</option><option selected>4</option><option>5</option></select></label>
           </div>
           <table id="chords" class="grid-table" data-primary><thead><tr><th>deg</th><th>chord</th><th>numbers</th><th>from root</th><th></th></tr></thead><tbody></tbody></table>
           <h3 class="advanced">Modes on this root</h3>
