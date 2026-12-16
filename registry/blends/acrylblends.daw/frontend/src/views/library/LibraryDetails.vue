@@ -328,6 +328,23 @@ watch(
   { immediate: true },
 )
 
+// ---- delete: a track a project still plays asks once before it goes to the trash ----
+const removeArmed = ref(false)
+watch(
+  () => props.track.id,
+  () => {
+    removeArmed.value = false
+  },
+)
+function onRemoveClick(): void {
+  if (usedIn.value.length > 0 && !removeArmed.value) {
+    removeArmed.value = true
+    return
+  }
+  removeArmed.value = false
+  emit('remove')
+}
+
 // ---- Open in the editor: a new project with this track on a lane ----
 const openingEditor = ref(false)
 const editorError = ref('')
@@ -515,7 +532,12 @@ const ITEM = 'flex min-h-8 w-full items-center gap-2 rounded-md px-2 py-1 text-s
           v-if="features.has('aceMusic')" type="button" :class="[BTN, 'border border-border text-text hover:bg-panel-2', editorIcon ? 'w-9 !px-0' : '']"
           :title="t('aceMusic.cover.tip')" :aria-label="t('aceMusic.cover.menu')" @click="coverWithAceMusic"
         ><SparklesIcon class="h-4 w-4 shrink-0" /><span v-if="!editorIcon" class="truncate">{{ t('aceMusic.cover.short') }}</span></button>
-        <button type="button" :class="QUIET" :aria-label="t('libraryPage.delete')" :title="t('libraryPage.trash.moveHint')" @click="emit('remove')"><TrashIcon class="h-4 w-4" /></button>
+        <button
+          type="button" :class="removeArmed ? `inline-flex h-9 shrink-0 items-center gap-2 rounded-lg border border-status-failed/60 bg-status-failed/10 px-3 text-[13px] font-medium text-status-failed ${FOCUS}` : QUIET"
+          :aria-label="removeArmed ? t('libraryPage.trash.confirmUsed') : t('libraryPage.delete')"
+          :title="removeArmed ? t('libraryPage.trash.confirmUsed') : t('libraryPage.trash.moveHint')"
+          @click="onRemoveClick"
+        ><TrashIcon class="h-4 w-4" /><span v-if="removeArmed">{{ t('libraryPage.trash.confirmUsed') }}</span></button>
       </div>
       <p v-if="track.origin === 'yue2'" class="-mt-1 text-[11px] leading-snug text-text-dim" :title="t('libraryPage.yueLicenceHint')">{{ t('libraryPage.yueLicence') }}</p>
       <p v-else-if="track.origin === 'ace_music'" class="-mt-1 text-[11px] leading-snug text-text-dim" :title="t('libraryPage.aceMusicLicenceHint')">

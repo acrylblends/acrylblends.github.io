@@ -119,7 +119,8 @@ export default {
       library: { title: 'Library', text: 'Every track, whether generated, uploaded or exported from the editor, goes into one shared library that every module can use, so a track made by any engine can be split into stems, transcribed and mixed without leaving the app.' },
       covers: { title: 'Covers', text: 'A cover is drawn on this computer by the Z-Image Turbo model. Tick Make a cover in the form\'s Settings and one cover for all the takes comes after the song; or make it later with the button on a track\'s card in the library, also for several selected tracks at once. Design the cover changes the picture\'s description and adds a caption with the title. The cover model is installed separately: see Models and settings.' },
       notes: { title: 'Notes', text: 'Notes is the workspace of YuE2 and ACE Music: the Notes button under them in the Create rail; it opens on the right in place of the session. It shows and edits the song\'s melody, with the words under the notes. Draw the notes, play them on the piano, take them down from a finished track (From a song…, SheetSage2), load a MIDI file or paste ABC. Edits go straight into YuE2\'s form, and the next take is sung to them.', more: 'More about notes' },
-      trash: { title: 'Trash and tags', text: 'Deleted tracks go to the library\'s trash and stay there for 30 days: restore them from there or delete them for good. Select several tracks to move them to the trash at once, tag them, make covers or name them. The library filters by tags.' },
+      trash: {
+title: 'Trash and tags', text: 'Deleted tracks go to the library\'s trash and stay there for 30 days: restore them from there or delete them for good. Select several tracks to move them to the trash at once, tag them, make covers or name them. The library filters by tags.' },
       downloads: { title: 'Download formats', text: 'A track downloads as MP3 (320 kbit/s, with the cover and tags, plays anywhere), FLAC (lossless, with the cover and tags) or WAV (the source for a DAW, no cover). Pick the format in the Download menu of a take or a track, it is remembered; it can also be set in Models and settings, General. The artist name goes into the tags.' },
       local: { title: 'Local and licenses', text: 'Generation runs on this computer, with no cloud service; the models are downloaded once, on the first launch. The models have their own licenses, and a generated track follows the license of the model that made it: see Models and licenses in the footer, and note that YuE2-3B is for non-commercial use only.' },
     },
@@ -1924,6 +1925,7 @@ export default {
     yueLicence: 'YuE2: non-commercial licence (CC BY-NC 4.0)',
     yueLicenceHint: 'YuE2 songs may not be sold or used commercially. Details: Models and licenses.',
     trash: {
+      confirmUsed: 'Used in a project — click again to move to trash',
       title: 'Trash',
       note: 'Tracks in the trash are deleted for good after 30 days.',
       empty: 'Empty trash',
