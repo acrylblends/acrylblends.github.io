@@ -53,8 +53,8 @@ import type { ScoreFormat } from '../../utils/scoreExport'
  * editor, and Delete as a quiet icon. Then three tabs - about it, its text, its stems and notes. A track in the trash has Restore and Delete
  * for good in place of the form and Delete, and no marks to edit.
  */
-const props = defineProps<{ track: LibTrack; originLabel: string; takeLabel: string; canReuse: boolean; canContinue?: boolean }>()
-const emit = defineEmits<{ play: []; reuse: []; continue: []; rename: [title: string]; remove: []; restore: []; purge: [] }>()
+const props = defineProps<{ track: LibTrack; originLabel: string; takeLabel: string; canReuse: boolean; canContinue?: boolean; folders?: { id: number; name: string }[]; folderId?: number | null }>()
+const emit = defineEmits<{ play: []; reuse: []; continue: []; rename: [title: string]; remove: []; restore: []; purge: []; folder: [id: number | null] }>()
 const { t } = useI18n()
 const player = usePlayerStore()
 const marks = useMarksStore()
@@ -423,6 +423,18 @@ const ITEM = 'flex min-h-8 w-full items-center gap-2 rounded-md px-2 py-1 text-s
             </p>
           </div>
 
+          <!-- the folder: one, or none -->
+          <label class="flex items-center gap-2 text-xs text-text-dim">
+            <span>{{ t('libraryPage.folder') }}</span>
+            <select
+              class="rounded-lg border border-border bg-panel-2 px-2 py-1 text-xs text-text"
+              :value="props.folderId ?? ''" :aria-label="t('libraryPage.folder')"
+              @change="emit('folder', ($event.target as HTMLSelectElement).value === '' ? null : Number(($event.target as HTMLSelectElement).value))"
+            >
+              <option value="">{{ t('libraryPage.noFolder') }}</option>
+              <option v-for="f in props.folders ?? []" :key="f.id" :value="f.id">{{ f.name }}</option>
+            </select>
+          </label>
           <!-- the marks: the collections it is in, its tags, and the two ways to add -->
           <div v-if="!trashed" class="flex flex-wrap items-center gap-1.5" role="group" :aria-label="t('libraryPage.marks')">
             <span v-for="c in inCollections" :key="`c${c.id}`" :class="[CHIP, 'bg-accent1/20 px-2.5 font-medium text-text']" :title="t('libraryPage.groups.collections')">

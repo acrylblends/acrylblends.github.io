@@ -87,6 +87,7 @@ def _row_to_dict(row, collections: Optional[dict[int, list[int]]] = None, tags: 
         "collections": collections.get(row["id"], []),
         "tags": tags.get(row["id"], []),
         "deleted_at": row["deleted_at"],
+        "folder_id": row["folder_id"] if "folder_id" in row.keys() else None,
         "audio_url": f"/api/tracks/{row['id']}/audio",
         "abc_url": f"/api/tracks/{row['id']}/abc" if row["abc_path"] else None,
         # a YuE2 take that kept its semantic tokens: "Continue the song" can start from it (the tokens stay here)

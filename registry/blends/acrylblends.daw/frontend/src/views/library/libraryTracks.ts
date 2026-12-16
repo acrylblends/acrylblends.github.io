@@ -17,6 +17,8 @@ export interface LibTrack {
   durationSec: number | null
   wallSec: number | null
   seed: number | null
+  /** The library folder the track sits in, or null. */
+  folderId: number | null
   audioUrl: string
   filename: string
   hasStems: boolean
@@ -48,7 +50,7 @@ export function toLibTrack(t: SavedTrack): LibTrack {
   return {
     id: t.id, origin: t.model, title: t.title, shortTitle: named.name, promptTitle: named.prompt, style, lyrics: t.lyrics || '',
     createdAt: new Date(t.created_at).getTime() || 0, durationSec: t.duration_ms ? t.duration_ms / 1000 : null, wallSec: t.wall_ms ? t.wall_ms / 1000 : null,
-    seed: t.seed, audioUrl: t.audio_url, filename: t.filename, hasStems: !!t.stems && Object.keys(t.stems).length > 0, hasMidi: !!t.midi && Object.keys(t.midi).length > 0,
+    seed: t.seed, folderId: t.folder_id ?? null, audioUrl: t.audio_url, filename: t.filename, hasStems: !!t.stems && Object.keys(t.stems).length > 0, hasMidi: !!t.midi && Object.keys(t.midi).length > 0,
     hasScore: !!t.abc_url, aiPart: p.ai_part === true, params: p,
     deletedAt: t.deleted_at ? new Date(t.deleted_at).getTime() || null : null,
   }

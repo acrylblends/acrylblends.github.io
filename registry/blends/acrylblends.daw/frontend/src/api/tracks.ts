@@ -25,6 +25,8 @@ export interface SavedTrack {
   collections: number[]
   /** The track's tags, sorted case-insensitively. */
   tags: string[]
+  /** The folder the track sits in, or null. */
+  folder_id?: number | null
   /** When the track went to the trash (ISO UTC); null while it is in the library. */
   deleted_at: string | null
   /** The album cover ("/api/tracks/{id}/cover?v=<mtime>"; add "&size=thumb" for 256 px); null without one or on an older backend. */

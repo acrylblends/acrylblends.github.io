@@ -4,6 +4,8 @@ import type { Component } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import * as tracksApi from '../../api/tracks'
+import * as foldersApi from '../../api/folders'
+import type { FolderRow } from '../../api/folders'
 import { usePlayerStore } from '../../stores/player'
 import type { PlayerTrack } from '../../stores/player'
 import { sameTag, useMarksStore } from '../../stores/marks'
@@ -60,6 +62,30 @@ onBeforeUnmount(() => { if (following) genQueue.release() })
 const coverRun = computed(() => (covers.enabled ? covers.batchProgress : null))
 
 const tracks = ref<LibTrack[]>([])
+const folders = ref<FolderRow[]>([])
+async function loadFolders(): Promise<void> {
+  try {
+    folders.value = await foldersApi.listFolders()
+  } catch {
+    folders.value = []
+  }
+}
+async function addFolder(): Promise<void> {
+  const name = window.prompt(t('libraryPage.folderName'))
+  if (!name || !name.trim()) return
+  await foldersApi.createFolder(name.trim())
+  await loadFolders()
+}
+async function setTrackFolder(trackId: number, folderId: number | null): Promise<void> {
+  const track = tracks.value.find((x) => x.id === trackId)
+  if (folderId === null) {
+    if (track?.folderId != null) await foldersApi.takeTrackOutOfFolder(track.folderId, trackId)
+  } else {
+    await foldersApi.moveTrackToFolder(folderId, trackId)
+  }
+  if (track) track.folderId = folderId
+  await loadFolders()
+}
 const loaded = ref(false)
 const loadError = ref(false)
 async function load(): Promise<void> {
@@ -74,6 +100,7 @@ async function load(): Promise<void> {
   }
 }
 onMounted(() => {
+  void loadFolders()
   void load()
   // the engines' own lists: Repeat hands a take back to its engine's form through them
   void loadAll()
@@ -96,6 +123,7 @@ function passes(track: LibTrack, f: FilterId): boolean {
   if (f === 'trash') return true
   if (f.startsWith('tag:')) return marks.hasTag(track.id, f.slice(4))
   if (f.startsWith('col:')) return marks.collections.find((c) => c.id === Number(f.slice(4)))?.track_ids.includes(track.id) ?? false
+  if (f.startsWith('folder:')) return folders.value.find((c) => c.id === Number(f.slice(7)))?.track_ids.includes(track.id) ?? false
   return track.origin === f.slice(5)
 }
 const filter = ref<FilterId>('all')
@@ -111,6 +139,7 @@ const FILTER_GROUPS = computed<{ title: string | null; items: { id: FilterId; la
       { id: 'score', label: t('libraryPage.filters.score'), icon: LyricsIcon },
     ],
   },
+  { title: t('libraryPage.groups.folders'), items: folders.value.map((c) => ({ id: `folder:${c.id}` as FilterId, label: c.name, dot: 'bg-accent2/70' })) },
   { title: t('libraryPage.groups.collections'), items: marks.collections.map((c) => ({ id: `col:${c.id}` as FilterId, label: c.name, dot: 'bg-text-dim' })) },
   // the tags come after the collections and their New collection button (see the template)
 ])
@@ -492,6 +521,9 @@ async function onEmptyTrash(): Promise<void> {
       <button v-else type="button" class="shrink-0 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-start text-sm text-text-dim hover:bg-panel hover:text-text lg:w-full" @click="openAdd">
         {{ t('libraryPage.newCollection') }}
       </button>
+      <button type="button" class="shrink-0 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-start text-sm text-text-dim hover:bg-panel hover:text-text lg:w-full" data-testid="new-folder" @click="addFolder">
+        {{ t('libraryPage.newFolder') }}
+      </button>
       <div v-if="TAG_GROUP.items.length" class="flex shrink-0 gap-1.5 lg:block lg:space-y-0.5">
         <p class="hidden px-2.5 pb-1 text-xs font-semibold text-text-dim lg:block">{{ TAG_GROUP.title }}</p>
         <button
@@ -789,6 +821,7 @@ async function onEmptyTrash(): Promise<void> {
       <div class="max-h-[calc(100svh-var(--header-h,4rem)-7rem)] overflow-y-auto">
       <LibraryDetails
         v-if="selected" :track="selected" :origin-label="originLabel(selected.origin)" :take-label="takeLabel(selected)" :can-reuse="!!takeOf(selected)" :can-continue="canContinueTrack(selected)"
+        :folders="folders" :folder-id="selected.folderId ?? null" @folder="(id) => setTrackFolder(selected!.id, id)"
         @play="play(selected)" @reuse="onReuse(selected)" @continue="onContinue(selected)" @rename="(title) => onRename(selected!, title)" @remove="onRemove(selected)"
         @restore="fromTrash([selected.id], 'restore')" @purge="fromTrash([selected.id], 'purge')"
       />

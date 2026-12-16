@@ -116,6 +116,11 @@ def get_db() -> sqlite3.Connection:
         )
         _db.commit()
         _db.execute("CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+        # Folders: one level, a library tree beside the collections. A track is in at most one folder (NULL = none).
+        _db.execute("CREATE TABLE IF NOT EXISTS folders (id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL, name TEXT NOT NULL)")
+        if "folder_id" not in cols:
+            _db.execute("ALTER TABLE tracks ADD COLUMN folder_id INTEGER")
+            _db.commit()
         # Collections: named sets of tracks. A track may sit in several; deleting a track or a collection
         # drops its memberships (foreign_keys is on).
         _db.execute("CREATE TABLE IF NOT EXISTS collections (id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL, name TEXT NOT NULL)")
@@ -327,6 +332,56 @@ def list_collections() -> list[dict]:
         {"id": r["id"], "name": r["name"], "created_at": r["created_at"], "track_ids": members.get(r["id"], [])}
         for r in db.execute("SELECT * FROM collections ORDER BY id").fetchall()
     ]
+
+
+def list_folders() -> list[dict]:
+    db = get_db()
+    counts: dict[int, list[int]] = {}
+    for r in db.execute("SELECT folder_id, id FROM tracks WHERE folder_id IS NOT NULL AND deleted_at IS NULL ORDER BY id").fetchall():
+        counts.setdefault(r["folder_id"], []).append(r["id"])
+    return [
+        {"id": r["id"], "name": r["name"], "created_at": r["created_at"], "track_ids": counts.get(r["id"], [])}
+        for r in db.execute("SELECT * FROM folders ORDER BY name COLLATE NOCASE, id").fetchall()
+    ]
+
+
+@_locked
+def insert_folder(name: str) -> int:
+    db = get_db()
+    cur = db.execute("INSERT INTO folders (created_at, name) VALUES (?, ?)", (_now(), name))
+    db.commit()
+    return cur.lastrowid
+
+
+@_locked
+def rename_folder(folder_id: int, name: str) -> bool:
+    db = get_db()
+    cur = db.execute("UPDATE folders SET name = ? WHERE id = ?", (name, folder_id))
+    db.commit()
+    return cur.rowcount > 0
+
+
+@_locked
+def delete_folder(folder_id: int) -> bool:
+    """Removes the folder; its tracks stay in the library, in no folder."""
+    db = get_db()
+    db.execute("UPDATE tracks SET folder_id = NULL WHERE folder_id = ?", (folder_id,))
+    cur = db.execute("DELETE FROM folders WHERE id = ?", (folder_id,))
+    db.commit()
+    return cur.rowcount > 0
+
+
+@_locked
+def set_track_folder(track_id: int, folder_id: Optional[int]) -> bool:
+    """Puts the track in a folder, or takes it out when folder_id is None. False when the track (or folder) is gone."""
+    db = get_db()
+    if not get_track(track_id):
+        return False
+    if folder_id is not None and not db.execute("SELECT 1 FROM folders WHERE id = ?", (folder_id,)).fetchone():
+        return False
+    db.execute("UPDATE tracks SET folder_id = ? WHERE id = ?", (folder_id, track_id))
+    db.commit()
+    return True
 
 
 @_locked
