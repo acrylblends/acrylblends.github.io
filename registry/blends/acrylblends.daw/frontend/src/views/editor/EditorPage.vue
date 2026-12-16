@@ -515,6 +515,23 @@ async function toggleLibrary(): Promise<void> {
 }
 
 /** Drops a library track onto the selected lane (or the first) at the playhead, snapped to the bar. */
+async function onDropTrack(laneId: string, payload: { track: { id: number; title: string; audio_url: string; duration_ms: number | null }; timelineStart: number }): Promise<void> {
+  const lane = store.project.lanes.find((l) => l.id === laneId)
+  if (!lane) return
+  const bar = barSec.value
+  const at = store.project.snapEnabled ? Math.max(0, Math.round(payload.timelineStart / bar) * bar) : Math.max(0, payload.timelineStart)
+  store.addClip(lane.id, {
+    id: crypto.randomUUID(),
+    type: 'audio',
+    sourceUrl: payload.track.audio_url,
+    sourceLabel: payload.track.title,
+    timelineStart: at,
+    trimStart: 0,
+    trimEnd: payload.track.duration_ms ? payload.track.duration_ms / 1000 : 4,
+  })
+  store.selectedLaneId = lane.id
+}
+
 async function addLibraryTrack(track: { id: number; title: string; audio_url: string; duration_ms: number | null }): Promise<void> {
   const lane = selectedLane.value ?? store.project.lanes[0]
   if (!lane) return
@@ -1811,6 +1828,7 @@ onBeforeRouteLeave((_to, _from, next) => {
                 @fade-clip="(p) => store.updateClip(p.clipId, { fadeInDuration: p.fadeInDuration, fadeOutDuration: p.fadeOutDuration })"
                 @drag-end="store.commitSnapshot()"
                 @drop-audio="(p) => onDropAudio(lane.id, p)"
+                @drop-track="(p) => onDropTrack(lane.id, p)"
                 @select-lane="store.selectedLaneId = lane.id"
                 @select-clip="(id) => { store.selectedClipId = id; store.selectedLaneId = lane.id; }"
                 @remove-clip="(id) => store.removeClip(id)"
@@ -1980,7 +1998,9 @@ onBeforeRouteLeave((_to, _from, next) => {
         <button
           v-for="track in libraryTracks" :key="track.id" type="button"
           class="mb-1 flex w-full items-center gap-2 rounded-md border border-border/70 bg-panel-2/60 px-2 py-2 text-left hover:border-accent1/60"
-          :title="track.title" @click="addLibraryTrack(track)"
+          :title="track.title" draggable="true"
+          @dragstart="($event.dataTransfer as DataTransfer).setData('application/x-acryldaw-track', JSON.stringify(track))"
+          @click="addLibraryTrack(track)"
         >
           <span class="min-w-0 flex-1">
             <span class="block truncate text-xs font-medium text-text">{{ track.title }}</span>

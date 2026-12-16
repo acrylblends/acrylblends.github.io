@@ -1279,7 +1279,7 @@ export default {
     theory: 'Theory',
     theoryNoKey: 'Not enough notes to name a key.',
     library: 'Library',
-    libraryHint: 'Click a track to place it on the selected lane at the playhead.',
+    libraryHint: 'Click a track to place it on the selected lane at the playhead, or drag it onto a lane.',
     libraryEmpty: 'Nothing in the library yet.',
     presets: 'Preset',
     sectionMix: 'This section',

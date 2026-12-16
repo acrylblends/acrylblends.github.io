@@ -50,6 +50,7 @@ const emit = defineEmits<{
   eraseClip: [payload: { clipId: string; from: number; to: number }]
   removeLane: []
   dropAudio: [payload: { file: File; timelineStart: number }]
+  dropTrack: [payload: { track: { id: number; title: string; audio_url: string; duration_ms: number | null }; timelineStart: number }]
   selectLane: []
   splitStems: []
   cancelSplit: []
@@ -61,11 +62,22 @@ const isDragOver = ref(false)
 
 function onDrop(e: DragEvent) {
   isDragOver.value = false
-  const file = e.dataTransfer?.files?.[0]
-  if (!file) return
   const rect = (e.currentTarget as HTMLElement).getBoundingClientRect()
   const x = Math.max(0, e.clientX - rect.left)
   const timelineStart = Math.max(0, x / props.pxPerSecond)
+  // A track dragged from the editor's library drawer: dropped on the bar under the pointer.
+  const dragged = e.dataTransfer?.getData('application/x-acryldaw-track')
+  if (dragged) {
+    try {
+      const track = JSON.parse(dragged) as { id: number; title: string; audio_url: string; duration_ms: number | null }
+      emit('dropTrack', { track, timelineStart })
+    } catch {
+      // not ours; ignore
+    }
+    return
+  }
+  const file = e.dataTransfer?.files?.[0]
+  if (!file) return
   emit('dropAudio', { file, timelineStart })
 }
 
