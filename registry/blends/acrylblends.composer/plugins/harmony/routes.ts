@@ -5,7 +5,7 @@
  * there is exactly one spelling of every pitch. Query parameters are numbers, not note names.
  */
 import { Acryl } from '@acryldev/blends'
-import { chordsOf, type N, SCALES, toNumber } from './engine.ts'
+import { chordsOf, type N, SCALES, scaleFamilies, toNumber } from './engine.ts'
 import { parseChart } from './chart.ts'
 import { type Harmony, INTERVAL_NAMES } from './index.ts'
 
@@ -174,6 +174,15 @@ export function harmonyApi(harmony: Harmony): Acryl {
         })),
       })
     })
+    .get('/families', (c) =>
+      c.json({
+        families: scaleFamilies().map((family) => ({
+          family: family.family,
+          label: family.label,
+          modes: family.modes.map((mode) => ({ id: mode.id, name: mode.name, rotation: mode.rotation, intervals: mode.intervals })),
+        })),
+      }),
+    )
     .get('/circle', (c) => {
       const root = num(c.req.query('root')) ?? 1
       return c.json({ root, circle: harmony.circle(root) })

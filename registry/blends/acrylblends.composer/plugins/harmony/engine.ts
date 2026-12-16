@@ -187,6 +187,20 @@ export const SCALES: readonly ScaleDef[] = [
 
 const BY_ID = new Map(SCALES.map((s) => [s.id, s]))
 
+/** The modal families, each with its modes in rotation order — the Scale families view reads this. */
+export function scaleFamilies(): { family: string; label: string; modes: { id: string; name: string; rotation: number; intervals: number[] }[] }[] {
+  return FAMILIES.map((f) => ({
+    family: f.family,
+    label: f.label,
+    modes: f.modes.map((name, rotation) => ({
+      id: `${f.family}:${rotation}`,
+      name,
+      rotation,
+      intervals: f.intervals.map((_, i) => mod(f.intervals[(i + rotation) % 7] - f.intervals[rotation], 12)),
+    })),
+  }))
+}
+
 export function scaleById(id: string): ScaleDef | undefined {
   return BY_ID.get(id)
 }

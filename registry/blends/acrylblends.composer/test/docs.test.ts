@@ -13,6 +13,7 @@ const FEATURES: [string, string][] = [
   ['euclid', 'euclid.png'],
   ['scale-chords', 'scales.png'],
   ['key-explorer', 'key-explorer.png'],
+  ['scale-families', 'families.png'],
   ['tour', 'tour.png'],
 ]
 

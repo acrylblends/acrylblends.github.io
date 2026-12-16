@@ -848,6 +848,16 @@ function wire() {
     state.scaleId = event.target.value
     refresh()
   })
+  $('family-fit').addEventListener('input', (event) => {
+    state.familyFit = event.target.value.split(/[^0-9]+/).map(Number).filter((n) => n >= 1 && n <= 12)
+    renderFamilies()
+  })
+  $('family-clear').addEventListener('click', () => {
+    $('family-fit').value = ''
+    state.familyFit = []
+    renderFamilies()
+  })
+
   $('key-type').addEventListener('change', (event) => {
     state.keyType = event.target.value
     renderExplorer()
@@ -1353,6 +1363,7 @@ function showScreen(name) {
   for (const section of document.querySelectorAll('.screen')) section.classList.toggle('on', section.dataset.screen === screen)
   for (const link of document.querySelectorAll('#screens a')) link.classList.toggle('on', link.dataset.screen === screen)
   if (screen === 'pack') loadPack()
+  if (screen === 'identify') renderFamilies()
 }
 
 function route() {
@@ -1588,6 +1599,30 @@ function renderExplorer() {
           .join('')
   $('explorer-scales').innerHTML = data.chordScales
     .map((row) => `<div class="hit"><span class="grow"><strong>${row.roman} ${row.quality}</strong> <span class="mono muted">${row.numbers.join(' ')}</span></span><span class="mono muted small">${row.scaleId}</span></div>`)
+    .join('')
+}
+
+/** Scale families: the modes of every family, side by side, filtered by the numbers of a chord. */
+async function renderFamilies() {
+  const host = $('families')
+  if (!host) return
+  if (state.families === undefined) {
+    const response = await fetch(`${BASE}/harmony/families`)
+    state.families = (await response.json()).families ?? []
+  }
+  const filter = state.familyFit ?? []
+  host.innerHTML = state.families
+    .map((family) => {
+      const rows = family.modes
+        .map((mode) => {
+          const pcs = new Set(mode.intervals)
+          const fits = filter.length === 0 || filter.every((n) => pcs.has(((n - 1) % 12 + 12) % 12))
+          const numbers = mode.intervals.map((i) => i + 1).join(' ')
+          return `<div class="mode-row ${fits ? '' : 'dim'}" data-mode="${mode.id}"><span class="mono">${numbers}</span><span class="muted small">${mode.name}</span></div>`
+        })
+        .join('')
+      return `<div class="family-col"><strong class="section-label">${family.label}</strong>${rows}</div>`
+    })
     .join('')
 }
 
