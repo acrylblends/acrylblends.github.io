@@ -6,7 +6,7 @@
  */
 import { Acryl } from '@acryldev/blends'
 import { chordsOf, type N, SCALES, scaleFamilies, toNumber } from './engine.ts'
-import { parseChart } from './chart.ts'
+import { parseChart, playOrder } from './chart.ts'
 import { type Harmony, INTERVAL_NAMES } from './index.ts'
 
 /** A number from a query string, or `undefined` when it is not one of 1–12. */
@@ -164,11 +164,14 @@ export function harmonyApi(harmony: Harmony): Acryl {
       const parsed = parseChart(typeof body.chart === 'string' ? body.chart : '')
       return c.json({
         bars: parsed.bars,
+        order: playOrder(parsed).map((bar) => ({ text: bar.text, ending: bar.ending ?? null, numbers: bar.chords[0]?.numbers ?? [] })),
         sections: parsed.sections.map((section) => ({
           label: section.label,
           bars: section.bars.map((bar) => ({
             text: bar.text,
             repeat: bar.repeat,
+            ending: bar.ending ?? null,
+            directive: bar.directive ?? null,
             chords: bar.chords.map((chord) => ({ symbol: chord.symbol, numbers: chord.numbers })),
           })),
         })),
