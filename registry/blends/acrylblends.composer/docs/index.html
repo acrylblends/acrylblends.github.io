@@ -307,6 +307,12 @@
       <p>Unknown symbols cost one chord, not the chart: the bar keeps the text you wrote and the rest still plays.</p>
     </section>
 
+<section id="chart-reader" data-title="Chart reader">
+      <h2>Chart reader</h2>
+      <p>Beyond sections, bars and <code>%</code>: <strong>repeats with endings</strong> — <code>|: Cmaj7 | [1] Dm7 | [2] G7 :|</code> plays <code>Cmaj7 Dm7 Cmaj7 G7</code>; <strong>navigation marks</strong> — <code>D.S.</code> jumps back once and continues to the <code>Fine</code>, <code>To Coda</code> jumps to the Coda section. The roadmap badges endings, and Play follows the resolved form while the prompter names each bar.</p>
+      <img src="endings.png" alt="A chart with numbered endings playing, the prompter showing the bar">
+    </section>
+
 <section id="export" data-title="Export">
       <h2>Export</h2>
       <p><strong>Export MIDI</strong> writes a format-1 file at the current tempo: one track per part — chords, bass (if on), drums (if a style is chosen, on channel 10) and the melody (if recorded).</p>

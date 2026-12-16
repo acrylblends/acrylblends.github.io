@@ -1403,7 +1403,7 @@ function renderRoadmap() {
         <span class="muted small">${section.bars.length} bars</span>
         <div class="bars">${section.bars
           .map(
-            (bar, index) => `<button type="button" class="bar-edit" data-bar="${index}" data-section="${section.label}" title="edit this bar">${bar.text}</button>`,
+            (bar, index) => `<button type="button" class="bar-edit" data-bar="${index}" data-section="${section.label}" title="edit this bar">${bar.ending ? `<span class="badge">${bar.ending}</span>` : ''}${bar.text}</button>`,
           )
           .join('')}</div>
       </div>`,
@@ -1440,6 +1440,7 @@ function playSong(fromLabel = null) {
   const chart = state.chart
   if (!chart || chart.sections.length === 0) return
   stopBacking()
+  const form = Array.isArray(chart.order) && chart.order.length > 0 ? chart.order : null
   const context = actx()
   const beat = 60 / clampBpm(state.bpm)
   const barLength = beat * 4
@@ -1448,9 +1449,13 @@ function playSong(fromLabel = null) {
   let at = t0
   let barNumber = 0
   const items = []
-  let started = fromLabel === null
+  let started = form !== null || fromLabel === null
+  // When the server resolved the form (repeats, endings, D.S., Coda), treat it as one section of bars.
+  const sections = form !== null
+    ? [{ label: 'form', bars: form.map((bar) => ({ text: bar.text, chords: bar.numbers?.length ? [{ numbers: bar.numbers }] : [] })) }]
+    : chart.sections
 
-  for (const section of chart.sections) {
+  for (const section of sections) {
     if (!started && section.label !== fromLabel) continue
     started = true
     for (const bar of section.bars) {
@@ -1470,6 +1475,11 @@ function playSong(fromLabel = null) {
       for (const offset of events.snare) drumHit(context, 'snare', at + offset * beat)
       for (const offset of events.hat) drumHit(context, 'hat', at + offset * beat, 0.6)
       if (state.metronome) for (let b = 0; b < 4; b++) clickAt(context, at + b * beat, b === 0)
+      const numbers = bar.chords[0]?.numbers ?? []
+      if (numbers.length > 0) {
+        const when = Math.max(0, (at - context.currentTime) * 1000)
+        setTimeout(() => prompt(`${numbers.map(nameOf).join(' ')} \u00b7 ${numbers.join(' ')}`, `bar ${bar.text}`), when)
+      }
       at += barLength
       barNumber += 1
     }
