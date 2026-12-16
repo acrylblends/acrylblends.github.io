@@ -1,0 +1,1 @@
+var e=new URL(`manrope-cyrillic-800-normal-B7KIvTs6.woff2`,import.meta.url).href;export{e as default};

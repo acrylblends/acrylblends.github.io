@@ -1,0 +1,1 @@
+var e=new URL(`oswald-cyrillic-600-normal-OIkAk3Qq.woff2`,import.meta.url).href;export{e as default};

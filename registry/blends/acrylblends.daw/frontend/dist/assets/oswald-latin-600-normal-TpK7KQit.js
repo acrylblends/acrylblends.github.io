@@ -1,0 +1,1 @@
+var e=new URL(`oswald-latin-600-normal-plFmSr5g.woff2`,import.meta.url).href;export{e as default};

@@ -1,0 +1,1 @@
+var e=new URL(`press-start-2p-latin-400-normal-_wFEWmAB.woff2`,import.meta.url).href;export{e as default};

@@ -1,0 +1,1 @@
+var e=new URL(`rubik-mono-one-cyrillic-400-normal-BnSqJbXw.woff2`,import.meta.url).href;export{e as default};

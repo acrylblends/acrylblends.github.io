@@ -1,0 +1,1 @@
+var e=new URL(`caveat-latin-600-normal-zlTlWIYU.woff2`,import.meta.url).href;export{e as default};

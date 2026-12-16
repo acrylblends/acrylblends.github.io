@@ -1,0 +1,1 @@
+var e=new URL(`caveat-cyrillic-600-normal-Ba_MyzgW.woff2`,import.meta.url).href;export{e as default};

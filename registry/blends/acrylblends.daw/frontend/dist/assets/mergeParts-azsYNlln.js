@@ -1,0 +1,1 @@
+var e=e=>typeof e==`object`&&!!e&&!Array.isArray(e);function t(n,r){for(let[i,a]of Object.entries(r)){let r=n[i];n[i]=e(r)&&e(a)?t({...r},a):a}return n}function n(...e){return e.reduce((e,n)=>t(e,n),{})}export{n as t};

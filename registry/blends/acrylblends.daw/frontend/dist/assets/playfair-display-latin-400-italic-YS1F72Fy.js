@@ -1,0 +1,1 @@
+var e=new URL(`playfair-display-latin-400-italic-LeeEXsx5.woff2`,import.meta.url).href;export{e as default};

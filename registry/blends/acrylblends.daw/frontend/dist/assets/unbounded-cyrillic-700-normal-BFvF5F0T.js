@@ -1,0 +1,1 @@
+var e=new URL(`unbounded-cyrillic-700-normal-BnWDpkfm.woff2`,import.meta.url).href;export{e as default};

@@ -1,0 +1,1 @@
+var e=new URL(`cormorant-garamond-cyrillic-500-italic-DVnfXoMy.woff2`,import.meta.url).href;export{e as default};

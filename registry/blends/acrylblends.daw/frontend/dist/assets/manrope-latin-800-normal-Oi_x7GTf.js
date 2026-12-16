@@ -1,0 +1,1 @@
+var e=new URL(`manrope-latin-800-normal-D2glaOFS.woff2`,import.meta.url).href;export{e as default};

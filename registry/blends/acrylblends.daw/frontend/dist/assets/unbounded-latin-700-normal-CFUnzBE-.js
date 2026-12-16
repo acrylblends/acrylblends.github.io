@@ -1,0 +1,1 @@
+var e=new URL(`unbounded-latin-700-normal-CaoNriVp.woff2`,import.meta.url).href;export{e as default};

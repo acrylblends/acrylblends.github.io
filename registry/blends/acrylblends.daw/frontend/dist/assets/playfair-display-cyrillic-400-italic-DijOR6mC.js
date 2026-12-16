@@ -1,0 +1,1 @@
+var e=new URL(`playfair-display-cyrillic-400-italic-drKdN10-.woff2`,import.meta.url).href;export{e as default};
