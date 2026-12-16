@@ -558,6 +558,51 @@ export function dawTools(ctx: Context): Array<ReturnType<typeof defineTool>> {
         return JSON.stringify('error' in answer ? { stopped: false, ...answer } : { stopped: true, ...answer })
       },
     }),
+    defineTool({
+      name: 'daw_duplicate_section',
+      description: 'Copy a section — its name, length, overrides and the clips that start inside it — to just after itself, with fresh ids. The song gets longer by the section length.',
+      parameters: {
+        project: { type: 'integer', required: true, description: 'The project id.' },
+        section: { type: 'string', required: true, description: 'The section id from daw_sections.' },
+      },
+      output,
+      execute: (args, exec) =>
+        withEngine(async (url) => {
+          const current = await dawJson<{ id: number; name: string; data?: Record<string, unknown> }>(url, `/api/projects/${String(args.project)}`, { signal: exec.signal })
+          const data = current.data ?? {}
+          const sections = Array.isArray(data.sections) ? (data.sections as Array<Record<string, unknown>>) : []
+          const source = sections.find((section) => String(section.id) === String(args.section))
+          if (!source) throw new Error('no section with that id; daw_sections lists them')
+          const start = Number(source.startSec ?? 0)
+          const end = Number(source.endSec ?? 0)
+          const length = end - start
+          const copy = {
+            id: crypto.randomUUID(),
+            name: `${String(source.name ?? 'Section')} copy`,
+            startSec: end,
+            endSec: end + length,
+            ...(source.overrides ? { overrides: structuredClone(source.overrides) } : {}),
+          }
+          const lanes = Array.isArray(data.lanes) ? (data.lanes as Array<Record<string, unknown>>) : []
+          for (const lane of lanes) {
+            const clips = Array.isArray(lane.clips) ? (lane.clips as Array<Record<string, unknown>>) : []
+            const copies = clips
+              .filter((clip) => {
+                const at = Number(clip.timelineStart ?? 0)
+                return at >= start && at < end
+              })
+              .map((clip) => ({ ...structuredClone(clip), id: crypto.randomUUID(), timelineStart: Number(clip.timelineStart ?? 0) + length }))
+            lane.clips = [...clips, ...copies]
+          }
+          const next = [...sections, copy].sort((a, b) => Number(a.startSec) - Number(b.startSec))
+          const saved = await dawJson(url, `/api/projects/${String(args.project)}`, {
+            method: 'PUT',
+            body: { data: { ...data, lanes, sections: next } },
+            signal: exec.signal,
+          })
+          return { id: (saved as { id: number }).id, sections: sectionsOf(saved as { data?: Record<string, unknown> }) }
+        }, exec.signal),
+    }),
   ]
 }
 
