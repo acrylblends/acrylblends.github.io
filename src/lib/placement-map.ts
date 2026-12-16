@@ -76,4 +76,7 @@ export const registryPlacement: Record<string, Placement> = {
   "acrylblends.sensor-dashboard": { category: "Embedded / IoT", subcategory: "IoT platforms" },
   "acrylblends.vehicle-log": { category: "Automotive", subcategory: "Infotainment" },
   "acrylblends.flight-logbook": { category: "Aerospace / Aviation", subcategory: "Navigation" },
+  "acrylblends.places-map": { category: "Geographic", subcategory: "GIS" },
+  "acrylblends.flashcards": { category: "Education", subcategory: "Assessment tools" },
+  "acrylblends.clinic-booking": { category: "Healthcare", subcategory: "Clinical" },
 };

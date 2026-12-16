@@ -1,17 +1,19 @@
 #!/usr/bin/env bun
 // sync-blends: write registry/discovered.json, the Blends that live in their own public repositories: every repository with the topic
-// `acrylblends-blend` whose blend.yaml, at its latest release (else its newest tag), passes the same checks as an entry in registry/blends/
-// (@acryl/blends-core's validation, public, licensed) and is an app create-acrylblends can start from (`--from github:owner/repo#tag`).
-// Each is marked official or community by its owner (official-owners.json), minus blocklist.json. Anything that cannot be listed is left out
-// with its reason in the log; the site never breaks because of one repository. The entries in registry/blends/ stay as they are and win over a
-// discovered one with the same id. Runs in the Pages workflow on each push, by hand and every hour: the hour is how a Blend published anywhere
-// appears here without anyone pushing to this repository. BLENDS_CORE points at blends-core's src (CI checks it out into .acryl/).
+// `acrylblends-blend`, and every repository in the acrylblends organization that holds a Blend, whose blend.yaml, at its latest release
+// (else its newest tag, else for an official owner's repository its default branch's commit), passes the same checks as an entry in
+// registry/blends/ (@acryl/blends-core's validation, public, licensed) and is an app create-acrylblends can start from
+// (`--from github:owner/repo#ref`). Each is marked official or community by its owner (official-owners.json), minus blocklist.json.
+// Anything that cannot be listed is left out with its reason in the log; the site never breaks because of one repository. The entries in
+// registry/blends/ stay as they are and win over a discovered one with the same id. Runs in the Pages workflow on each push, by hand and
+// every hour: the hour is how a Blend published anywhere appears here without anyone pushing to this repository. BLENDS_CORE points at
+// blends-core's src (CI checks it out into .acryl/).
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse } from "yaml";
 import { MARKER, packageProblems, templateProblems } from "./lib/entry-checks.ts";
-import { blockedReason, keywordPlacement, originOf, placementOf, reservedIdReason, type Blocklist, type Official } from "./lib/discover-blends.ts";
+import { blockedReason, keywordPlacement, originOf, placementOf, reservedIdReason, usesDefaultBranchHead, type Blocklist, type Official } from "./lib/discover-blends.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..");
@@ -38,15 +40,25 @@ async function get(url: string, json = true): Promise<unknown> {
   return json ? response.json() : response.text();
 }
 
-interface Repository { full_name: string; html_url: string; fork: boolean; topics?: string[]; owner: { login: string; id: number } }
+interface Repository { full_name: string; html_url: string; fork: boolean; topics?: string[]; default_branch?: string; owner: { login: string; id: number } }
 
 const repositories: Repository[] = [];
-for (let page = 1; page <= 10; page += 1) {
-  const result = (await get(`https://api.github.com/search/repositories?q=${encodeURIComponent(`topic:${TOPIC} is:public archived:false`)}&per_page=100&page=${page}`)) as { items?: Repository[] } | null;
-  if (!Array.isArray(result?.items)) throw new Error("GitHub returned an invalid search result");
-  repositories.push(...result.items);
-  if (result.items.length < 100) break;
+const seenRepositories = new Set<string>();
+async function search(query: string): Promise<void> {
+  for (let page = 1; page <= 10; page += 1) {
+    const result = (await get(`https://api.github.com/search/repositories?q=${encodeURIComponent(query)}&per_page=100&page=${page}`)) as { items?: Repository[] } | null;
+    if (!Array.isArray(result?.items)) throw new Error("GitHub returned an invalid search result");
+    for (const repository of result.items) {
+      if (seenRepositories.has(repository.full_name)) continue;
+      seenRepositories.add(repository.full_name);
+      repositories.push(repository);
+    }
+    if (result.items.length < 100) break;
+  }
 }
+// Every repository in our organization is ours to list, topic or not: the design placeholders without a blend.yaml are left out below.
+await search(`topic:${TOPIC} is:public archived:false`);
+await search("org:acrylblends is:public archived:false");
 
 const entries: Record<string, unknown>[] = [];
 let skipped = 0;
@@ -60,12 +72,36 @@ for (const repository of repositories) {
     const blocked = blockedReason(name, blocklist);
     if (blocked !== undefined) { skip(repository, blocked); continue; }
     const origin = originOf(repository.owner.id, official);
+    const rawAt = (at: string, file: string) => get(`https://raw.githubusercontent.com/${name}/${encodeURIComponent(at)}/${file}`, false) as Promise<string | null>;
+    // An official owner's repository is read at its default branch first: one already in registry/blends costs no GitHub API call, and one
+    // without a manifest there is not a Blend yet (a design placeholder).
+    if (origin === "official" && repository.default_branch !== undefined) {
+      const atBranch = await rawAt(repository.default_branch, "blend.yaml");
+      if (atBranch === null) {
+        if (!(repository.topics ?? []).includes(TOPIC)) { skip(repository, `no blend.yaml on ${repository.default_branch}`); continue; }
+      } else {
+        const earlyId = String(((parse(atBranch) as { metadata?: Record<string, unknown> } | null)?.metadata ?? {}).id ?? "");
+        if (listed.has(earlyId)) { skip(repository, `${earlyId} is already in registry/blends`); continue; }
+      }
+    }
     // A release names the version people start from; a tag is enough. A fork has neither of its own until its owner makes one.
     const release = (await get(`https://api.github.com/repos/${name}/releases/latest`)) as { tag_name: string; published_at?: string } | null;
     const tags = release === null ? ((await get(`https://api.github.com/repos/${name}/tags?per_page=1`)) as { name: string }[] | null) : null;
-    const ref = release?.tag_name ?? tags?.[0]?.name;
-    if (ref === undefined) { skip(repository, repository.fork ? "a fork without its own release or tag" : "no release or tag"); continue; }
-    const raw = (file: string) => get(`https://raw.githubusercontent.com/${name}/${encodeURIComponent(ref)}/${file}`, false) as Promise<string | null>;
+    let ref = release?.tag_name ?? tags?.[0]?.name;
+    let published = release?.published_at?.slice(0, 10);
+    if (ref === undefined) {
+      if (usesDefaultBranchHead(origin, repository.fork) && repository.default_branch !== undefined) {
+        // An official owner's repository without a release or tag: its default branch's commit is the immutable release.
+        const head = (await get(`https://api.github.com/repos/${name}/commits/${encodeURIComponent(repository.default_branch)}`)) as { sha?: string; commit?: { committer?: { date?: string } } } | null;
+        if (head?.sha === undefined) { skip(repository, "no release, tag or default branch commit"); continue; }
+        ref = head.sha;
+        published ??= head.commit?.committer?.date?.slice(0, 10);
+      } else {
+        skip(repository, repository.fork ? "a fork without its own release or tag" : "no release or tag");
+        continue;
+      }
+    }
+    const raw = (file: string) => rawAt(ref as string, file);
     const manifestText = await raw("blend.yaml");
     if (manifestText === null) { skip(repository, `no blend.yaml at ${ref}`); continue; }
     const metadata = (parse(manifestText) as { metadata?: Record<string, unknown> } | null)?.metadata ?? {};
@@ -97,7 +133,7 @@ for (const repository of repositories) {
       ref,
       source: `github:${name}#${ref}`,
       placement,
-      ...(release?.published_at ? { published: release.published_at.slice(0, 10) } : {}),
+      ...(published ? { published } : {}),
     });
   } catch (cause) {
     skip(repository, cause instanceof Error ? cause.message : String(cause));
@@ -106,4 +142,4 @@ for (const repository of repositories) {
 entries.sort((a, b) => String(a.id).localeCompare(String(b.id)));
 writeFileSync(join(root, "registry", "discovered.json"), `${JSON.stringify({ generatedAt: new Date().toISOString(), topic: TOPIC, searched: repositories.length, entries }, null, 2)}\n`);
 const count = (origin: string) => entries.filter(e => e.origin === origin).length;
-console.log(`${entries.length} Blends among ${repositories.length} repositories with the topic ${TOPIC} (${count("official")} official, ${count("community")} community, ${skipped} skipped)`);
+console.log(`${entries.length} Blends among ${repositories.length} repositories searched (topic ${TOPIC} and org acrylblends) (${count("official")} official, ${count("community")} community, ${skipped} skipped)`);

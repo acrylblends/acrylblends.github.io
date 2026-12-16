@@ -1,8 +1,105 @@
 {
-  "generatedAt": "2026-11-18T16:56:35.670Z",
+  "generatedAt": "2026-12-16T00:45:53.615Z",
   "topic": "acrylblends-blend",
-  "searched": 1,
+  "searched": 126,
   "entries": [
+    {
+      "id": "acrylblends.clinic-booking",
+      "name": "Clinic Booking",
+      "kind": "Blueprint",
+      "version": "0.1.0",
+      "path": "blends/acrylblends.clinic-booking",
+      "license": "MIT",
+      "category": "healthcare",
+      "description": "A practitioner daybook: 18 appointments on a Tuesday across three clinicians and four rooms, with location and practitioner filters, a detail panel, check-in, reschedule and create flows, plus patients, rooms, reports and settings.",
+      "runtime": "acrylblends",
+      "origin": "official",
+      "publisher": "acrylblends",
+      "repository": "https://github.com/acrylblends/23-clinic-booking",
+      "ref": "615ac2bf89cd4ea8a70aa730247f273e9bd535f5",
+      "source": "github:acrylblends/23-clinic-booking#615ac2bf89cd4ea8a70aa730247f273e9bd535f5",
+      "placement": {
+        "category": "Healthcare"
+      },
+      "published": "2026-11-06"
+    },
+    {
+      "id": "acrylblends.flashcards",
+      "name": "Flashcards",
+      "kind": "Blueprint",
+      "version": "0.1.0",
+      "path": "blends/acrylblends.flashcards",
+      "license": "MIT",
+      "category": "education",
+      "description": "A focused spaced-repetition study space: four decks with 49 due cards, an SM-2-like scheduler, reveal and four ratings, deck and card creation, a review calendar and progress history.",
+      "runtime": "acrylblends",
+      "origin": "official",
+      "publisher": "acrylblends",
+      "repository": "https://github.com/acrylblends/22-flashcards",
+      "ref": "e0e40164045b07ee8f120e7feebf11201dc0a263",
+      "source": "github:acrylblends/22-flashcards#e0e40164045b07ee8f120e7feebf11201dc0a263",
+      "placement": {
+        "category": "Education"
+      },
+      "published": "2026-11-06"
+    },
+    {
+      "id": "acrylblends.places-map",
+      "name": "Places Map",
+      "kind": "Blueprint",
+      "version": "0.1.0",
+      "path": "blends/acrylblends.places-map",
+      "license": "MIT",
+      "category": "geographic",
+      "description": "A map-first personal atlas: eight Vienna places across four categories, filters and search, a vector map with markers, place details, notes, visit state, collections and GeoJSON export.",
+      "runtime": "acrylblends",
+      "origin": "official",
+      "publisher": "acrylblends",
+      "repository": "https://github.com/acrylblends/21-places-map",
+      "ref": "d1ecc45081b2403c03098af29a5310263dfdf5c9",
+      "source": "github:acrylblends/21-places-map#d1ecc45081b2403c03098af29a5310263dfdf5c9",
+      "placement": {
+        "category": "Geographic"
+      },
+      "published": "2026-11-06"
+    },
+    {
+      "id": "inboxxobni.cyc-blend-0243",
+      "name": "cyc-blend-0243",
+      "kind": "Blueprint",
+      "version": "0.1.1",
+      "path": "blends/inboxxobni.cyc-blend-0243",
+      "license": "MIT",
+      "category": "internet",
+      "description": "A branded short-link workspace: 39 links on three domains, a create composer with unique slugs, 28,491 sample clicks, a 30-day trend, referrer and country breakdowns, and a working redirect.",
+      "runtime": "acrylblends",
+      "origin": "community",
+      "publisher": "inboxxobni",
+      "repository": "https://github.com/inboxxobni/cyc-blend-0243",
+      "ref": "v0.1.0",
+      "source": "github:inboxxobni/cyc-blend-0243#v0.1.0",
+      "placement": {
+        "category": "Internet"
+      }
+    },
+    {
+      "id": "inboxxobni.sh-guide-notes",
+      "name": "sh-guide-notes",
+      "kind": "Blueprint",
+      "version": "0.1.2",
+      "path": "blends/inboxxobni.sh-guide-notes",
+      "license": "MIT",
+      "description": "A tiny test app for the sharing guide, answering a greeting at /greeting.",
+      "runtime": "acrylblends",
+      "origin": "community",
+      "publisher": "inboxxobni",
+      "repository": "https://github.com/inboxxobni/sh-guide-notes",
+      "ref": "v0.1.2",
+      "source": "github:inboxxobni/sh-guide-notes#v0.1.2",
+      "placement": {
+        "category": "Business"
+      }
+    },
     {
       "id": "inboxxobni.team-notes",
       "name": "Team Notes",
