@@ -51,6 +51,30 @@ const opening = ref<string | null>(null)
 const templateError = ref('')
 const tourOpen = ref(false)
 
+// ---- first run: three steps, shown once, gone on the first template or "got it" ----
+const ONBOARD_KEY = 'acryldaw-onboarded'
+const onboarding = ref(false)
+onMounted(() => {
+  try {
+    onboarding.value = localStorage.getItem(ONBOARD_KEY) === null
+  } catch {
+    onboarding.value = false
+  }
+})
+function dismissOnboarding(): void {
+  onboarding.value = false
+  try {
+    localStorage.setItem(ONBOARD_KEY, '1')
+  } catch {
+    // the card shows again next time; nothing breaks
+  }
+}
+async function openFirstTemplate(): Promise<void> {
+  dismissOnboarding()
+  const first = TEMPLATES[0]
+  if (first) await openTemplate(first)
+}
+
 /** A template becomes an ordinary project, so the editor opens it and the person owns it from the first note. */
 async function openTemplate(template: Template): Promise<void> {
   if (opening.value) return
@@ -148,6 +172,24 @@ const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visi
     <section class="min-w-0" aria-labelledby="home-title">
       <h1 id="home-title" class="text-2xl font-semibold tracking-tight text-text sm:text-3xl">{{ t('home.title') }}</h1>
       <p class="mt-1 text-sm text-text-dim">{{ t('home.lead') }}</p>
+
+      <!-- First run: three steps to a song, shown once — no manual to read first. -->
+      <div
+        v-if="onboarding"
+        class="mt-5 rounded-lg border border-accent1/40 bg-accent1/5 p-3"
+        role="region" aria-label="First steps"
+      >
+        <div class="flex items-baseline justify-between gap-2">
+          <strong class="text-sm font-semibold text-text">{{ t('home.onboardTitle') }}</strong>
+          <button type="button" class="text-xs text-text-dim hover:text-text" :class="FOCUS" @click="dismissOnboarding">{{ t('home.onboardSkip') }}</button>
+        </div>
+        <ol class="mt-2 list-inside list-decimal space-y-1 text-xs leading-5 text-text-dim">
+          <li><button type="button" class="font-medium text-accent1-text underline-offset-2 hover:underline" :class="FOCUS" @click="openFirstTemplate">{{ t('home.onboardStep1') }}</button></li>
+          <li>{{ t('home.onboardStep2') }}</li>
+          <li>{{ t('home.onboardStep3') }}</li>
+        </ol>
+        <button type="button" class="tg mt-2" @click="tourOpen = true">{{ t('home.showMe') }}</button>
+      </div>
 
       <!-- First: something that plays. A template is a project with its notes written, so it needs no engine. -->
       <section class="mt-5" aria-labelledby="home-start">

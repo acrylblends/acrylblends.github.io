@@ -1,0 +1,37 @@
+# Changelog
+
+Every step ships on its own: a version, a tag, a registry entry, a line here. Features land one slice at a time so the trail is readable.
+
+## 0.9.x — the harmony engine and the library safety net
+
+- **0.9.5** — First-run card on the home page: *Three steps to a song* (open the Lo-fi template, play, change the tempo), shown once, dismissable.
+- **0.9.4** — Loudness-targeted export: *As mixed*, *−14 LUFS (streaming)* or *−9 LUFS (club)* next to the format; the render is scaled with a soft ceiling (a −14 export measures −14 on the analyser).
+- **0.9.3** — Delete asks once when a project still plays the track (used-by list guards the trash).
+- **0.9.2** — A track's panel lists the editor projects that use it, each a link to open that project.
+- **0.9.1** — Drag a track from the editor's Library drawer onto a lane; it lands on the bar under the pointer, snapped with Magnet.
+- **0.9.0** — Harmony engine ported from ACRYL Composer (`plugins/harmony`: scales, chords, keys, Roman numerals, circle of fifths, `/api/harmony`), a **Theory** drawer in the editor reading a project's notes (key, chord and Roman numeral per bar), and `daw_harmony` for the agent.
+
+## 0.8.x — mixer
+
+- **0.8.0** — Shared sends: one reverb and one delay bus per project, per-channel *To reverb* / *To delay* amounts, in playback and in the stems export.
+
+## 0.7.x — sections
+
+- **0.7.3** — Per-section mute (the M on a selected section silences every lane for its bars).
+- **0.7.2** — The registry entry ships the built interface (removed the nested `.gitignore` that dropped `dist`; a store install no longer renders blank).
+- **0.7.1** — Duplicate a section (`⧉`) with its clips and its overrides; `daw_duplicate_section`.
+- **0.7.0** — Per-section volume overrides: *This section* in the mixer, written at every section boundary in playback and in the export.
+- **0.7.0** — Sections: a bar above the timeline (Intro · Verse · Chorus), click to loop, double-click to rename, `+` to add, move with clips; three agent tools.
+
+## 0.6.x — library in the editor, agent, design
+
+- **0.6.1** — The transport time is a monospace readout.
+- **0.6.0** — Library drawer in the editor; `daw_play` / `daw_stop` through the door.
+- **0.5.1** — GarageBand-crisp controls: smaller radii (3/5/6/8/10/12), segmented controls, no pills.
+- **0.5.0** — Channel presets (Warm pad, Tight drums, Bright vocal, Save chain); `/api/analyze` + `daw_analyse`; `daw_move_section`.
+- **0.4.1** — Section tools for the agent (`daw_sections`, add, set).
+- **0.4.0** — Sections bar + loop + rename in the editor; templates ship with Intro/Verse/Chorus; the tour re-recorded with sound and sections.
+- **0.3.5–0.3.0** — The instrument look: warm graphite/paper palette, the system type, System/Dark/Light themes, the frame's chat replacing the template's agent panel (DSH `defineTool` tools).
+- **0.3.1** — Home opens on three templates that play with nothing installed; *Show me* plays the tour; the header says *Engine idle*.
+- **0.2.0** — `daw_sketch` (one sentence → a three-lane MIDI project); CPU samples documented; demo video.
+- **0.1.0** — ACRYLDAW as a Blend: Remiqora's studio rebranded, the Vue interface served by a plugin, `/api` forwarded to the Python engine, eight agent tools, docs portal, registry entry under Media / Music.

@@ -57,6 +57,7 @@ A GPU is strongly recommended (CUDA or Apple Metal); the header shows what is fr
 
 ## The studio
 
+* **First run** — a once-only card: three steps to a song, starting from a template that needs no download.
 * **Create** — one prompt, or lyrics and a style. Pick the engine, length, takes and tempo; the queue runs locally and the takes land in the library.
 * **Library** — every track: generated, uploaded, from the editor. Favourites, collections, tags, search, trash; a track's panel lists the projects that use it (and delete asks once when it is still used) — and a **library drawer in the editor** to place a track on a lane at the playhead.
 * **Editor** — a multitrack timeline with **sections** (Intro, Verse, Chorus) that name the parts of a song and loop on a click; cut, trim, split, duplicate and erase clips; snap, loop, tempo, warp; stems; the AI arranger writes new parts into the project; a channel strip and a master with EQ, compressor, filter, drive, chorus, delay, reverb and bitcrush, **channel presets**, two shared **sends** (reverb and delay buses every channel can feed), and **per-section volume overrides** (a section can make a lane quieter or louder for its bars, in playback and in the render); export WAV/MP3, stems or DAWproject — with an optional loudness target (−14 LUFS streaming, −9 club).
@@ -109,6 +110,10 @@ cd frontend && npm run build   # rebuild the interface into frontend/dist
 ```
 
 `frontend/dist` is built, not committed. The studio row serves it and says what to run when it is missing.
+
+## Changelog
+
+The steps, one version at a time: [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 
