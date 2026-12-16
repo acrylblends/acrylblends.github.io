@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, provide, reactive, ref,
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useEditorStore } from '../../stores/editor'
+import { useSettingsStore } from '../../stores/settings'
 import { useAiPartsStore } from '../../stores/aiParts'
 import { useTimelineEngine } from '../../composables/useTimelineEngine'
 import { getSharedAudioCtx } from '../../composables/audioPlayback'
@@ -62,6 +63,7 @@ import { useFeaturesStore } from '../../stores/features'
 const props = defineProps<{ id: string }>()
 
 const store = useEditorStore()
+const settingsStore = useSettingsStore()
 const aiParts = useAiPartsStore()
 const engine = useTimelineEngine()
 const router = useRouter()
@@ -1003,6 +1005,14 @@ async function doExport(): Promise<void> {
     const rendered = exportLoudness.value === 'off'
       ? raw
       : normalizeToLufs(raw, exportLoudness.value === 'streaming' ? -14 : -9).buffer
+    // The tags a WAV carries: title, artist, date, tempo (and key when the Theory drawer has read it), software.
+    const wavMeta = {
+      title: store.projectName || 'Untitled',
+      artist: settingsStore.artist || undefined,
+      date: new Date().toISOString().slice(0, 10),
+      comment: `BPM ${store.project.bpm || 120}${theory.value?.key ? ` · ${theory.value.key.name} ${theory.value.key.mode}` : ''}`,
+      software: 'ACRYLDAW',
+    }
     if (fmt === 'sections' && store.project.sections && store.project.sections.length > 0) {
       // One WAV per named part, in a ZIP: the batch a person hands to a collaborator or checks part by part.
       const files: { name: string; data: Uint8Array }[] = []
@@ -1014,7 +1024,7 @@ async function doExport(): Promise<void> {
         for (let c = 0; c < rendered.numberOfChannels; c += 1) {
           part.copyToChannel(rendered.getChannelData(c).subarray(start, end), c)
         }
-        const bytes = new Uint8Array(await encodeWav(part).arrayBuffer())
+        const bytes = new Uint8Array(await encodeWav(part, { ...wavMeta, title: `${wavMeta.title} — ${section.name}` }).arrayBuffer())
         const safe = section.name.replace(/[\/:*?"<>|]+/g, ' ').trim() || `Section ${i + 1}`
         files.push({ name: `${String(i + 1).padStart(2, '0')} ${safe}.wav`, data: bytes })
       }
@@ -1024,8 +1034,8 @@ async function doExport(): Promise<void> {
       exportedOk.value = true
       return
     }
-    // The encode yields between slices so a long mix does not freeze the page.
-    const blob = fmt === 'wav' ? await encodeWavAsync(rendered) : await encodeMp3Async(rendered)
+    // The encode yields between slices so a long mix does not freeze the page; the WAV carries the tags above.
+    const blob = fmt === 'wav' ? await encodeWavAsync(rendered, undefined, wavMeta) : await encodeMp3Async(rendered)
     downloadBlob(blob, `${store.projectName || 'mix'}.${fmt}`)
 
     await tracksApi.saveTrack(
