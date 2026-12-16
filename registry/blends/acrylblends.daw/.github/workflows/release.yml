@@ -1,0 +1,49 @@
+name: Release
+
+# A tag is a release: tests and typecheck gate it, the interface is built, and the GitHub release carries the notes
+# from CHANGELOG.md and the 40-second tour. The registry entry (acrylblends.github.io) is refreshed on its own repo.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build the interface (the studio tests read the build)
+        run: npm ci && npm run build
+        working-directory: frontend
+      - run: npm run check
+      - run: npm test
+      - name: Notes from CHANGELOG
+        run: |
+          node -e "
+            const fs = require('fs');
+            const version = process.env.GITHUB_REF_NAME.replace(/^v/, '');
+            const text = fs.readFileSync('CHANGELOG.md', 'utf8');
+            const lines = text.split('\n');
+            const start = lines.findIndex(l => l.startsWith('- **' + version + '**'));
+            const out = start < 0 ? 'Release ' + version : lines.slice(start, lines.findIndex((l, i) => i > start && l.startsWith('- **'))).join('\n').trim();
+            fs.writeFileSync('release-notes.md', out + '\n');
+          "
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" docs/demo.mp4 \
+            --title "ACRYLDAW ${GITHUB_REF_NAME#v}" \
+            --notes-file release-notes.md \
+            || gh release upload "$GITHUB_REF_NAME" docs/demo.mp4 --clobber
