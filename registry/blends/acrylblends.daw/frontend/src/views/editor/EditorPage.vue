@@ -13,6 +13,7 @@ import type { Clip, EditorTool, Section } from '../../audio/timelineTypes'
 import { encodeWav } from '../../audio/wavEncoder'
 import { encodeMp3 } from '../../audio/mp3Encoder'
 import { exportForDaw } from '../../utils/dawExport'
+import { parseMidiBytes } from '../../audio/miniMidiPlayer'
 import { normalizeToLufs } from '../../utils/loudness'
 import { makeZip } from '../../utils/zip'
 import { timeStretchBuffer } from '../../audio/timeStretchEngine'
@@ -1036,6 +1037,33 @@ async function load(): Promise<void> {
 }
 
 async function onDropAudio(laneId: string, payload: { file: File; timelineStart: number }): Promise<void> {
+  // A dropped .mid/.midi becomes a MIDI clip on the lane, at the bar under the pointer — no upload, no engine.
+  if (/\.(mid|midi)$/i.test(payload.file.name)) {
+    try {
+      const parsed = parseMidiBytes(await payload.file.arrayBuffer())
+      if (parsed.notes.length === 0) {
+        store.error = t('editor.midiEmpty')
+        return
+      }
+      const bar = barSec.value
+      const at = store.project.snapEnabled ? Math.max(0, Math.round(payload.timelineStart / bar) * bar) : Math.max(0, payload.timelineStart)
+      store.addClip(laneId, {
+        id: crypto.randomUUID(),
+        type: 'midi',
+        sourceLabel: payload.file.name.replace(/\.(mid|midi)$/i, ''),
+        timelineStart: at,
+        trimStart: 0,
+        trimEnd: parsed.durationSec,
+        instrument: 'triangle',
+        notes: parsed.notes,
+      })
+      store.selectedLaneId = laneId
+      return
+    } catch (e) {
+      store.error = e instanceof Error ? e.message : String(e)
+      return
+    }
+  }
   try {
     const uploaded = await tracksApi.uploadTrack(payload.file)
     let buffer = buffers.value.get(uploaded.audio_url)

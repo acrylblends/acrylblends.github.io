@@ -1,6 +1,6 @@
 {
   "name": "acryldaw",
-  "version": "0.9.6",
+  "version": "0.9.7",
   "private": true,
   "type": "module",
   "imports": {
