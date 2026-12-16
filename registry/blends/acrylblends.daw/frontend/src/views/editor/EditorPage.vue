@@ -90,6 +90,8 @@ const exportProgress = ref('')
 /** Which success note to show after an export. */
 const exportedKind = ref<'mix' | 'daw'>('mix')
 const exporting = ref(false)
+/** Set by the Cancel button while an export runs: the render stops at its next suspend point. */
+const exportCancel = ref(false)
 const exportError = ref<string | null>(null)
 const exportedOk = ref(false)
 const showHelpModal = ref(false)
@@ -968,6 +970,7 @@ function downloadBlob(blob: Blob, fileName: string): void {
 
 async function doExport(): Promise<void> {
   exporting.value = true
+  exportCancel.value = false
   exportError.value = null
   exportedOk.value = false
   try {
@@ -1019,7 +1022,10 @@ async function doExport(): Promise<void> {
       reused = true
     } else {
       const renderStarted = performance.now()
-      raw = await engine.render(exportProject, buffers.value, projectDuration(exportProject))
+      raw = await engine.render(exportProject, buffers.value, projectDuration(exportProject), {
+        onProgress: (fraction) => { exportProgress.value = `${Math.round(fraction * 100)}%` },
+        isCancelled: () => exportCancel.value,
+      })
       lastRenderCache = { signature, buffer: raw }
       lastRender.value = { ms: Math.round(performance.now() - renderStarted), format: fmt, at: Date.now(), reused: false }
     }
@@ -1068,10 +1074,12 @@ async function doExport(): Promise<void> {
     exportedKind.value = 'mix'
     exportedOk.value = true
   } catch (e) {
-    exportError.value = e instanceof Error ? e.message : String(e)
+    const message = e instanceof Error ? e.message : String(e)
+    exportError.value = message === 'cancelled' ? t('editor.exportCancelled') : message
   } finally {
     exporting.value = false
     exportProgress.value = ''
+    exportCancel.value = false
   }
 }
 
@@ -1738,6 +1746,11 @@ onBeforeRouteLeave((_to, _from, next) => {
           <option value="dawproject">{{ t('editor.exportDawproject') }}</option>
           <option value="sections">{{ t('editor.exportSections') }}</option>
         </select>
+        <button
+          v-if="exporting" type="button"
+          class="rounded-lg border border-border px-2 py-1 text-xs text-text-dim hover:text-text"
+          @click="exportCancel = true"
+        >{{ t('editor.cancelExport') }}</button>
         <button
           type="button"
           class="accent-gradient flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-white shadow-md shadow-accent1/20 transition-all duration-200 hover:scale-105 active:scale-95 disabled:opacity-50 disabled:hover:scale-100"

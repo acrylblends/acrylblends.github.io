@@ -9,6 +9,7 @@ import { applyChannelSettings, buildChannel, disconnectChannel, effectTailSecond
 import type { BuiltChannel, ChannelSettings, MasterSettings } from './mixerEngine'
 import type { Section } from './timelineTypes'
 import { automationAt, type AutomationPoint } from './automation'
+import { progressTimes } from './renderProgress'
 
 export interface TimelineGraph {
   ctx: BaseAudioContext
@@ -398,6 +399,13 @@ function trimTail(buf: AudioBuffer, contentFrames: number): AudioBuffer {
   return out
 }
 
+export interface RenderOptions {
+  /** Called with a 0..1 fraction as the render passes its suspend points and at the end. */
+  onProgress?: (fraction: number) => void
+  /** Checked at every suspend point; true stops the render and rejects with Error('cancelled'). */
+  isCancelled?: () => boolean
+}
+
 export async function renderTimeline(
   clips: ScheduledClip[],
   laneSettings: ChannelSettings[],
@@ -405,6 +413,7 @@ export async function renderTimeline(
   totalDurationSec: number,
   sampleRate: number,
   automation?: { laneIds: string[]; sections?: Section[]; laneAutomations?: readonly (readonly AutomationPoint[] | undefined)[] },
+  options?: RenderOptions,
 ): Promise<AudioBuffer> {
   const contentFrames = Math.max(1, Math.ceil(totalDurationSec * sampleRate))
   const tailFrames = Math.ceil(exportTailSeconds(laneSettings, masterSettings) * sampleRate)
@@ -489,5 +498,31 @@ export async function renderTimeline(
     if (playDuration <= 0) continue
     src.start(absStart, offset, playDuration)
   }
-  return trimTail(await ctx.startRendering(), contentFrames)
+  // Suspend the render between slices so it can report progress and be cancelled; Web Audio resumes it.
+  const times = options?.onProgress || options?.isCancelled ? progressTimes((contentFrames + tailFrames) / sampleRate, 8) : []
+  return new Promise<AudioBuffer>((resolve, reject) => {
+    let settled = false
+    for (const [index, at] of times.entries()) {
+      ctx.suspend(at).then(() => {
+        if (settled) return
+        if (options?.isCancelled?.()) {
+          settled = true
+          reject(new Error('cancelled'))
+          return
+        }
+        options?.onProgress?.((index + 1) / (times.length + 1))
+        void ctx.resume()
+      }).catch(() => {})
+    }
+    ctx.startRendering().then((buffer) => {
+      if (settled) return
+      settled = true
+      options?.onProgress?.(1)
+      resolve(trimTail(buffer, contentFrames))
+    }, (error) => {
+      if (settled) return
+      settled = true
+      reject(error)
+    })
+  })
 }

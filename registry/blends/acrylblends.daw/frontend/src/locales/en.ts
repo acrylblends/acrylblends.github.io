@@ -1288,6 +1288,8 @@ title: 'Trash and tags', text: 'Deleted tracks go to the library\'s trash and st
     sections: 'Sections',
     loudnessTitle: 'Loudness of the exported mix',
     scopeTitle: 'What the export covers',
+    exportCancelled: 'Export cancelled.',
+    cancelExport: 'Cancel',
     scopeAll: 'Whole project',
     scopeLoop: 'Loop region',
     scopeSections: 'A section',

@@ -18,6 +18,7 @@ import {
   disconnectTimelineGraph,
   effectiveLaneGain,
   renderTimeline,
+  type RenderOptions,
   scheduleTimeline,
 } from '../audio/timelineEngine'
 import type { ScheduledClip, TimelineGraph, TimelinePlaybackHandle } from '../audio/timelineEngine'
@@ -198,11 +199,11 @@ export function useTimelineEngine() {
     graphLaneIds = []
   }
 
-  async function render(project: TimelineProject, buffers: Map<string, AudioBuffer>, totalDurationSec: number): Promise<AudioBuffer> {
+  async function render(project: TimelineProject, buffers: Map<string, AudioBuffer>, totalDurationSec: number, options?: RenderOptions): Promise<AudioBuffer> {
     const sampleRate = getSharedAudioCtx().sampleRate
     const clips = toScheduledClips(project, buffers)
     const laneSettings = project.lanes.map((l) => l.settings)
-    return renderTimeline(clips, laneSettings, project.master, totalDurationSec, sampleRate, { laneIds: project.lanes.map((l) => l.id), sections: project.sections, laneAutomations: project.lanes.map((l) => l.automation) })
+    return renderTimeline(clips, laneSettings, project.master, totalDurationSec, sampleRate, { laneIds: project.lanes.map((l) => l.id), sections: project.sections, laneAutomations: project.lanes.map((l) => l.automation) }, options)
   }
 
   function getLaneLevel(laneIndex: number): { peak: number; clipping: boolean; peakL: number; peakR: number } {
