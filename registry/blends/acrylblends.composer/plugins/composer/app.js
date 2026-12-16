@@ -14,7 +14,7 @@ import { TOUR } from './tour.js'
 import { defaultTracks, effectiveGain, setGain, toggleMute } from './tracks.js'
 import { INSTRUMENTS, instrumentOf } from './instruments.js'
 import { walkingBass } from './walking.js'
-import { euclidean, evenness, patternString } from './rhythm.js'
+import { CLAVES, clave, depth, euclidean, evenness, oddness, patternString } from './rhythm.js'
 import { explore } from './explorer.js'
 
 const BASE = window.__BASE__ ?? ''
@@ -944,7 +944,16 @@ function wire() {
   setCompact(true)
   more.addEventListener('click', () => setCompact(!transport.classList.contains('compact')))
 
-  for (const id of ['eu-steps', 'eu-pulses']) $(id).addEventListener('change', renderEuclid)
+  $('eu-clave').innerHTML = ['<option value="">clave…</option>', ...Object.keys(CLAVES).map((name) => `<option value="${name}">${name}</option>`)].join('')
+  $('eu-clave').addEventListener('change', (event) => {
+    if (event.target.value === '') return
+    state.euclid = clave(event.target.value)
+    renderEuclidFrom(state.euclid)
+  })
+  for (const id of ['eu-steps', 'eu-pulses']) $(id).addEventListener('change', () => {
+    $('eu-clave').value = ''
+    renderEuclid()
+  })
   $('eu-play').addEventListener('click', () => playEuclid())
   $('eu-grid').addEventListener('click', (event) => {
     const step = event.target.closest('.step')
@@ -1573,7 +1582,8 @@ function renderEuclid() {
 
 function renderEuclidFrom(pattern) {
   $('eu-grid').innerHTML = pattern.map((on) => `<div class="step ${on ? 'on' : ''}"></div>`).join('')
-  $('eu-even').textContent = `evenness ${Math.round(evenness(pattern) * 100)}% · ${patternString(pattern)}`
+  // Rounded, the way a rhythm is described in words: the product of the distribution and the space it leaves.
+  $('eu-even').textContent = `product ${Math.round(evenness(pattern) * oddness(pattern) * 100)}% · oddness ${Math.round(oddness(pattern) * 100)}% · depth ${depth(pattern).toFixed(1)} · ${patternString(pattern)}`
 }
 
 function playEuclid() {

@@ -213,6 +213,7 @@ function shell(base: string): string {
           <div class="row advanced">
             <label class="ctl">steps <input id="eu-steps" type="number" min="1" max="32" value="16" style="width:4.2em"></label>
             <label class="ctl">pulses <input id="eu-pulses" type="number" min="1" max="32" value="5" style="width:4.2em"></label>
+            <select id="eu-clave" aria-label="Clave pattern"></select>
             <button id="eu-play" type="button">▶ play</button>
             <span id="eu-even" class="muted small"></span>
           </div>
