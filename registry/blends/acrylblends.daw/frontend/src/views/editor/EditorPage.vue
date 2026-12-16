@@ -10,8 +10,8 @@ import { decodeStem, defaultMasterSettings, defaultChannelSettings } from '../..
 import type { ChannelSettings } from '../../audio/mixerEngine'
 import { clipDuration, stretchFactor, warpKey } from '../../audio/timelineTypes'
 import type { Clip, EditorTool, Section } from '../../audio/timelineTypes'
-import { encodeWav } from '../../audio/wavEncoder'
-import { encodeMp3 } from '../../audio/mp3Encoder'
+import { encodeWav, encodeWavAsync } from '../../audio/wavEncoder'
+import { encodeMp3Async } from '../../audio/mp3Encoder'
 import { exportForDaw } from '../../utils/dawExport'
 import { parseMidiBytes } from '../../audio/miniMidiPlayer'
 import { normalizeToLufs } from '../../utils/loudness'
@@ -979,7 +979,8 @@ async function doExport(): Promise<void> {
       exportedOk.value = true
       return
     }
-    const blob = fmt === 'wav' ? encodeWav(rendered) : encodeMp3(rendered)
+    // The encode yields between slices so a long mix does not freeze the page.
+    const blob = fmt === 'wav' ? await encodeWavAsync(rendered) : await encodeMp3Async(rendered)
     downloadBlob(blob, `${store.projectName || 'mix'}.${fmt}`)
 
     await tracksApi.saveTrack(
