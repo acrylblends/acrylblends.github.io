@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { ArrowRight, Check, ChevronDown, Copy, Search, SearchX } from "lucide-react";
 import { entries, fileUrl, type RegistryEntry } from "./registry";
+import { PromptCopyButton } from "./prompt-copy";
 import { blendPath, placeEntries } from "../lib/registry-placement";
 import {
   EMPTY_STORE_SEARCH,
@@ -167,6 +168,7 @@ function StoreCard({ item, onCategory }: { item: Placed<RegistryEntry>; onCatego
         <span className="font-mono text-muted-foreground">{entry.version}</span>
       </div>
       <CommandCopy id={entry.id}/>
+      <PromptCopyButton id={entry.id} name={entry.name} className="w-full"/>
       <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-1">
         <Link to={detail} className="inline-flex items-center gap-1.5 text-sm font-semibold hover:text-accent-foreground">View <ArrowRight size={15} aria-hidden="true"/></Link>
         {href && <a href={href} target="_blank" rel="noreferrer" className="inline-flex h-9 items-center justify-center rounded-lg bg-primary px-3.5 text-sm font-semibold text-primary-foreground hover:opacity-85">Run on WebBoxes.ai</a>}
