@@ -314,6 +314,20 @@ async function singScore(engine: SingEngine): Promise<void> {
   }
 }
 
+// ---- where this track is used: the editor projects whose clips play it ----
+const usedIn = ref<{ id: number; name: string }[]>([])
+watch(
+  () => props.track.id,
+  async (id) => {
+    try {
+      usedIn.value = await tracksApi.trackUsage(id)
+    } catch {
+      usedIn.value = []
+    }
+  },
+  { immediate: true },
+)
+
 // ---- Open in the editor: a new project with this track on a lane ----
 const openingEditor = ref(false)
 const editorError = ref('')
@@ -467,6 +481,10 @@ const ITEM = 'flex min-h-8 w-full items-center gap-2 rounded-md px-2 py-1 text-s
         </template>
       </div>
 
+      <p v-if="usedIn.length" class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-text-dim">
+        <span>{{ t('libraryPage.usedIn', { n: usedIn.length }) }}</span>
+        <router-link v-for="p in usedIn" :key="p.id" :to="`/editor/${p.id}`" class="text-accent1-text hover:underline">{{ p.name }}</router-link>
+      </p>
       <p v-if="editorError" class="text-xs text-status-failed" role="alert">{{ editorError }}</p>
       <!-- the cover being made (its state, Stop) or a failure -->
       <CoverJobState v-if="covers.enabled && !trashed" :actions="coverActions" />

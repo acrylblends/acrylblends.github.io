@@ -1833,6 +1833,7 @@ export default {
     more: 'Details and actions',
   },
   libraryPage: {
+    usedIn: 'Used in {n} project(s):',
     emptyHere: 'Nothing here yet',
     emptyFavorites: 'Mark a track with the star and it shows up here.',
     emptyCollection: 'Open a track and add it to this collection with the "+ Collection" chip under its title.',
