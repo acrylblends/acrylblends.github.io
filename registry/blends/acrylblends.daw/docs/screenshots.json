@@ -22,6 +22,10 @@
       "caption": "Diagnostics: the audio context, the project's size, and the time the last render took"
     },
     {
+      "file": "automation.png",
+      "caption": "Automation: click a lane's strip to add a point, drag to shape the curve"
+    },
+    {
       "file": "theory.png",
       "caption": "Theory: the project's key and a chord with its Roman numeral for every bar, read from the notes"
     },

@@ -1,5 +1,6 @@
 import type { ChannelSettings, MasterSettings } from './mixerEngine'
 import type { MidiNote } from './miniMidiPlayer'
+import type { AutomationPoint } from './automation'
 
 export type ClipType = 'audio' | 'midi'
 
@@ -33,6 +34,8 @@ export interface TimelineLane {
   clips: Clip[]
   settings: ChannelSettings
   colorId?: string
+  /** Volume automation points for this lane, in timeline seconds (value multiplies the lane volume). */
+  automation?: AutomationPoint[]
 }
 
 /**

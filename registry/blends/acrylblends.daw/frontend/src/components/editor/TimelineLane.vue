@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
+import { clampAutomation, type AutomationPoint } from '../../audio/automation'
 import { useI18n } from 'vue-i18n'
 import type { ChannelSettings } from '../../audio/mixerEngine'
 import { clipBuffer } from '../../audio/timelineTypes'
@@ -29,6 +30,8 @@ const props = defineProps<{
   canSplit?: boolean
   /** A split in progress or failed (EditorPage polls Demucs). */
   split?: { status: 'queued' | 'running' | 'failed'; error: string | null } | null
+  /** Show the volume automation strip under the clips. */
+  automationOpen?: boolean
 }>()
 
 const theme = computed(() => TRACK_COLORS.find(c => c.id === props.lane.colorId) || TRACK_COLORS[0])
@@ -51,6 +54,7 @@ const emit = defineEmits<{
   removeLane: []
   dropAudio: [payload: { file: File; timelineStart: number }]
   dropTrack: [payload: { track: { id: number; title: string; audio_url: string; duration_ms: number | null }; timelineStart: number }]
+  setAutomation: [points: AutomationPoint[]]
   selectLane: []
   splitStems: []
   cancelSplit: []
@@ -87,6 +91,59 @@ const store = useEditorStore()
 
 // Keyboard focus anywhere in the header selects the track, which is what
 // brings up its channel strip. Mouse clicks on M/S/x keep not selecting it.
+// ---- volume automation strip: click adds a point, drag moves it, double-click removes it ----
+const automationStrip = ref<SVGSVGElement | null>(null)
+const automationDraft = ref<AutomationPoint[] | null>(null)
+const automationDragging = ref<number | null>(null)
+const automationPoints = computed<AutomationPoint[]>(() =>
+  (automationDraft.value ?? [...(props.lane.automation ?? [])]).slice().sort((a, b) => a.timeSec - b.timeSec),
+)
+const AUTOMATION_HEIGHT = 64
+function automationY(value: number): number {
+  return Math.round(AUTOMATION_HEIGHT - Math.min(1, Math.max(0, value)) * AUTOMATION_HEIGHT)
+}
+const automationPolyline = computed(() => {
+  const pts = automationPoints.value
+  if (pts.length === 0) return ''
+  const first = pts[0]!
+  const last = pts[pts.length - 1]!
+  return [
+    `0,${automationY(first.value)}`,
+    ...pts.map((p) => `${p.timeSec * props.pxPerSecond},${automationY(p.value)}`),
+    `${props.widthPx},${automationY(last.value)}`,
+  ].join(' ')
+})
+function automationAtEvent(e: MouseEvent | PointerEvent): AutomationPoint {
+  const rect = automationStrip.value?.getBoundingClientRect()
+  if (!rect) return { timeSec: 0, value: 1 }
+  const x = Math.min(Math.max(0, e.clientX - rect.left), rect.width)
+  const y = Math.min(Math.max(0, e.clientY - rect.top), rect.height)
+  return { timeSec: Math.round((x / props.pxPerSecond) * 1000) / 1000, value: Math.round(clampAutomation(1 - y / AUTOMATION_HEIGHT) * 100) / 100 }
+}
+function onAutomationClick(e: MouseEvent): void {
+  const point = automationAtEvent(e)
+  const next = [...automationPoints.value, point].sort((a, b) => a.timeSec - b.timeSec)
+  emit('setAutomation', next)
+}
+function onAutomationPointerDown(index: number, e: PointerEvent): void {
+  e.preventDefault()
+  automationDraft.value = automationPoints.value.map((p) => ({ ...p }))
+  automationDragging.value = index
+}
+function onAutomationPointerMove(e: PointerEvent): void {
+  if (automationDragging.value === null || !automationDraft.value) return
+  const point = automationAtEvent(e)
+  automationDraft.value = automationDraft.value.map((p, i) => (i === automationDragging.value ? point : p))
+}
+function onAutomationPointerUp(): void {
+  if (automationDraft.value) emit('setAutomation', automationDraft.value)
+  automationDraft.value = null
+  automationDragging.value = null
+}
+function removeAutomationPoint(index: number): void {
+  emit('setAutomation', automationPoints.value.filter((_, i) => i !== index))
+}
+
 function onHeaderFocus(e: FocusEvent): void {
   const el = e.target as HTMLElement
   const isTextInput = el.tagName === 'INPUT' && (el as HTMLInputElement).type === 'text'
@@ -245,6 +302,37 @@ function bufferFor(clip: Clip): { buffer: AudioBuffer; sf: number } | null {
         @cut="(time) => emit('cutClip', { clipId: clip.id, time })"
         @erase="(range) => emit('eraseClip', { clipId: clip.id, ...range })"
       />
+      <!-- Volume automation strip: click to add a point, drag a point to move it, double-click to remove it. -->
+      <svg
+        v-if="automationOpen"
+        ref="automationStrip"
+        class="absolute inset-x-0 bottom-0 z-10 w-full cursor-crosshair border-t border-border/60 bg-black/30"
+        :height="AUTOMATION_HEIGHT"
+        :width="widthPx"
+        :aria-label="t('timeline.automation')"
+        @click.stop="onAutomationClick"
+        @pointermove="onAutomationPointerMove"
+        @pointerup="onAutomationPointerUp"
+        @pointerleave="onAutomationPointerUp"
+      >
+        <polyline
+          v-if="automationPoints.length > 0"
+          :points="automationPolyline" fill="none" stroke="var(--color-accent1, #e0a252)" stroke-width="2"
+          vector-effect="non-scaling-stroke"
+        />
+        <line v-else x1="0" :y1="AUTOMATION_HEIGHT / 2" :x2="widthPx" :y2="AUTOMATION_HEIGHT / 2" stroke="var(--color-border, #36322c)" stroke-dasharray="4 4" />
+        <circle
+          v-for="(point, index) in automationPoints" :key="index"
+          :cx="point.timeSec * pxPerSecond" :cy="automationY(point.value)" r="5"
+          fill="var(--color-accent1, #e0a252)" stroke="var(--color-panel, #1a1816)" stroke-width="2"
+          class="cursor-ns-resize"
+          @pointerdown.stop="onAutomationPointerDown(index, $event)"
+          @pointermove="onAutomationPointerMove"
+          @pointerup.stop="onAutomationPointerUp"
+          @dblclick.stop="removeAutomationPoint(index)"
+          @click.stop
+        />
+      </svg>
     </div>
   </div>
 </template>

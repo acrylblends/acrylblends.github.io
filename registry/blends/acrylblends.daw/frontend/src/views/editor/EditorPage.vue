@@ -19,6 +19,7 @@ import { makeZip } from '../../utils/zip'
 import { projectToMidi } from '../../utils/projectMidi'
 import { timeStretchBuffer } from '../../audio/timeStretchEngine'
 import { quantizeNotes } from '../../audio/quantize'
+import type { AutomationPoint } from '../../audio/automation'
 import { getCachedWarp, putCachedWarp } from '../../utils/warpCache'
 import { TRACK_COLORS } from '../../utils/trackColors'
 import { detectBpm } from '../../audio/bpmDetector'
@@ -566,6 +567,14 @@ const theoryOpen = ref(false)
 
 // ---- diagnostics: what the project holds and what the audio thread is doing ----
 const diagOpen = ref(false)
+/** Volume automation strips under the lanes. */
+const automationOpen = ref(false)
+function onSetAutomation(laneId: string, points: AutomationPoint[]): void {
+  const lane = store.project.lanes.find((l) => l.id === laneId)
+  if (!lane) return
+  lane.automation = points.length > 0 ? points : undefined
+  store.snapshot()
+}
 const lastRender = ref<{ ms: number; format: string; at: number } | null>(null)
 const diag = computed(() => {
   const ctx = getSharedAudioCtx()
@@ -1760,6 +1769,10 @@ onBeforeRouteLeave((_to, _from, next) => {
           @click="store.toggleRipple()"
         >{{ t('editor.ripple') }}</button>
         <button
+          type="button" class="tg" :aria-pressed="automationOpen" :title="t('editor.automationTitle')"
+          @click="automationOpen = !automationOpen"
+        >{{ t('editor.automation') }}</button>
+        <button
           type="button"
           class="tg"
           :aria-pressed="libraryOpen"
@@ -2010,7 +2023,7 @@ onBeforeRouteLeave((_to, _from, next) => {
                 :major-step-sec="Math.max(rulerStepSec, gridStepSec)"
                 :snap-enabled="store.project.snapEnabled"
                 :tool="tool"
-                :height-px="laneHeight"
+                :height-px="laneHeight + (automationOpen ? 64 : 0)"
                 :selected-clip-id="store.selectedClipId"
                 :width-px="timelineWidthPx"
                 :level="laneLevels[idx] ?? SILENT_LEVEL"
@@ -2026,6 +2039,8 @@ onBeforeRouteLeave((_to, _from, next) => {
                 @drag-end="store.commitSnapshot()"
                 @drop-audio="(p) => onDropAudio(lane.id, p)"
                 @drop-track="(p) => onDropTrack(lane.id, p)"
+                :automation-open="automationOpen"
+                @set-automation="(pts) => onSetAutomation(lane.id, pts)"
                 @select-lane="store.selectedLaneId = lane.id"
                 @select-clip="(id) => { store.selectedClipId = id; store.selectedLaneId = lane.id; }"
                 @remove-clip="(id) => store.removeClip(id)"
