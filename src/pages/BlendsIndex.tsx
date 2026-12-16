@@ -4,7 +4,8 @@ import { PageIntro, SiteLayout, usePageMeta } from "../components/layouts";
 import { SectionTitle, Status } from "../components/ui";
 import { categories } from "../lib/content";
 import { frameworkParts } from "../lib/framework-parts";
-import { CoreBlend, entries, RegistryStarters } from "../components/registry";
+import { CoreBlend, entries } from "../components/registry";
+import { BlendsStore } from "../components/blend-store";
 
 export default function BlendsIndex() {
   usePageMeta("Browse Blends", "Every ACRYL Blend is Cordis plugins composed into one running app: the starting points in the registry, and the parts the framework is made of today.");
@@ -20,7 +21,7 @@ export default function BlendsIndex() {
     />
     <CoreBlend/>
     <Categories/>
-    <RegistryStarters/>
+    <BlendsStore/>
     <FrameworkMap/>
   </SiteLayout>;
 }

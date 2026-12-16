@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, ChevronLeft, ChevronRight, Download } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download } from "lucide-react";
 import catalog from "../../registry/catalog.json";
 import { CodeBlock, Status } from "./ui";
 import { blendPath } from "../lib/registry-placement";
 import { registrySources } from "../lib/registry-sources";
+import type { OriginFilter } from "../lib/blend-store";
+export type { OriginFilter } from "../lib/blend-store";
 
 /** One entry of registry/catalog.json, the generated list both acryl.dev and this site read. */
 /** `runtime` says what the entry is for: an app for the acrylblends framework, or a starter for the ACRYL app (the index of a registry written before the field existed has none: those are ACRYL's). */
@@ -14,6 +16,8 @@ export type Origin = "official" | "community";
 interface RegistryEntry {
   id: string; name: string; kind: "Blueprint" | "Blend"; version: string; path: string; license: string; runtime?: Runtime; category?: string; description?: string; parent?: string;
   origin: Origin;
+  /** The first-page image the catalog gives this Blend, or null when it has none. */
+  screenshot?: string | null;
   /** A Blend found in its own repository (registry/discovered.json, written by scripts/sync-blends.ts): its owner, the tag it is listed at and the create source. */
   publisher?: string; repository?: string; ref?: string; source?: string;
   /** `converting`: a starter for the earlier ACRYL app that is being rebuilt as an acrylblends app; no listing offers a way to start from it until it is. */
@@ -34,7 +38,6 @@ export function OriginBadge({ entry }: { entry: RegistryEntry }) {
   return <Status tone={entry.origin === "official" ? "success" : "default"}>{entry.origin === "official" ? "Official" : "Community"}</Status>;
 }
 
-export type OriginFilter = Origin | "all";
 const ORIGINS: { value: OriginFilter; label: string }[] = [{ value: "all", label: "All" }, { value: "official", label: "Official" }, { value: "community", label: "Community" }];
 
 /** All (the default), Official or Community; the counts are of the list it filters. */
@@ -102,27 +105,8 @@ export function Gallery({ entry, className = "" }: { entry: RegistryEntry; class
   </section>;
 }
 
-export function runtimeOf(entry: RegistryEntry): Runtime { return entry.runtime === "acrylblends" ? "acrylblends" : "acryl"; }
 
-/** The command that starts a project from an entry: for acrylblends, @acryldev/create-blends (npm needs the `--`); an ACRYL starter opens in the ACRYL app, and its CLI form is shown as it is. */
-export function startCommand(entry: RegistryEntry): string {
-  if (runtimeOf(entry) === "acrylblends") return `npm create @acryldev/blends my-app -- --from ${entry.source ?? entry.id}`;
-  return entry.parent === undefined ? `acryl new my-app` : `acryl new my-app --from ${entry.id}`;
-}
-
-/** Blank, Blueprint (a starter kit) or Project: the three levels a user starts from and grows into. */
-export function level(entry: RegistryEntry): string {
-  if (entry.kind === "Blend") return "Project";
-  return entry.parent === undefined ? "Blank" : "Blueprint";
-}
-
-const FILTERS: { value: "all" | Runtime; label: string }[] = [
-  { value: "all", label: "All" },
-  { value: "acrylblends", label: "acrylblends apps" },
-  { value: "acryl", label: "ACRYL app starters" },
-];
-
-/** The Blend every ACRYL user starts with: it lists, makes and starts the others. Shown first, above the registry list. */
+/** The Blend every ACRYL user starts with: it lists, makes and starts the others. Shown first, above the store. */
 export const CORE_ID = "acryl.control-center";
 
 export function CoreBlend() {
@@ -146,30 +130,16 @@ export function CoreBlend() {
   </section>;
 }
 
-export function RegistryStarters() {
-  const [filter, setFilter] = useState<"all" | Runtime>("all");
-  const [origin, setOrigin] = useState<OriginFilter>("all");
-  const shown = byOrigin(entries.filter(entry => entry.id !== CORE_ID && (filter === "all" || runtimeOf(entry) === filter)), origin);
-  return <section className="mx-auto max-w-[1440px] px-5 pt-12 md:px-8">
-    <div className="flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
-      <div><h2 className="text-2xl font-semibold">Start here: in the registry now</h2><p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">Real starting points you can create a project from today. The project is yours: private and proprietary until you decide otherwise. <code>npm create acrylblends</code> is the short alias of <code>npm create @acryldev/blends</code>.</p></div>
-      <a href="/registry/index.json" className="font-mono text-xs text-muted-foreground hover:text-foreground">index.json · {entries.length} {entries.length === 1 ? "entry" : "entries"}</a>
-    </div>
-    <div role="group" aria-label="Filter by runtime" className="mt-6 flex flex-wrap gap-2">
-      {FILTERS.map(f => <button key={f.value} type="button" aria-pressed={filter === f.value} onClick={() => setFilter(f.value)} className={`border px-3 py-1.5 font-mono text-xs ${filter === f.value ? "border-foreground bg-foreground text-background" : "border-input text-muted-foreground hover:text-foreground"}`}>{f.label} · {f.value === "all" ? entries.length : entries.filter(entry => runtimeOf(entry) === f.value).length}</button>)}
-    </div>
-    <div className="mt-3"><OriginChips value={origin} onChange={setOrigin} list={entries}/></div>
-    <div className="mt-6 grid gap-4 lg:grid-cols-2">
-      {shown.map(entry => <article key={entry.id} className="min-w-0 border border-border bg-background p-6">
-        <div className="flex flex-wrap gap-2"><OriginBadge entry={entry}/><Status tone={runtimeOf(entry) === "acrylblends" ? "success" : "default"}>{runtimeOf(entry) === "acrylblends" ? "acrylblends app" : "ACRYL app starter"}</Status><Status tone="success">{level(entry)}</Status>{entry.category && <Status>{entry.category}</Status>}<Status>v{entry.version}</Status><Status>{entry.license}</Status></div>
-        <h3 className="mt-5 text-2xl font-semibold"><Link to={blendPath(entry.id)} className="hover:text-accent-foreground">{entry.name}</Link></h3>
-        {entry.description && <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground">{entry.description}</p>}
-        {entry.origin === "community" && <p className="mt-2 font-mono text-[11px] text-muted-foreground">by @{entry.publisher}</p>}
-        {entry.parent && <p className="mt-3 flex items-center gap-2 font-mono text-[11px] text-muted-foreground">grew from {entry.parent} <ArrowRight size={12}/> {entry.id}</p>}
-        <div className="mt-5">{entry.status === "converting"
-          ? <p className="border border-border bg-muted px-4 py-3 text-sm leading-6 text-muted-foreground" data-test="converting"><strong className="text-foreground">Being converted to an acrylblends app.</strong> It starts from nothing yet: <code>create-acrylblends</code>, Control Center and Deploy to WebBoxes.ai will offer it as soon as it is.</p>
-          : <><CodeBlock label={runtimeOf(entry) === "acrylblends" ? "Start a project" : "Start a project in the ACRYL app"} code={startCommand(entry)}/>{runtimeOf(entry) === "acryl" && <p className="mt-2 text-xs leading-5 text-muted-foreground">Runs only inside the ACRYL app. <code>create-acrylblends</code> makes acrylblends apps and refuses this one.</p>}</>}</div>
-      </article>)}
-    </div>
-  </section>;
+export function runtimeOf(entry: RegistryEntry): Runtime { return entry.runtime === "acrylblends" ? "acrylblends" : "acryl"; }
+
+/** The command that starts a project from an entry: for acrylblends, @acryldev/create-blends (npm needs the `--`); an ACRYL starter opens in the ACRYL app, and its CLI form is shown as it is. */
+export function startCommand(entry: RegistryEntry): string {
+  if (runtimeOf(entry) === "acrylblends") return `npm create @acryldev/blends my-app -- --from ${entry.source ?? entry.id}`;
+  return entry.parent === undefined ? `acryl new my-app` : `acryl new my-app --from ${entry.id}`;
+}
+
+/** Blank, Blueprint (a starter kit) or Project: the three levels a user starts from and grows into. */
+export function level(entry: RegistryEntry): string {
+  if (entry.kind === "Blend") return "Project";
+  return entry.parent === undefined ? "Blank" : "Blueprint";
 }
