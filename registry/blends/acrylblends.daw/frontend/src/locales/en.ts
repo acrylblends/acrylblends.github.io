@@ -1277,6 +1277,10 @@ title: 'Trash and tags', text: 'Deleted tracks go to the library\'s trash and st
   },
   editor: {
     sections: 'Sections',
+    loudnessTitle: 'Loudness of the exported mix',
+    loudnessOff: 'As mixed',
+    loudnessStreaming: '−14 LUFS (streaming)',
+    loudnessClub: '−9 LUFS (club)',
     theory: 'Theory',
     theoryNoKey: 'Not enough notes to name a key.',
     library: 'Library',

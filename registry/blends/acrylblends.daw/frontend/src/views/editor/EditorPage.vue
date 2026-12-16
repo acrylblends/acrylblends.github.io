@@ -13,6 +13,7 @@ import type { Clip, EditorTool, Section } from '../../audio/timelineTypes'
 import { encodeWav } from '../../audio/wavEncoder'
 import { encodeMp3 } from '../../audio/mp3Encoder'
 import { exportForDaw } from '../../utils/dawExport'
+import { normalizeToLufs } from '../../utils/loudness'
 import { timeStretchBuffer } from '../../audio/timeStretchEngine'
 import { TRACK_COLORS } from '../../utils/trackColors'
 import { detectBpm } from '../../audio/bpmDetector'
@@ -62,6 +63,8 @@ const buffers = ref<Map<string, AudioBuffer>>(new Map())
 const loadingAudio = ref(true)
 const pickerOpenForNewLane = ref(false)
 const exportFormat = ref<'wav' | 'mp3' | 'stems' | 'dawproject'>('wav')
+/** Loudness target for a mix export: off, streaming (-14), or club (-9). */
+const exportLoudness = ref<'off' | 'streaming' | 'club'>('off')
 /** Stem export progress ("3/7"), shown on the export button. */
 const exportProgress = ref('')
 /** Which success note to show after an export. */
@@ -908,7 +911,10 @@ async function doExport(): Promise<void> {
       exportedOk.value = true
       return
     }
-    const rendered = await engine.render(store.project, buffers.value, store.totalDuration)
+    const raw = await engine.render(store.project, buffers.value, store.totalDuration)
+    const rendered = exportLoudness.value === 'off'
+      ? raw
+      : normalizeToLufs(raw, exportLoudness.value === 'streaming' ? -14 : -9).buffer
     const blob = fmt === 'wav' ? encodeWav(rendered) : encodeMp3(rendered)
     downloadBlob(blob, `${store.projectName || 'mix'}.${fmt}`)
 
@@ -1447,6 +1453,14 @@ onBeforeRouteLeave((_to, _from, next) => {
 
       <!-- Export controls -->
       <div class="ml-auto flex min-w-0 flex-wrap items-center gap-2 border-l border-border/60 pl-3">
+        <select
+          v-model="exportLoudness" class="min-w-0 rounded-lg border border-border bg-panel-2 px-2 py-1 text-xs text-text"
+          :title="t('editor.loudnessTitle')" :aria-label="t('editor.loudnessTitle')"
+        >
+          <option value="off">{{ t('editor.loudnessOff') }}</option>
+          <option value="streaming">{{ t('editor.loudnessStreaming') }}</option>
+          <option value="club">{{ t('editor.loudnessClub') }}</option>
+        </select>
         <select v-model="exportFormat" class="min-w-0 max-w-[14rem] rounded-lg border border-border bg-panel-2 px-2 py-1 text-xs text-text">
           <option value="wav">WAV</option>
           <option value="mp3">MP3</option>
