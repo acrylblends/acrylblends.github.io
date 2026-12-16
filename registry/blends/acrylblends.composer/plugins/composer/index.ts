@@ -148,6 +148,12 @@ function shell(base: string): string {
   </aside>
 
   <main id="screens-main">
+    <div class="context-bar" aria-label="Context">
+      <label>key <select id="root" data-primary></select></label>
+      <label>mode <select id="mode" data-primary><option value="major">major</option><option value="minor">minor</option></select></label>
+      <span id="context-key" class="muted small"></span>
+      <span class="context-rest">style <strong id="context-style">—</strong> · <strong id="context-bpm">100</strong> BPM</span>
+    </div>
     <section class="screen" data-screen="compose">
       <header class="screen-head">
         <h1>Compose</h1>
@@ -172,10 +178,6 @@ function shell(base: string): string {
         <section class="panel wheel-panel">
           <h2>Circle of fifths</h2>
           <div id="wheel"></div>
-          <div class="row">
-            <label>Key <select id="root" data-primary></select></label>
-            <label>Mode <select id="mode" data-primary><option value="major">major</option><option value="minor">minor</option></select></label>
-          </div>
           <div id="keyline" class="keyline"></div>
           <div class="row">
             <button id="play-scale" type="button" class="advanced">Play the scale</button>

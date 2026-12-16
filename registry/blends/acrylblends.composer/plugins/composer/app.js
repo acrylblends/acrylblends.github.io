@@ -340,6 +340,9 @@ async function refresh() {
   renderExplorer()
   renderWheel()
   $('key-title').textContent = `· ${nameOf(state.root)} ${state.mode} · ${state.scaleId}`
+  if ($('context-key')) $('context-key').textContent = `· ${state.root} ${nameOf(state.root)} ${state.mode}`
+  if ($('context-style')) $('context-style').textContent = state.style
+  if ($('context-bpm')) $('context-bpm').textContent = String(state.bpm)
   $('keyline').innerHTML = `<div class="numbers">${key.shape}</div><div class="muted">positions ${key.positions}</div><div class="muted">${key.pattern}</div>` +
     (key.parent ? `<div class="muted">parent ${key.parent.label} (${key.parent.root})</div>` : '')
 
@@ -1153,6 +1156,7 @@ function wire() {
   })
   $('style').addEventListener('change', (event) => {
     state.style = event.target.value
+    if ($('context-style')) $('context-style').textContent = state.style
   })
   $('bass').addEventListener('change', (event) => {
     state.bass = event.target.checked
@@ -1182,6 +1186,7 @@ function wire() {
   $('bpm').addEventListener('change', (event) => {
     state.bpm = clampBpm(Number(event.target.value))
     event.target.value = String(state.bpm)
+    if ($('context-bpm')) $('context-bpm').textContent = String(state.bpm)
   })
   $('surprise').addEventListener('click', async () => {
     const { root, mood } = randomChoice()
