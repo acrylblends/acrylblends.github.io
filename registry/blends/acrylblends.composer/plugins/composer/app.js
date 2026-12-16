@@ -14,6 +14,7 @@ import { TOUR } from './tour.js'
 import { defaultTracks, effectiveGain, setGain, toggleMute } from './tracks.js'
 import { INSTRUMENTS, instrumentOf } from './instruments.js'
 import { walkingBass } from './walking.js'
+import { euclidean, evenness, patternString } from './rhythm.js'
 
 const BASE = window.__BASE__ ?? ''
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
@@ -915,6 +916,19 @@ function wire() {
   setCompact(true)
   more.addEventListener('click', () => setCompact(!transport.classList.contains('compact')))
 
+  for (const id of ['eu-steps', 'eu-pulses']) $(id).addEventListener('change', renderEuclid)
+  $('eu-play').addEventListener('click', () => playEuclid())
+  $('eu-grid').addEventListener('click', (event) => {
+    const step = event.target.closest('.step')
+    if (!step) return
+    const pattern = state.euclid ?? []
+    const index = [...step.parentElement.children].indexOf(step)
+    pattern[index] = pattern[index] ? 0 : 1
+    state.euclid = pattern
+    renderEuclidFrom(state.euclid)
+  })
+  renderEuclid()
+
   $('walking').addEventListener('change', (event) => {
     state.walking = event.target.checked
   })
@@ -1508,6 +1522,31 @@ function renderTracks() {
       </div>`,
     )
     .join('')
+}
+
+/** Euclid: draw k pulses over n steps and hear them as a one-bar hat pattern. */
+function renderEuclid() {
+  const pattern = euclidean(Number($('eu-steps').value), Number($('eu-pulses').value))
+  state.euclid = pattern
+  $('eu-grid').innerHTML = pattern.map((on) => `<div class="step ${on ? 'on' : ''}"></div>`).join('')
+  $('eu-even').textContent = `evenness ${Math.round(evenness(pattern) * 100)}% · ${patternString(pattern)}`
+}
+
+function renderEuclidFrom(pattern) {
+  $('eu-grid').innerHTML = pattern.map((on) => `<div class="step ${on ? 'on' : ''}"></div>`).join('')
+  $('eu-even').textContent = `evenness ${Math.round(evenness(pattern) * 100)}% · ${patternString(pattern)}`
+}
+
+function playEuclid() {
+  const pattern = state.euclid ?? euclidean(Number($('eu-steps').value), Number($('eu-pulses').value))
+  const context = actx()
+  const sixteenth = beatSeconds(state.bpm, state.signature) / 4
+  const at = context.currentTime + 0.1
+  const drumGain = effectiveGain(state.tracks.find((t) => t.id === 'drums'))
+  pattern.forEach((on, index) => {
+    if (!on) return
+    drumHit(context, index === 0 ? 'kick' : 'hat', at + index * sixteenth, 0.6 * drumGain)
+  })
 }
 
 function startTour() {
