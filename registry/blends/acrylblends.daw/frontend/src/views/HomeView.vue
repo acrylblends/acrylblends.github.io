@@ -51,6 +51,13 @@ const composer = ref<InstanceType<typeof IdeaComposer> | null>(null)
 const opening = ref<string | null>(null)
 const templateError = ref('')
 const tourOpen = ref(false)
+/** The tour's video (the docs' demo.mp4, wherever the app is mounted) and the way from the tour into a project. */
+const tourVideo = computed(() => new URL('docs/demo.mp4', document.baseURI).toString())
+async function openTourTemplate(): Promise<void> {
+  tourOpen.value = false
+  const first = TEMPLATES[0]
+  if (first) await openTemplate(first)
+}
 
 // ---- first run: three steps, shown once, gone on the first template or "got it" ----
 const ONBOARD_KEY = 'acryldaw-onboarded'
@@ -393,4 +400,32 @@ const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visi
       </section>
     </div>
   </div>
+
+  <!-- "Show me": the 23-second tour, in place, and the way from it into a project of one's own -->
+  <Teleport to="body">
+    <div
+      v-if="tourOpen"
+      class="fixed inset-0 z-[80] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+      role="dialog" aria-modal="true" :aria-label="t('home.tourTitle')"
+      @click.self="tourOpen = false"
+    >
+      <div class="flex w-[min(94vw,64rem)] flex-col overflow-hidden rounded-xl border border-border bg-panel shadow-2xl">
+        <div class="flex items-center justify-between gap-2 border-b border-border px-4 py-2.5">
+          <strong class="text-sm font-semibold text-text">{{ t('home.tourTitle') }}</strong>
+          <button type="button" class="rounded px-1.5 text-sm text-text-dim hover:text-text" :aria-label="t('common.close')" @click="tourOpen = false">✕</button>
+        </div>
+        <video
+          class="block aspect-video w-full bg-black" :src="tourVideo" controls autoplay playsinline
+          :aria-label="t('home.tourTitle')"
+        ></video>
+        <div class="flex flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-2.5">
+          <span class="text-xs text-text-dim">{{ t('home.tourHint') }}</span>
+          <div class="flex items-center gap-2">
+            <a :href="tourVideo" target="_blank" rel="noopener" class="rounded-lg border border-border px-2.5 py-1.5 text-xs text-text-dim hover:text-text">{{ t('home.tourDocs') }}</a>
+            <button type="button" class="accent-gradient rounded-lg px-3 py-1.5 text-xs font-medium text-white" @click="openTourTemplate">{{ t('home.tourOpenTemplate') }}</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </Teleport>
 </template>

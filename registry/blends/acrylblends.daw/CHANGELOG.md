@@ -4,6 +4,7 @@ Every step ships on its own: a version, a tag, a registry entry, a line here. Fe
 
 ## 0.9.x — the harmony engine and the library safety net
 
+- **0.12.7** — The Show me buttons work again: the tour plays in a dialog (the app's own demo.mp4, resolved under the mount — 22.9 s video verified loading), and offers 'Open the Lo-fi template and try it' or the docs. The dead tourOpen ref had no dialog since the home refactor. Verified in the browser: dialog, video loaded, navigation to the editor. Also: 1280×720 and 720×450 (200% of 1440) overflow audit found no horizontal scroll on home, Create, library, editor, models.
 - **0.12.6** — Closure pass: specs/OPEN.md lists every open item with its reason; ROADMAP and the docs Milestones table refreshed for 0.12; checks green (52 tests, tsc, `npm run dev -- --check`: every row active, 121 rows).
 - **0.12.5** — Prompt history: a prompts table and /api/prompts; the four engines record their prompt on submit (ACE-Step prompt/query, Stable Audio prompt, ACE Music caption, YuE2 style); Create's History dialog lists them newest first with text search, engine filter, Use (the engine's own form insert) and Copy. Verified with seeded prompts: filter, search and Use. Backend needs no engine.
 - **0.12.4** — Screenshots refreshed to the current UI: home, editor (new toolbar, export scope, Notes/Score), mixer (Sends, This section), library (used-by, folders), models (Theme), create, sections. Docs, gallery and the registry entry carry the new images.
