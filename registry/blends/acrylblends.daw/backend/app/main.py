@@ -10,6 +10,7 @@ from .api.routes_lora_dataset import router as lora_dataset_router
 from .api.routes_assistant import router as assistant_router
 from .api.routes_collections import router as collections_router
 from .api.routes_folders import router as folders_router
+from .api.routes_prompts import router as prompts_router
 from .api.routes_covers import router as covers_router
 from .api.routes_engines import router as engines_router
 from .api.routes_jobs import router as jobs_router
@@ -75,6 +76,7 @@ app.include_router(jobs_router)
 app.include_router(covers_router)
 app.include_router(collections_router)
 app.include_router(folders_router)
+app.include_router(prompts_router)
 app.include_router(tags_router)
 app.include_router(stems_router)
 app.include_router(midi_router)

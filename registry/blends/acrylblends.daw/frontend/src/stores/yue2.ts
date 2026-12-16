@@ -1,4 +1,5 @@
 import { acceptHMRUpdate, defineStore } from 'pinia'
+import { recordPrompt } from '../api/prompts'
 import { toRaw } from 'vue'
 import { useOrchestratorStore } from './orchestrator'
 import * as api from '../api/yue2'
@@ -283,6 +284,7 @@ export const useYue2Store = defineStore('yue2', {
        *  so its row can say by which notes it was sung. Only when notes go with the request. */
       notesFrom?: NotesFrom | null
     }) {
+      void recordPrompt('yue2', String(params.style || ''))
       const batch: JobBatchEntry[] = []
       const makeCover = useCoversStore().wantsCover
       const cont = params.continueFrom != null ? { continue_from: params.continueFrom, continue_seconds: params.continueSeconds ?? 60 } : {}

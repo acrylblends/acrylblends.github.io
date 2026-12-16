@@ -1,4 +1,5 @@
 import { acceptHMRUpdate, defineStore } from 'pinia'
+import { recordPrompt } from '../api/prompts'
 import { toRaw } from 'vue'
 import * as tracksApi from '../api/tracks'
 import type { SavedTrack } from '../api/tracks'
@@ -352,6 +353,7 @@ export const useAceMusicStore = defineStore('aceMusic', {
       this._rebuild()
     },
     async generate(p: AmGenerateParams) {
+      void recordPrompt('ace_music', String(p.caption || ''))
       const request: Record<string, unknown> = { caption: p.caption, lyrics: p.lyrics }
       if (p.duration != null) request.duration = p.duration
       if (p.seed != null) request.seed = p.seed

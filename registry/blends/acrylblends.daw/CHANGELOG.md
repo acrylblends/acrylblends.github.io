@@ -4,6 +4,7 @@ Every step ships on its own: a version, a tag, a registry entry, a line here. Fe
 
 ## 0.9.x — the harmony engine and the library safety net
 
+- **0.12.5** — Prompt history: a prompts table and /api/prompts; the four engines record their prompt on submit (ACE-Step prompt/query, Stable Audio prompt, ACE Music caption, YuE2 style); Create's History dialog lists them newest first with text search, engine filter, Use (the engine's own form insert) and Copy. Verified with seeded prompts: filter, search and Use. Backend needs no engine.
 - **0.12.4** — Screenshots refreshed to the current UI: home, editor (new toolbar, export scope, Notes/Score), mixer (Sends, This section), library (used-by, folders), models (Theme), create, sections. Docs, gallery and the registry entry carry the new images.
 - **0.12.3** — Edit in the staff: the editor's Score button opens the selected MIDI clip in the full score editor (the ABC model of Create's notes) via a pure bridge (clip notes ↔ score ticks, 3 tests); Apply writes the notes back into the clip. Verified in the browser: the Chords clip opened with its 32 notes in the Instrument voice and Apply closed cleanly. 52 tests.
 - **0.12.2** — New tour video (23 s, with the music): home and first-run card, the Lo-fi template playing, its piano roll, the Theory panel, the Automation strips; the export scope is visible in the toolbar. Docs hero, README and the release asset use the new cut.

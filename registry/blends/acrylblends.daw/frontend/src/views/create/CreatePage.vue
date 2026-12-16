@@ -20,6 +20,11 @@ import AceStepPage from '../ace-step/AceStepPage.vue'
 import StableAudioPage from '../stable-audio/StableAudioPage.vue'
 import AceMusicPage from '../ace-music/AceMusicPage.vue'
 import SessionPanel from './SessionPanel.vue'
+import PromptHistory from './PromptHistory.vue'
+import { useAceStepStore } from '../../stores/aceStep'
+import { useStableAudioStore } from '../../stores/stableAudio'
+import { useAceMusicStore } from '../../stores/aceMusic'
+import { useYue2Store } from '../../stores/yue2'
 import MicIcon from '../../components/shared/icons/MicIcon.vue'
 import WaveIcon from '../../components/shared/icons/WaveIcon.vue'
 import PulseIcon from '../../components/shared/icons/PulseIcon.vue'
@@ -48,6 +53,17 @@ const route = useRoute()
 const router = useRouter()
 /** The player bar takes the bottom of the window while a track is loaded: the form's column ends above it. */
 const player = usePlayerStore()
+// ---- prompt history: a dialog over the session, and "Use" puts a prompt back into its engine's form ----
+const historyOpen = ref(false)
+function useHistoryPrompt(engineName: string, prompt: string): void {
+  historyOpen.value = false
+  if (engineName === 'ace_step') useAceStepStore().requestInsertParams({ prompt }, { flash: true })
+  else if (engineName === 'stable_audio') useStableAudioStore().requestInsertParams({ prompt }, { flash: true })
+  else if (engineName === 'ace_music') useAceMusicStore().requestInsert({ caption: prompt }, { flash: true })
+  else if (engineName === 'yue2') useYue2Store().requestInsertParams({ style: prompt }, { flash: true })
+  else return
+  void router.push({ name: 'create', query: { ...route.query, engine: engineName, view: undefined } })
+}
 const orchestrator = useOrchestratorStore()
 const features = useFeaturesStore()
 const { loadAll, takes } = useTakes()
@@ -430,7 +446,8 @@ watch([takes, loaded], ([list, ready]) => {
     <SessionPanel
       v-show="!loraMode && !notesOpen" id="create-session"
       class="mt-3 scroll-mt-[calc(var(--header-h,4rem)+0.75rem)] lg:mt-0"
-      :loaded="loaded" @reuse="onReuse" @count="sessionCount = $event"
+      :loaded="loaded" :history-in="true" @reuse="onReuse" @count="sessionCount = $event" @history="historyOpen = true"
     />
+    <PromptHistory :open="historyOpen" @close="historyOpen = false" @use="useHistoryPrompt" />
   </div>
 </template>

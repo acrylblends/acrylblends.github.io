@@ -1,4 +1,5 @@
 import { acceptHMRUpdate, defineStore } from 'pinia'
+import { recordPrompt } from '../api/prompts'
 import * as api from '../api/stableAudio'
 import type { Sa3Model, Sa3ModelId } from '../api/stableAudio'
 import * as tracksApi from '../api/tracks'
@@ -240,6 +241,8 @@ export const useStableAudioStore = defineStore('stableAudio', {
     },
     /** Queues the variants on the backend as one job; the backend starts Stable Audio and saves each variant. */
     async generate(p: Sa3GenerateParams) {
+      const asked = Array.isArray(p.prompt) ? p.prompt.join(' / ') : String(p.prompt || '')
+      void recordPrompt('stable_audio', asked)
       const ref = p.reference ?? null
       // The reference decides the task and the length: a cover keeps the source length, a repaint too,
       // a continuation is the source plus the extension (the mask covers the part past the source).

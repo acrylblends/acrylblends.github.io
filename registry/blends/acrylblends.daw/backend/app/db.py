@@ -116,6 +116,8 @@ def get_db() -> sqlite3.Connection:
         )
         _db.commit()
         _db.execute("CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+        # Prompt history: what was asked of each engine, one row per engine+prompt with the last time it was used.
+        _db.execute("CREATE TABLE IF NOT EXISTS prompts (id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL, engine TEXT NOT NULL, prompt TEXT NOT NULL, UNIQUE(engine, prompt))")
         # Folders: one level, a library tree beside the collections. A track is in at most one folder (NULL = none).
         _db.execute("CREATE TABLE IF NOT EXISTS folders (id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL, name TEXT NOT NULL)")
         if "folder_id" not in cols:
@@ -382,6 +384,33 @@ def set_track_folder(track_id: int, folder_id: Optional[int]) -> bool:
     db.execute("UPDATE tracks SET folder_id = ? WHERE id = ?", (folder_id, track_id))
     db.commit()
     return True
+
+
+@_locked
+def record_prompt(engine: str, prompt: str) -> Optional[dict]:
+    """Remembers a prompt for an engine; using the same text again only moves it to the top."""
+    text = " ".join((prompt or "").split())[:4000]
+    name = (engine or "").strip()[:40]
+    if not text or not name:
+        return None
+    db = get_db()
+    db.execute(
+        "INSERT INTO prompts (created_at, engine, prompt) VALUES (?, ?, ?) "
+        "ON CONFLICT(engine, prompt) DO UPDATE SET created_at = excluded.created_at",
+        (_now(), name, text),
+    )
+    db.commit()
+    row = db.execute("SELECT id, created_at, engine, prompt FROM prompts WHERE engine = ? AND prompt = ?", (name, text)).fetchone()
+    return {"id": row["id"], "created_at": row["created_at"], "engine": row["engine"], "prompt": row["prompt"]} if row else None
+
+
+@_locked
+def list_prompts(limit: int = 200) -> list[dict]:
+    db = get_db()
+    return [
+        {"id": r["id"], "created_at": r["created_at"], "engine": r["engine"], "prompt": r["prompt"]}
+        for r in db.execute("SELECT id, created_at, engine, prompt FROM prompts ORDER BY created_at DESC LIMIT ?", (max(1, min(2000, limit)),)).fetchall()
+    ]
 
 
 @_locked

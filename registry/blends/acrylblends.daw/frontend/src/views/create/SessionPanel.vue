@@ -18,8 +18,8 @@ import type { CompareTake } from '../../composables/useTakeCompare'
  * take (an older take of one says its own day on its row). The list comes a page of songs at a time; a song with
  * many takes shows its newest few and a row that opens the rest.
  */
-const props = defineProps<{ loaded: boolean }>()
-const emit = defineEmits<{ reuse: [take: Take]; count: [n: number] }>()
+const props = defineProps<{ loaded: boolean; historyIn?: boolean }>()
+const emit = defineEmits<{ reuse: [take: Take]; count: [n: number]; history: [] }>()
 const { t } = useI18n()
 const { songs, takes, loadAll } = useTakes()
 
@@ -148,6 +148,11 @@ function openCompare(songKey: string): void {
   <section class="@container min-w-0 space-y-3" :aria-label="t('create.session')">
     <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
       <h2 class="text-lg font-semibold text-text">{{ t('create.session') }}</h2>
+      <button
+        v-if="props.historyIn" type="button"
+        class="rounded-lg border border-border px-2.5 py-1.5 text-xs text-text-dim hover:border-accent1/50 hover:text-text"
+        @click="emit('history')"
+      >{{ t('create.promptHistory') }}</button>
       <!-- one Tab stop, arrows choose (v-roving); each hint is the radio's description, not only a hover title -->
       <div v-roving class="ms-auto inline-flex overflow-hidden rounded-lg border border-border text-xs" role="radiogroup" :aria-label="t('create.period')">
         <button

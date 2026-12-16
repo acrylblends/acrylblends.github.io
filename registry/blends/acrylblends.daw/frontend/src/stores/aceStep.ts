@@ -1,4 +1,5 @@
 import { acceptHMRUpdate, defineStore } from 'pinia'
+import { recordPrompt } from '../api/prompts'
 import { useOrchestratorStore } from './orchestrator'
 import * as api from '../api/aceStep'
 import type { GenerateMusicRequest } from '../api/aceStep'
@@ -196,6 +197,7 @@ export const useAceStepStore = defineStore('aceStep', {
      * it (null takes it off; left out, the engine keeps what it has) and saves each take into the library.
      */
     async submit(req: GenerateMusicRequest, refAudioFile: File | null, title: string, lora?: JobLora | null): Promise<void> {
+      void recordPrompt('ace_step', String(req.prompt || (req as { sample_query?: string }).sample_query || ''))
       const save = {
         title,
         lyrics: req.lyrics || '',

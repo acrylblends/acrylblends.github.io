@@ -10,6 +10,10 @@
       "caption": "The studio on a real project: a pad and a drum loop on two lanes, the transport, the tempo, the loop and the mixer a key away"
     },
     {
+      "file": "prompt-history.png",
+      "caption": "Prompt history: every prompt by engine, searchable, with Use and Copy"
+    },
+    {
       "file": "templates.png",
       "caption": "Your templates: projects saved from the editor appear beside the built-in templates"
     },
