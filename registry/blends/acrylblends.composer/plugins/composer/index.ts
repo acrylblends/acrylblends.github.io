@@ -316,6 +316,7 @@ function shell(base: string): string {
           <button id="chart-play" type="button">Play the song</button>
           <button id="chart-reharm" type="button">Reharmonize</button>
           <button id="chart-analyze" type="button">Analyze</button>
+          <button id="chart-roadmap-go" type="button">Roadmap</button>
           <span id="chart-count" class="muted small"></span>
         </div>
         <div id="chart-roadmap" class="roadmap"></div>
@@ -323,6 +324,8 @@ function shell(base: string): string {
         <div id="chart-reharmony" class="results"><p class="muted small">Read a chart, then press Reharmonize.</p></div>
         <h3>Analysis</h3>
         <div id="chart-analysis" class="results"><p class="muted small">Every symbol: notes, family, complexity, numeral in the key.</p></div>
+        <h3>Roadmap</h3>
+        <div id="chart-roadmap-view" class="results"><p class="muted small">Key areas over time, the pivots between them, the numerals in each key, the named progressions.</p></div>
       </section>
     </section>
 
@@ -419,7 +422,7 @@ export function apply(ctx: Context): void {
     })
     .get(`${PAGE}/:file`, async (c) => {
       const file = c.req.param('file') ?? ''
-      const allowed = new Set(['app.js', 'app.css', 'roll.js', 'moods.js', 'arrange.js', 'patterns.js', 'hooks.js', 'piano.js', 'session.js', 'voicings.js', 'reharmonize.js', 'harmonize.js', 'tour.js', 'tracks.js', 'instruments.js', 'walking.js', 'rhythm.js', 'explorer.js'])
+      const allowed = new Set(['app.js', 'app.css', 'roll.js', 'moods.js', 'arrange.js', 'patterns.js', 'hooks.js', 'piano.js', 'session.js', 'voicings.js', 'reharmonize.js', 'harmonize.js', 'tour.js', 'tracks.js', 'instruments.js', 'walking.js', 'rhythm.js', 'explorer.js', 'roadmap.js'])
       if (!allowed.has(file)) return c.json({ error: 'no such file' }, 404)
       const type = file.endsWith('.css') ? 'text/css' : 'text/javascript'
       return c.body(await asset(file), 200, { 'content-type': `${type}; charset=utf-8`, 'cache-control': 'no-store' })
