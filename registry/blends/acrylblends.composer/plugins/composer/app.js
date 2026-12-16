@@ -1083,6 +1083,11 @@ function wire() {
     startBacking(true)
   })
 
+  $('chart-analyze').addEventListener('click', async () => {
+    if (state.chart === undefined || state.chart === null || state.chart.sections.length === 0) await readChart()
+    analyzeChart()
+  })
+
   $('chart-reharm').addEventListener('click', async () => {
     if (state.chart === undefined || state.chart === null || state.chart.sections.length === 0) await readChart()
     reharmonizeChart()
@@ -1454,6 +1459,32 @@ function renderRoadmap() {
             (bar, index) => `<button type="button" class="bar-edit" data-bar="${index}" data-section="${section.label}" title="edit this bar">${bar.ending ? `<span class="badge">${bar.ending}</span>` : ''}${bar.text}</button>`,
           )
           .join('')}</div>
+      </div>`,
+    )
+    .join('')
+}
+
+/** Every distinct symbol in the chart, analysed in the current key. */
+async function analyzeChart() {
+  const chart = state.chart
+  const host = $('chart-analysis')
+  if (!chart || !host) return
+  const symbols = []
+  for (const section of chart.sections) for (const bar of section.bars) for (const chord of bar.chords) if (!symbols.includes(chord.symbol)) symbols.push(chord.symbol)
+  if (symbols.length === 0) {
+    host.innerHTML = '<p class="muted small">No chords to analyse.</p>'
+    return
+  }
+  const query = `root=${state.root}&mode=${state.mode === 'minor' ? 'minor' : 'major'}`
+  const answers = await Promise.all(symbols.map((symbol) => getJSON(`${BASE}/harmony/analyze?symbol=${encodeURIComponent(symbol)}&${query}`).catch(() => null)))
+  host.innerHTML = answers
+    .filter(Boolean)
+    .map(
+      (row) => `<div class="hit">
+        <button type="button" class="play" data-notes="${row.numbers.map((n) => midiOf(n) + state.transpose).join(',')}">▶</button>
+        <strong class="grow mono">${row.symbol}</strong>
+        <span class="mono muted">${row.numbers.join(' ')}</span>
+        <span class="muted small">${row.family} · ${row.complexity} notes · <strong>${row.roman}</strong>${row.inKey ? '' : ' · outside the key'}</span>
       </div>`,
     )
     .join('')
