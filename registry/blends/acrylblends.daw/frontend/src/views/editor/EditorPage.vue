@@ -16,6 +16,7 @@ import { exportForDaw } from '../../utils/dawExport'
 import { parseMidiBytes } from '../../audio/miniMidiPlayer'
 import { normalizeToLufs } from '../../utils/loudness'
 import { makeZip } from '../../utils/zip'
+import { projectToMidi } from '../../utils/projectMidi'
 import { timeStretchBuffer } from '../../audio/timeStretchEngine'
 import { TRACK_COLORS } from '../../utils/trackColors'
 import { detectBpm } from '../../audio/bpmDetector'
@@ -64,7 +65,7 @@ const { t } = useI18n()
 const buffers = ref<Map<string, AudioBuffer>>(new Map())
 const loadingAudio = ref(true)
 const pickerOpenForNewLane = ref(false)
-const exportFormat = ref<'wav' | 'mp3' | 'stems' | 'dawproject' | 'sections'>('wav')
+const exportFormat = ref<'wav' | 'mp3' | 'midi' | 'stems' | 'dawproject' | 'sections'>('wav')
 /** Loudness target for a mix export: off, streaming (-14), or club (-9). */
 const exportLoudness = ref<'off' | 'streaming' | 'club'>('off')
 /** Stem export progress ("3/7"), shown on the export button. */
@@ -904,6 +905,14 @@ async function doExport(): Promise<void> {
       && stretchFactor(c, bpm) !== 1 && !buffers.value.has(warpKey(c, bpm)))
     if (unstretched) throw new Error(t('editor.exportStretchFailed'))
     const fmt = exportFormat.value
+    if (fmt === 'midi') {
+      // The notes only: a Standard MIDI File of every MIDI lane, with the project's tempo.
+      const bytes = projectToMidi(store.project)
+      downloadBlob(new Blob([bytes], { type: 'audio/midi' }), `${store.projectName || 'project'}.mid`)
+      exportedKind.value = 'daw'
+      exportedOk.value = true
+      return
+    }
     if (fmt === 'stems' || fmt === 'dawproject') {
       const out = await exportForDaw(fmt, store.project, buffers.value, engine.render, store.projectName,
         (bpm, files) => t('editor.dawReadme', { name: store.projectName, bpm, files: files.join('\n') }),
@@ -1513,6 +1522,7 @@ onBeforeRouteLeave((_to, _from, next) => {
         </select>
         <select v-model="exportFormat" class="min-w-0 max-w-[14rem] rounded-lg border border-border bg-panel-2 px-2 py-1 text-xs text-text">
           <option value="wav">WAV</option>
+          <option value="midi">MIDI (notes)</option>
           <option value="mp3">MP3</option>
           <option value="stems">{{ t('editor.exportStems') }}</option>
           <option value="dawproject">{{ t('editor.exportDawproject') }}</option>

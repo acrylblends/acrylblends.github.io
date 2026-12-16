@@ -1,0 +1,96 @@
+/**
+ * A timeline project as a Standard MIDI File (format 1, 480 PPQ): a tempo track, then one track per lane that holds
+ * MIDI notes. Audio clips are left out — there is no audio in a MIDI file — so the result is the arrangement's notes:
+ * what a DAW or a notation app can open.
+ */
+interface Note { note: number; startSec: number; durationSec: number; velocity?: number }
+interface Clip { type?: string; timelineStart?: number; trimStart?: number; notes?: Note[] }
+interface Lane { name?: string; clips?: Clip[]; instrument?: string }
+interface Project { bpm?: number; lanes?: Lane[] }
+
+const PPQ = 480
+const INSTRUMENT_PROGRAM: Record<string, number> = { piano: 0, triangle: 0, sine: 73, square: 80, sawtooth: 81 }
+
+function vlq(value: number): number[] {
+  const out = [value & 0x7f]
+  let v = value >>> 7
+  while (v > 0) {
+    out.unshift((v & 0x7f) | 0x80)
+    v >>>= 7
+  }
+  return out
+}
+
+interface Event { tick: number; order: number; bytes: number[] }
+
+function buildTrack(events: Event[]): Uint8Array {
+  events.sort((a, b) => a.tick - b.tick || a.order - b.order)
+  const out: number[] = []
+  let last = 0
+  for (const event of events) {
+    out.push(...vlq(Math.max(0, event.tick - last)))
+    out.push(...event.bytes)
+    last = event.tick
+  }
+  out.push(0, 0xff, 0x2f, 0x00)
+  return new Uint8Array(out)
+}
+
+function chunk(tag: string, data: Uint8Array): Uint8Array {
+  const out = new Uint8Array(8 + data.length)
+  out.set(new TextEncoder().encode(tag), 0)
+  const view = new DataView(out.buffer)
+  view.setUint32(4, data.length)
+  out.set(data, 8)
+  return out
+}
+
+/** The project's MIDI notes as a .mid file. */
+export function projectToMidi(project: Project): Uint8Array<ArrayBuffer> {
+  const bpm = typeof project.bpm === 'number' && project.bpm > 0 ? project.bpm : 120
+  const ticksPerSecond = (PPQ * bpm) / 60
+  const toTick = (sec: number): number => Math.max(0, Math.round(sec * ticksPerSecond))
+
+  // Conductor track: tempo (120 as the default fallback, then the real one), then the time signature 4/4.
+  const tempo = Math.round(60_000_000 / bpm)
+  const conductor = buildTrack([
+    { tick: 0, order: 0, bytes: [0xff, 0x51, 0x03, (tempo >> 16) & 0xff, (tempo >> 8) & 0xff, tempo & 0xff] },
+    { tick: 0, order: 1, bytes: [0xff, 0x58, 0x04, 0x04, 0x02, 0x18, 0x08] },
+  ])
+
+  const tracks: Uint8Array[] = [conductor]
+  for (const lane of project.lanes ?? []) {
+    const events: Event[] = []
+    for (const clip of lane.clips ?? []) {
+      if (clip.type !== 'midi' || !Array.isArray(clip.notes)) continue
+      const baseSec = Number(clip.timelineStart ?? 0) - Number(clip.trimStart ?? 0)
+      for (const note of clip.notes) {
+        const pitch = Math.max(0, Math.min(127, Math.round(note.note)))
+        const start = toTick(baseSec + Number(note.startSec ?? 0))
+        const end = Math.max(start + 1, toTick(baseSec + Number(note.startSec ?? 0) + Number(note.durationSec ?? 0.1)))
+        const velocity = Math.max(1, Math.min(127, Math.round((note.velocity ?? 80) * (note.velocity && note.velocity > 1 ? 1 : 127))))
+        events.push({ tick: start, order: 1, bytes: [0x90, pitch, velocity] })
+        events.push({ tick: end, order: 0, bytes: [0x80, pitch, 0] })
+      }
+    }
+    if (events.length === 0) continue
+    const program = INSTRUMENT_PROGRAM[lane.instrument ?? 'triangle'] ?? 0
+    events.push({ tick: 0, order: -1, bytes: [0xc0, program] })
+    const name = new TextEncoder().encode(String(lane.name ?? 'Lane'))
+    const meta: number[] = [0xff, 0x03, ...vlq(name.length), ...name]
+    events.push({ tick: 0, order: -2, bytes: meta })
+    tracks.push(buildTrack(events))
+  }
+
+  const header = new Uint8Array(6)
+  const view = new DataView(header.buffer)
+  view.setUint16(0, 1) // format 1
+  view.setUint16(2, tracks.length)
+  view.setUint16(4, PPQ)
+  const parts = [chunk('MThd', header), ...tracks.map((t) => chunk('MTrk', t))]
+  const total = parts.reduce((n, p) => n + p.length, 0)
+  const out = new Uint8Array(total)
+  let at = 0
+  for (const part of parts) { out.set(part, at); at += part.length }
+  return out as Uint8Array<ArrayBuffer>
+}
