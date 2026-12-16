@@ -8,7 +8,12 @@
  *
  * Everything is in numbers, like the rest of the studio: 1 = C … 12 = B, sharps only. A degree is a step of the
  * scale (1 is the tonic), and a chord is written by its degrees, so `i–VI–III–VII` is `[1, 6, 3, 7]`.
+ *
+ * The scales and the chord symbols come from the harmony engine (`plugins/harmony/engine.ts`), the same one the
+ * Theory drawer and `daw_harmony` use, so a sketch can be written in any scale the engine knows and its bars can be
+ * named (Dm7, A#maj7). The hand-rolled major/minor tables below stay for the two common cases and the older tests.
  */
+import { chordsOf, scaleById, scaleNumbers, type DiatonicChord } from '../harmony/engine.ts'
 
 export interface SketchInput {
   /** What the sketch is for, in words: “dark 8-bar intro”, “bright chorus at 128”. */
@@ -19,6 +24,8 @@ export interface SketchInput {
   readonly bpm?: number
   /** How many bars, 4 to 32. Default 8. */
   readonly bars?: number
+  /** A scale id from the harmony engine (`major:1` is Dorian, `major:4` Mixolydian). Defaults to the mode's scale. */
+  readonly scale?: string
 }
 
 /** A note on a MIDI clip, in the shape the editor's player expects. */
@@ -48,6 +55,10 @@ export interface Sketch {
   readonly progression: readonly number[]
   /** `i–VI–III–VII`, as a person would say it. */
   readonly progressionLabel: string
+  /** The engine's name of the scale the sketch is in. */
+  readonly scale: { id: string; name: string }
+  /** The chord symbol of each bar, from the harmony engine: `Dm7`, `A#maj7`, … */
+  readonly chordNames: readonly string[]
   readonly lanes: readonly SketchLane[]
   readonly seconds: number
   /** The timeline project, ready for `POST /api/projects`. */
@@ -80,6 +91,20 @@ const MOODS: readonly { match: RegExp; mode: 'major' | 'minor'; bpm: number }[] 
 ]
 
 const clamp = (value: number, low: number, high: number): number => Math.min(high, Math.max(low, value))
+
+/** A chord on a degree of any scale the harmony engine knows, as MIDI notes around the given octave. */
+export function chordNotesInScale(scaleId: string, root: number, degree: number, octave = 4, seventh = true): number[] {
+  const engineScale = scaleById(scaleId)
+  if (!engineScale || engineScale.intervals.length !== 7) return chordNotes(root, 'major', degree, octave, seventh)
+  const numbers = scaleNumbers(root, scaleId) // pitch-class numbers 1..12, tonic first
+  const ext = [...numbers, ...numbers.map((n) => n + 12)]
+  const steps = seventh ? [0, 2, 4, 6] : [0, 2, 4]
+  return steps.map((step) => {
+    const index = degree - 1 + step
+    // 60 is C4: MIDI = 12 * (octave + 1) + the pitch class; `ext` already adds the octave for a wrapped step.
+    return 12 * (octave + 1) + (ext[index]! - 1)
+  })
+}
 
 /** The chord on a degree, as MIDI notes around the fourth octave: a triad plus the seventh when asked. */
 export function chordNotes(root: number, mode: 'major' | 'minor', degree: number, octave = 4, seventh = true): number[] {
@@ -137,26 +162,34 @@ export function sketch(input: SketchInput = {}): Sketch {
   const degrees = PROGRESSIONS[mode]
   // One chord per bar, the progression cycling; the last chord is the tonic, so the loop has a home.
   const perBar = Array.from({ length: bars }, (_, bar) => degrees[bar % degrees.length]!)
-  const label = progressionLabel(mode, degrees)
+  const defaultScaleId = mode === 'major' ? 'major:0' : 'major:5'
+  const engineScale = (input.scale ? scaleById(input.scale) : undefined) ?? scaleById(defaultScaleId)!
+  const scaleId = engineScale.intervals.length === 7 ? engineScale.id : defaultScaleId
+  const engineChords: DiatonicChord[] = chordsOf(root, scaleId, { sevenths: true })
+  const engineTriads: DiatonicChord[] = chordsOf(root, scaleId, { sevenths: false })
+  const label = scaleId === defaultScaleId
+    ? progressionLabel(mode, degrees)
+    : degrees.map((degree) => engineTriads[(degree - 1) % 7]?.roman ?? '?').join('–')
+  const chordNames = perBar.map((degree) => engineChords[(degree - 1) % 7]?.symbol ?? '?')
 
   const chords: SketchNote[] = []
   const bass: SketchNote[] = []
   const melody: SketchNote[] = []
   perBar.forEach((degree, bar) => {
     const start = bar * barSec
-    for (const note of chordNotes(root, mode, degree, 4)) {
+    for (const note of chordNotesInScale(scaleId, root, degree, 4)) {
       // A touch of space before the next bar: a pad, not a wall.
       chords.push({ note, startSec: start, durationSec: barSec * 0.94, velocity: 74, channel: 1 })
     }
     const pc = (root - 1) % 12
-    const scale = SCALES[mode]
+    const scale = scaleId === defaultScaleId ? SCALES[mode] : scaleNumbers(root, scaleId).map((n) => n - 1)
     // The chord's root two octaves below the pad: 36 is C2.
     const bassNote = 36 + ((pc + scale[(degree - 1) % 7]!) % 12)
     bass.push({ note: bassNote, startSec: start, durationSec: barSec * 0.75, velocity: 82, channel: 1 })
     bass.push({ note: bassNote, startSec: start + barSec * 0.75, durationSec: barSec * 0.2, velocity: 64, channel: 1 })
 
     // The melody: the chord's third and fifth, a step at a time, on the off-beats.
-    const tones = chordNotes(root, mode, degree, 5, false).slice(1)
+    const tones = chordNotesInScale(scaleId, root, degree, 5, false).slice(1)
     const shape = [tones[0]!, tones[1]!, tones[0]! + 2, tones[1]! - 1]
     shape.forEach((note, index) => {
       melody.push({
@@ -215,6 +248,8 @@ export function sketch(input: SketchInput = {}): Sketch {
     bars,
     progression: perBar,
     progressionLabel: label,
+    scale: { id: scaleId, name: engineScale.name },
+    chordNames,
     lanes,
     seconds,
     project,

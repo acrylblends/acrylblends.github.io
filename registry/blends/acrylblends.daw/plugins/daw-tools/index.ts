@@ -306,6 +306,7 @@ export function dawTools(ctx: Context): Array<ReturnType<typeof defineTool>> {
         mode: { type: 'string', enum: ['major', 'minor'], description: 'Optional; the brief decides, else minor.' },
         bpm: { type: 'integer', description: 'Tempo, 40 to 240; the brief decides, else 100 (minor) / 120 (major).' },
         bars: { type: 'integer', description: 'How many bars, 2 to 64 (default 8).' },
+        scale: { type: 'string', description: 'A scale id from the harmony engine, e.g. major:1 (Dorian) or major:4 (Mixolydian); defaults to the mode\'s scale (major:0 / major:5).' },
       },
       output,
       execute: (args, exec) => {
@@ -326,6 +327,8 @@ export function dawTools(ctx: Context): Array<ReturnType<typeof defineTool>> {
             bars: built.bars,
             seconds: built.seconds,
             progression: built.progressionLabel,
+            scale: built.scale,
+            chords: built.chordNames,
             lanes: built.lanes.map((lane) => ({ name: lane.name, instrument: lane.instrument, notes: lane.notes.length })),
             note: 'It is a saved project: daw_open_editor opens it, or ask the door to navigate to the path.',
           }

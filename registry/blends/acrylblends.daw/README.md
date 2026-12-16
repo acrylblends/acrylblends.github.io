@@ -80,7 +80,7 @@ What the chat gets is the studio:
 
 The home page opens on three templates — Lo-fi, Cinematic, Club — that are ordinary projects with their notes written, so the first thing a person can do works with nothing installed.
 
-`daw_sketch` is the writing one: “dark 8-bar intro, night train” becomes A minor at 84 BPM, `i–VI–III–VII`, three MIDI lanes — a chord pad, a bass and a melody — in a saved project the editor opens and plays. It needs no engine and no model, so it works before anything is downloaded.
+`daw_sketch` is the writing one: “dark 8-bar intro, night train” becomes A minor at 84 BPM, `i–VI–III–VII`, three MIDI lanes — a chord pad, a bass and a melody — in a saved project the editor opens and plays. It needs no engine and no model, so it works before anything is downloaded. It takes any scale from the harmony engine (`scale: "major:1"` is Dorian) and names the chord of every bar (`Dm7`, `Am7b5`, …).
 
 A new project the agent creates opens with two lanes, a master and a tempo, so it is a real arrangement and not a blank page.
 

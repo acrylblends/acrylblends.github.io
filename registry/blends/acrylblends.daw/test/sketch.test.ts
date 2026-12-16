@@ -1,7 +1,7 @@
 /** The sketch is pure: one sentence in, a timeline project out, with no engine and no model. */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { chordNotes, progressionLabel, readBrief, sketch } from '../plugins/daw-tools/sketch.ts'
+import { chordNotes, chordNotesInScale, progressionLabel, readBrief, sketch } from '../plugins/daw-tools/sketch.ts'
 
 test('a chord on a degree is the mode’s own thirds, stacked', () => {
   // C major on the tonic: C E G B
@@ -65,4 +65,17 @@ test('the numbers the caller gives win over the words', () => {
   assert.equal(built.bpm, 140)
   assert.equal(built.bars, 4)
   assert.equal(built.seconds, (60 / 140) * 4 * 4)
+})
+
+test('the harmony engine names the bars and knows more scales than major and minor', () => {
+  const minor = sketch({ brief: 'intro', root: 2, mode: 'minor', bars: 4 })
+  assert.deepEqual(minor.chordNames.slice(0, 4), ['C#m7', 'Amaj7', 'Emaj7', 'B7'])
+  assert.equal(minor.scale.id, 'major:5')
+  const dorian = sketch({ brief: 'dreamy', root: 2, scale: 'major:1', bars: 4 })
+  assert.equal(dorian.scale.name, 'Dorian')
+  assert.equal(dorian.chordNames[0], 'C#m7')
+  assert.equal(dorian.chordNames[1], 'A#m7b5')
+  // The same chord on the same degree, written through the engine, has the same notes either way.
+  assert.deepEqual(chordNotesInScale('major:5', 2, 1), chordNotes(2, 'minor', 1))
+  assert.deepEqual(chordNotesInScale('major:0', 1, 5, 4, false), chordNotes(1, 'major', 5, 4, false))
 })
