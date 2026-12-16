@@ -4,6 +4,7 @@ Every step ships on its own: a version, a tag, a registry entry, a line here. Fe
 
 ## 0.9.x — the harmony engine and the library safety net
 
+- **0.9.15** — Warp cache: stretched clip buffers are kept in IndexedDB keyed by source + original BPM + project BPM, so a reopened project warps instantly.
 - **0.9.14** — Editor diagnostics drawer: audio context state, sample rate and base latency, project counts (lanes, clips, MIDI notes, sections, duration) and the last render's time.
 - **0.9.13** — The frontend lockfile is tracked (CI's `npm ci` needs it); CI and Release build the interface before the tests.
 - **0.9.12** — CI and Release build the interface before running the tests (the studio tests read the build).

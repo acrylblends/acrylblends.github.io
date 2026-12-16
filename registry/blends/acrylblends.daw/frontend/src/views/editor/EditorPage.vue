@@ -18,6 +18,7 @@ import { normalizeToLufs } from '../../utils/loudness'
 import { makeZip } from '../../utils/zip'
 import { projectToMidi } from '../../utils/projectMidi'
 import { timeStretchBuffer } from '../../audio/timeStretchEngine'
+import { getCachedWarp, putCachedWarp } from '../../utils/warpCache'
 import { TRACK_COLORS } from '../../utils/trackColors'
 import { detectBpm } from '../../audio/bpmDetector'
 import * as tracksApi from '../../api/tracks'
@@ -1212,7 +1213,8 @@ const pendingStretches = new Map<string, { map: Map<string, AudioBuffer>; job: P
 
 function ensureStretched(clip: Clip): Promise<void> {
   const bpm = store.project.bpm || 120
-  if (!clip.sourceUrl || !clip.warpEnabled || !clip.originalBpm || clip.originalBpm === bpm) return Promise.resolve()
+  const originalBpm = clip.originalBpm
+  if (!clip.sourceUrl || !clip.warpEnabled || !originalBpm || originalBpm === bpm) return Promise.resolve()
   const key = warpKey(clip, bpm)
   if (buffers.value.has(key)) return Promise.resolve()
   const pending = pendingStretches.get(key)
@@ -1220,8 +1222,23 @@ function ensureStretched(clip: Clip): Promise<void> {
   const map = buffers.value
   const baseBuf = map.get(clip.sourceUrl)
   if (!baseBuf) return Promise.resolve()
-  const job = timeStretchBuffer(baseBuf, bpm / clip.originalBpm)
+  // A stretch kept from an earlier visit answers at once; the offline stretch is only for a miss.
+  const job = getCachedWarp(key, baseBuf.sampleRate)
+    .then((cached) => {
+      if (cached) {
+        if (map === buffers.value) {
+          map.set(key, cached)
+          if (store.playing) seek(store.playheadSec)
+        }
+        return null
+      }
+      return timeStretchBuffer(baseBuf, bpm / originalBpm).then((stretched) => {
+        void putCachedWarp(key, stretched)
+        return stretched
+      })
+    })
     .then((stretched) => {
+      if (!stretched) return
       // A project loaded in the meantime has its own map; leave it alone.
       if (map !== buffers.value) return
       map.set(key, stretched)
