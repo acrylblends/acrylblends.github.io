@@ -27,6 +27,7 @@ import { projectToMidi } from '../../utils/projectMidi'
 import { timeStretchBuffer } from '../../audio/timeStretchEngine'
 import { quantizeNotes } from '../../audio/quantize'
 import type { AutomationPoint } from '../../audio/automation'
+import { storedEditorMode, type EditorMode } from '../../utils/editorModes'
 import { getCachedWarp, putCachedWarp } from '../../utils/warpCache'
 import { TRACK_COLORS } from '../../utils/trackColors'
 import { detectBpm } from '../../audio/bpmDetector'
@@ -62,7 +63,6 @@ import CursorIcon from '../../components/shared/icons/CursorIcon.vue'
 import KnifeIcon from '../../components/shared/icons/KnifeIcon.vue'
 import EraserIcon from '../../components/shared/icons/EraserIcon.vue'
 import TrackHeightIcon from '../../components/shared/icons/TrackHeightIcon.vue'
-import MixerIcon from '../../components/shared/icons/MixerIcon.vue'
 import PlusIcon from '../../components/shared/icons/PlusIcon.vue'
 import RedoIcon from '../../components/shared/icons/RedoIcon.vue'
 import SaveIcon from '../../components/shared/icons/SaveIcon.vue'
@@ -121,24 +121,20 @@ const aiPanelMounted = ref(false)
 /** The samples panel likewise: its results keep arriving while it is hidden. */
 const showSfxPanel = ref(false)
 const sfxPanelMounted = ref(false)
-/** The mixer under the timeline folds away to give the tracks the height; remembered in this browser. */
-const MIXER_KEY = 'acryldaw_editor_mixer'
-function readMixerOpen(): boolean {
-  try {
-    // folded until opened once: the tracks get the height on a first visit
-    return localStorage.getItem(MIXER_KEY) === 'open'
-  } catch {
-    return false
-  }
+// Write / Mix is a mode: Write edits the lanes with the console folded away, Mix shows the console under them.
+const EDITOR_MODE_KEY = 'acryldaw_editor_mode'
+function readEditorMode(): EditorMode {
+  try { return storedEditorMode(localStorage.getItem(EDITOR_MODE_KEY)) } catch { return 'write' }
 }
-const mixerOpen = ref(readMixerOpen())
-watch(mixerOpen, (open) => {
-  try {
-    localStorage.setItem(MIXER_KEY, open ? 'open' : 'closed')
-  } catch {
-    // storage blocked: the choice just is not remembered
-  }
-})
+const editorMode = ref<EditorMode>(readEditorMode())
+const mixerOpen = ref(editorMode.value === 'mix')
+const moreOpen = ref(false)
+function setEditorMode(mode: EditorMode): void {
+  editorMode.value = mode
+  mixerOpen.value = mode === 'mix'
+  moreOpen.value = false
+  try { localStorage.setItem(EDITOR_MODE_KEY, mode) } catch { /* storage blocked: the mode is not remembered */ }
+}
 
 // ---- Splitting a lane into stems (Demucs) ----
 // A lane whose clips all play one whole library track can be split: Demucs runs for that track (or its stems
@@ -1894,6 +1890,11 @@ onBeforeRouteLeave((_to, _from, next) => {
     <template v-if="!store.loading && !loadingAudio">
       <!-- Playback toolbar -->
       <div class="flex flex-wrap items-center gap-3 rounded-lg border border-border/50 bg-panel/70 backdrop-blur-md p-2 shadow-sm shrink-0 z-30">
+        <!-- Write / Mix: one screen, one job (the console lives in Mix) -->
+        <div class="seg" role="radiogroup" :aria-label="t('editor.mode')">
+          <button type="button" role="radio" :aria-checked="editorMode === 'write'" :title="t('editor.modeWriteTitle')" @click="setEditorMode('write')">{{ t('editor.modeWrite') }}</button>
+          <button type="button" role="radio" :aria-checked="editorMode === 'mix'" :title="t('editor.modeMixTitle')" @click="setEditorMode('mix')">{{ t('editor.modeMix') }}</button>
+        </div>
         <button
           type="button"
           class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full accent-gradient text-white shadow-md shadow-accent1/30 transition-all duration-200 hover:scale-110 active:scale-95"
@@ -1909,6 +1910,7 @@ onBeforeRouteLeave((_to, _from, next) => {
           <span>{{ formatTime(store.playheadSec) }}</span>
           <span class="text-[11px] text-text-dim">/ {{ formatTime(store.totalDuration) }}</span>
         </span>
+        <template v-if="editorMode === 'write'">
         <label class="flex items-center gap-2 text-xs text-text-dim">
           {{ t('editor.zoom') }}
           <input
@@ -1919,7 +1921,7 @@ onBeforeRouteLeave((_to, _from, next) => {
             :value="store.project.pxPerSecond"
             @input="store.setZoom(Number(($event.target as HTMLInputElement).value))"
           />
-          <button type="button" class="flex items-center gap-1 px-1.5 py-0.5 rounded border border-border text-[11px] hover:bg-panel transition-colors active:scale-95" :title="t('editor.fitZoomTitle')" @click="fitZoom"><FitIcon class="h-3 w-3 shrink-0" />{{ t('editor.fitZoom') }}</button>
+          <button v-if="moreOpen" type="button" class="flex items-center gap-1 px-1.5 py-0.5 rounded border border-border text-[11px] hover:bg-panel transition-colors active:scale-95" :title="t('editor.fitZoomTitle')" @click="fitZoom"><FitIcon class="h-3 w-3 shrink-0" />{{ t('editor.fitZoom') }}</button>
         </label>
 
         <label class="flex items-center gap-2 text-xs text-text-dim border-l border-border/60 pl-3">
@@ -1934,7 +1936,7 @@ onBeforeRouteLeave((_to, _from, next) => {
           />
         </label>
         
-        <label class="flex items-center gap-1.5 text-xs text-text-dim" :title="t('editor.trackHeight')">
+        <label v-if="moreOpen" class="flex items-center gap-1.5 text-xs text-text-dim" :title="t('editor.trackHeight')">
           <TrackHeightIcon class="h-3.5 w-3.5 shrink-0" />
           <input
             type="range"
@@ -1962,7 +1964,7 @@ onBeforeRouteLeave((_to, _from, next) => {
             <component :is="x.icon" class="h-3.5 w-3.5 shrink-0" />
           </button>
         </div>
-        <div class="seg" role="group" :aria-label="t('editor.rulerTitle')">
+        <div v-if="moreOpen" class="seg" role="group" :aria-label="t('editor.rulerTitle')">
           <button type="button" class="tabular-nums" :title="t('editor.rulerTitle')" :aria-pressed="rulerMode === 'time'" @click="rulerMode !== 'time' && toggleRulerMode()">0:00</button>
           <button type="button" class="tabular-nums" :title="t('editor.rulerTitle')" :aria-pressed="rulerMode === 'bars'" @click="rulerMode !== 'bars' && toggleRulerMode()">1 | 2</button>
         </div>
@@ -1987,6 +1989,7 @@ onBeforeRouteLeave((_to, _from, next) => {
           {{ t('editor.loop') }}
         </button>
         <button
+          v-if="moreOpen"
           type="button"
           class="tg"
           :aria-pressed="!!store.project.rippleEdit"
@@ -1994,18 +1997,21 @@ onBeforeRouteLeave((_to, _from, next) => {
           @click="store.toggleRipple()"
         >{{ t('editor.ripple') }}</button>
         <button
+          v-if="moreOpen"
           type="button" class="tg" :aria-pressed="automationOpen" :title="t('editor.automationTitle')"
           @click="automationOpen = !automationOpen"
         >{{ t('editor.automation') }}</button>
         <button
+          v-if="moreOpen"
           type="button" class="tg" :aria-pressed="pianoRollOpen" :disabled="!selectedMidiClip" :title="t('editor.pianoRollTitle')"
           @click="togglePianoRoll"
         >{{ t('editor.notesButton') }}</button>
         <button
+          v-if="moreOpen"
           type="button" class="tg" :disabled="!selectedMidiClip" :title="t('editor.scoreTitle')"
           @click="openScore"
         >{{ t('editor.scoreButton') }}</button>
-        <div class="relative">
+        <div v-if="moreOpen" class="relative">
           <button
             type="button" class="tg" :disabled="!referenceClip" :aria-expanded="referenceMenuOpen" :title="t('editor.referenceTitle')"
             @click="referenceMenuOpen = !referenceMenuOpen"
@@ -2019,20 +2025,28 @@ onBeforeRouteLeave((_to, _from, next) => {
           </div>
         </div>
         <button
+          v-if="moreOpen"
           type="button"
           class="tg"
           :aria-pressed="libraryOpen"
           @click="toggleLibrary"
         >{{ t('editor.library') }}</button>
         <button
+          v-if="moreOpen"
           type="button"
           class="tg"
           :aria-pressed="theoryOpen"
           @click="toggleTheory"
         >{{ t('editor.theory') }}</button>
-        <button type="button" class="tg" :aria-pressed="diagOpen" @click="diagOpen = !diagOpen">{{ t('editor.diagnostics') }}</button>
+        <button v-if="moreOpen" type="button" class="tg" :aria-pressed="diagOpen" @click="diagOpen = !diagOpen">{{ t('editor.diagnostics') }}</button>
+        <!-- one More per area: everything that is not one of the seven controls at rest -->
+        <button
+          type="button" class="tg" :aria-expanded="moreOpen" :aria-pressed="moreOpen" :title="t('editor.moreTitle')"
+          @click="moreOpen = !moreOpen"
+        >{{ t('editor.more') }}</button>
 
-        <div class="ml-auto flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
+        </template>
+        <div v-if="moreOpen" class="ml-auto flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
           <!-- Stereo Master Meter -->
           <div class="flex flex-col gap-1.5 w-28" :title="t('editor.masterLevels')" role="group" :aria-label="t('editor.masterLevels')">
             <!-- Left Channel -->
@@ -2071,17 +2085,6 @@ onBeforeRouteLeave((_to, _from, next) => {
             </div>
           </div>
 
-          <button
-            type="button"
-            class="flex items-center gap-1.5 rounded border px-2 py-1 text-xs font-medium"
-            :class="mixerOpen ? 'border-accent1 text-accent1 bg-accent1/10' : 'border-border text-text-dim hover:bg-panel'"
-            :aria-pressed="mixerOpen"
-            :title="t('editor.mixerTitle')"
-            @click="mixerOpen = !mixerOpen"
-          >
-            <MixerIcon class="h-3.5 w-3.5 shrink-0" />
-            {{ t('editor.mixer') }}
-          </button>
           <button
             type="button"
             class="flex items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 py-1.5 text-xs font-medium transition-all duration-200 active:scale-95"

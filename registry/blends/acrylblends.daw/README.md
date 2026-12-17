@@ -57,6 +57,7 @@ A GPU is strongly recommended (CUDA or Apple Metal); the header shows what is fr
 
 ## The studio
 
+* **Write and Mix** — the editor's mode switch: Write keeps seven controls at rest (Play, zoom, tempo, tools, Magnet, Loop, More), Mix shows the console.
 * **Keyboard first** — a skip link to the studio, one focus ring for every control, Space / Q (quantize) / `?` shortcuts, reduced-motion honoured.
 * **Show me** — the tour plays in a dialog, with one click to open the Lo-fi template and try it.
 * **Reference from the timeline** — select a clip, press Reference, pick ACE-Step, Stable Audio or ACE Music: Create opens with the clip's audio as that form's reference.
