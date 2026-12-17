@@ -61,7 +61,7 @@ A GPU is strongly recommended (CUDA or Apple Metal); the header shows what is fr
 * **Keyboard first** — a skip link to the studio, one focus ring for every control, Space / Q (quantize) / `?` shortcuts, reduced-motion honoured.
 * **Languages and direction** — 18 languages, English by default; Arabic, Persian and Hebrew mirror the chrome while the timeline stays left-to-right.
 * **Show me** — the tour plays in a dialog, with one click to open the Lo-fi template and try it.
-* **Reference from the timeline** — select a clip, press Reference, pick ACE-Step, Stable Audio or ACE Music: Create opens with the clip's audio as that form's reference.
+* **Reference from the timeline** — select a clip or use the loop region, press Reference, pick ACE-Step, Stable Audio or ACE Music: Create opens with that audio as the form's reference.
 * **Request details** — the ⓘ on a take shows what its job was asked: engine, style, seed, length, lyrics and the stored request fields.
 * **Prompt history** — every prompt a generation used is remembered per engine; the Create page's History dialog searches, filters by engine, and puts one back into its form.
 * **Edit in the staff** — Score opens the selected MIDI clip in the full score editor (piano roll, staff, properties, ABC); Apply writes the notes back.

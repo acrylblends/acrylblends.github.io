@@ -637,6 +637,32 @@ const referenceClip = computed(() => {
   }
   return null
 })
+/** The loop region as a reference: rendered (with the section/automation folding), uploaded, and handed over. */
+const referenceLoop = computed(() => {
+  const loop = store.project.loopRegion
+  return loop && Number(loop.end) > Number(loop.start) ? loop : null
+})
+const referenceBusy = ref(false)
+async function sendLoopReference(engineId: string): Promise<void> {
+  const loop = referenceLoop.value
+  if (!loop || referenceBusy.value) return
+  referenceBusy.value = true
+  referenceMenuOpen.value = false
+  try {
+    const scoped = scopeProject(store.project as unknown as Record<string, unknown>, { kind: 'selection', startSec: loop.start, endSec: loop.end })
+    const project = scoped.project as unknown as TimelineProject
+    const rendered = await engine.render(project, buffers.value, projectDuration(project))
+    const blob = await encodeWav(rendered)
+    const name = `${store.projectName || 'Project'} loop`
+    const uploaded = await tracksApi.uploadTrack(new File([blob], `${name}.wav`, { type: 'audio/wav' }))
+    referenceStore.set({ sourceUrl: uploaded.audio_url, sourceLabel: name })
+    await router.push({ name: 'create', query: { engine: engineId } })
+  } catch (e) {
+    store.error = e instanceof Error ? e.message : String(e)
+  } finally {
+    referenceBusy.value = false
+  }
+}
 
 function togglePianoRoll(): void {
   if (!selectedMidiClip.value) return
@@ -2048,15 +2074,24 @@ onBeforeRouteLeave((_to, _from, next) => {
         >{{ t('editor.scoreButton') }}</button>
         <div v-if="moreOpen" class="relative">
           <button
-            type="button" class="tg" :disabled="!referenceClip" :aria-expanded="referenceMenuOpen" :title="t('editor.referenceTitle')"
+            type="button" class="tg" :disabled="!referenceClip && !referenceLoop" :aria-expanded="referenceMenuOpen" :title="t('editor.referenceTitle')"
             @click="referenceMenuOpen = !referenceMenuOpen"
-          >{{ t('editor.reference') }}</button>
-          <div v-if="referenceMenuOpen" class="absolute left-0 top-full z-40 mt-1 w-56 rounded-lg border border-border bg-panel p-1 shadow-xl" role="menu">
-            <p class="px-2 py-1 text-[11px] text-text-dim">{{ t('editor.referenceHint') }}</p>
-            <button v-for="engine in REFERENCE_ENGINES" :key="engine" type="button" role="menuitem"
-              class="block w-full rounded-md px-2 py-1.5 text-left text-xs text-text hover:bg-panel-2"
-              @click="sendReference(engine)"
-            >{{ t(`editor.referenceTo.${engine}`) }}</button>
+          >{{ referenceBusy ? t('editor.referenceRendering') : t('editor.reference') }}</button>
+          <div v-if="referenceMenuOpen" class="absolute left-0 top-full z-40 mt-1 w-72 rounded-lg border border-border bg-panel p-1 shadow-xl" role="menu">
+            <template v-if="referenceClip">
+              <p class="px-2 py-1 text-[11px] text-text-dim">{{ t('editor.referenceHint') }}</p>
+              <button v-for="engine in REFERENCE_ENGINES" :key="engine" type="button" role="menuitem"
+                class="block w-full rounded-md px-2 py-1.5 text-left text-xs text-text hover:bg-panel-2"
+                @click="sendReference(engine)"
+              >{{ t(`editor.referenceTo.${engine}`) }}</button>
+            </template>
+            <template v-if="referenceLoop">
+              <p class="px-2 pb-1 pt-2 text-[11px] text-text-dim">{{ t('editor.referenceLoopHint') }}</p>
+              <button v-for="engine in REFERENCE_ENGINES" :key="`loop-${engine}`" type="button" role="menuitem"
+                class="block w-full rounded-md px-2 py-1.5 text-left text-xs text-text hover:bg-panel-2"
+                @click="sendLoopReference(engine)"
+              >{{ t(`editor.referenceLoopTo.${engine}`) }}</button>
+            </template>
           </div>
         </div>
         <button
