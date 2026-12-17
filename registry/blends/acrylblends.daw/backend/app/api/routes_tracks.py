@@ -11,12 +11,13 @@ import asyncio
 import json
 import os
 import shutil
+import subprocess
 import time
 from pathlib import Path
 from typing import Optional
 
 from fastapi import APIRouter, Body, File, Form, HTTPException, Query, UploadFile
-from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response
 
 from .. import covers, db, tagging
 from ..config import MODELS
@@ -290,6 +291,38 @@ async def track_audio(track_id: int):
     if not row or not Path(row["audio_path"]).exists():
         return JSONResponse({"error": "audio not found"}, status_code=404)
     return FileResponse(row["audio_path"])
+
+
+@router.get("/{track_id}/excerpt")
+async def track_excerpt(track_id: int, start: float = Query(0, ge=0), end: float = Query(0, gt=0)):
+    """A WAV of [start, end) decoded from any format by ffmpeg, so the editor can decode only the range its clips use.
+
+    204 means the recording is short (decode the whole file), 501 means ffmpeg is not installed — in both cases the
+    editor falls back to decoding the whole file exactly as before.
+    """
+    row = db.get_track(track_id)
+    src = Path(row["audio_path"]) if row else None
+    if not row or not src or not src.exists():
+        raise HTTPException(status_code=404, detail="audio not found")
+    if end <= start:
+        raise HTTPException(status_code=422, detail="end must be after start")
+    duration_ms = row["duration_ms"]
+    if duration_ms is not None and duration_ms < 60_000:
+        return Response(status_code=204)
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        return Response(status_code=501)
+    if end - start > 600:
+        raise HTTPException(status_code=422, detail="an excerpt is at most 10 minutes")
+    cmd = [ffmpeg, "-v", "error", "-nostdin", "-ss", f"{start:.3f}", "-t", f"{end - start:.3f}", "-i", str(src),
+           "-vn", "-f", "wav", "-acodec", "pcm_s16le", "-"]
+    try:
+        done = await asyncio.to_thread(subprocess.run, cmd, capture_output=True, timeout=60)
+    except subprocess.TimeoutExpired:
+        raise HTTPException(status_code=504, detail="decoding the excerpt took too long")
+    if done.returncode != 0 or not done.stdout:
+        raise HTTPException(status_code=500, detail=(done.stderr or b"could not decode the excerpt").decode("utf-8", "replace")[:300])
+    return Response(content=done.stdout, media_type="audio/wav")
 
 
 @router.get("/{track_id}/download")
