@@ -57,7 +57,7 @@ A GPU is strongly recommended (CUDA or Apple Metal); the header shows what is fr
 
 ## The studio
 
-* **Changed elsewhere** — if an agent's tool or another window saves the open project, a banner offers to reload the server's version or keep yours.
+* **Changed elsewhere** — if an agent's tool or another window saves the open project, a banner offers to reload the server's version (kept as one undo step — Undo restores your copy) or keep yours.
 * **Write and Mix** — the editor's mode switch: Write keeps seven controls at rest (Play, zoom, tempo, tools, Magnet, Loop, More), Mix shows the console.
 * **Keyboard first** — a skip link to the studio, one focus ring for every control, Space / Q (quantize) / `?` shortcuts, reduced-motion honoured.
 * **Languages and direction** — 18 languages, English by default; Arabic, Persian and Hebrew mirror the chrome while the timeline stays left-to-right.

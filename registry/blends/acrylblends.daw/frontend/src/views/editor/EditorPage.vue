@@ -1261,7 +1261,7 @@ async function restoreTrashed(): Promise<void> {
   }
 }
 
-async function load(): Promise<void> {
+async function load(options?: { keepPrevious?: boolean }): Promise<void> {
   const token = ++loadToken
   externalChange.value = false
   void loadTrashed()
@@ -1272,7 +1272,7 @@ async function load(): Promise<void> {
     if (props.id === 'new') {
       store.newProject()
     } else {
-      await store.loadProject(Number(props.id))
+      await store.loadProject(Number(props.id), options)
       if (token !== loadToken) return
       // The fetch failed: store.error is shown above the editor. Whatever
       // project was in the store before stays as it was (undecoded, so it does
@@ -1818,7 +1818,8 @@ async function checkExternalChange(): Promise<void> {
 }
 async function reloadExternalChange(): Promise<void> {
   externalChange.value = false
-  await load()
+  // The version you had stays one undo step back: Ctrl+Z (or Undo) brings it back; saving then restores it on the server.
+  await load({ keepPrevious: true })
 }
 async function keepLocalChanges(): Promise<void> {
   externalChange.value = false

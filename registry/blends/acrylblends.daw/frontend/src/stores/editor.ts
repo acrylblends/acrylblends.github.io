@@ -165,10 +165,12 @@ export const useEditorStore = defineStore('editor', {
       this.markSaved(this.history[0], this.projectName)
       this.error = null
     },
-    async loadProject(id: number) {
+    async loadProject(id: number, options?: { keepPrevious?: boolean }) {
       const seq = ++this.loadSeq
       this.loading = true
       this.error = null
+      // With keepPrevious the state before this load stays on the undo stack (an agent's edit was pulled in).
+      const previous = options?.keepPrevious && this.projectId != null ? serialize(this.project) : null
       try {
         const full = await projectsApi.getProject(id)
         // A newer load or a new project took over while this one was fetching.
@@ -184,7 +186,11 @@ export const useEditorStore = defineStore('editor', {
         this.selectedLaneId = null
         this.history = [serialize(this.project)]
         this.historyIndex = 0
-        this.markSaved(this.history[0], this.projectName)
+        if (previous !== null && previous !== this.history[0]) {
+          this.history = [previous, this.history[0]!]
+          this.historyIndex = 1
+        }
+        this.markSaved(this.history[this.historyIndex]!, this.projectName)
       } catch (e) {
         if (seq === this.loadSeq) this.error = e instanceof Error ? e.message : String(e)
       } finally {
