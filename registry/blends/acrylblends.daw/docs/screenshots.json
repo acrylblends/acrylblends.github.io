@@ -10,6 +10,10 @@
       "caption": "The studio on a real project: a pad and a drum loop on two lanes, the transport, the tempo, the loop and the mixer a key away"
     },
     {
+      "file": "rtl.png",
+      "caption": "Arabic: the chrome mirrors right to left; the timeline stays left to right"
+    },
+    {
       "file": "reference.png",
       "caption": "Reference from the timeline: an editor clip's audio becomes the Create form's reference"
     },

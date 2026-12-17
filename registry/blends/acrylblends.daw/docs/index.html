@@ -189,6 +189,9 @@ npm run dev</code></pre>
       <h2><span class="num">03</span>The home page</h2>
       <p>One box: describe a song and press the button, or start from an example. Under it, the four engines; beside it, the recent tracks and the arrangements you keep — so the studio opens on the thing you were doing.</p>
       <figure><img class="shot" src="screenshots/home.png" alt="The ACRYLDAW home page"><figcaption>Create from a description; the recent tracks and projects on the right.</figcaption></figure>
+      <h3>Languages and direction</h3>
+      <p>The interface speaks English (default), Russian, German, French, Spanish, Italian, Polish, Portuguese, Turkish, Ukrainian, Vietnamese, Indonesian, Japanese, Korean, Chinese, Arabic, Persian and Hebrew. An RTL language mirrors the chrome — the header, the home page, the library, the settings — while the <b>timeline stays left-to-right</b>, because time runs that way. Rehearsed in Arabic and Hebrew: <code>dir=rtl</code> and <code>lang</code> on the document, no horizontal overflow on home, Create, library, editor and models at 1440×900 and 1280×720, and the editor's timeline container is pinned <code>dir=ltr</code>. A language that is only partly translated falls back to English for the rest.</p>
+      <figure><img class="shot" src="screenshots/rtl.png" alt="The home page in Arabic, mirrored right to left"><figcaption>Arabic: the chrome mirrors; the timeline in the editor stays left to right.</figcaption></figure>
       <h3>Show me</h3>
       <p><b>Show me</b> (in the first-run card and beside the templates) plays the 23-second tour in place — with the music — and offers one click to open the <b>Lo-fi template</b> and try the same things on a project of your own, or open the docs.</p>
       <figure><img class="shot" src="screenshots/tour.png" alt="The Show me tour dialog with the video playing"><figcaption>Show me: the tour plays in place; one click opens the Lo-fi template.</figcaption></figure>
@@ -355,7 +358,7 @@ npm run dev</code></pre>
         <tr><td>009</td><td>Export and interchange</td><td>done</td><td>Loudness, scopes (all/loop/selection/section/lane), tags, MIDI markers, MusicXML, stems/DAWproject, render reuse, progress + cancel, worker encode.</td></tr>
         <tr><td>010</td><td>Audio engine performance</td><td>active</td><td>Diagnostics, warp cache, non-blocking encode, render reuse; open: streaming long audio.</td></tr>
         <tr><td>011</td><td>Onboarding and templates</td><td>active</td><td>First-run card, built-in and your templates, empty states, tour; open: tour → own-project handoff.</td></tr>
-        <tr><td>012</td><td>Keyboard and accessibility</td><td>active</td><td>Skip link, focus ring, shortcut sheet, timeline/playhead semantics, RTL-aware chrome.</td></tr>
+        <tr><td>012</td><td>Keyboard and accessibility</td><td>done</td><td>Skip link, focus ring, shortcut sheet, timeline as a region, playhead as a slider, seven-control Write mode, RTL rehearsed in Arabic and Hebrew, zoom/overflow audit.</td></tr>
         <tr><td>013</td><td>Release and desktop</td><td>active</td><td>Tag → release workflow, CI on main, desktop wrapper removed (the frame is the desktop); installers shell-side.</td></tr>
         <tr><td>014</td><td>Music theory (Tonal-derived harmony)</td><td>done</td><td>Harmony engine, /api/harmony, Theory drawer, daw_harmony, scale-aware sketches.</td></tr>
       </table>
