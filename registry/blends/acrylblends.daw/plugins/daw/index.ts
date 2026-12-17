@@ -216,12 +216,16 @@ export function apply(ctx: Context, config: DawConfig = {}): void {
 
   // The documentation: `/docs` (with or without the slash) and the files beside it. A <base> so its relative images
   // resolve from /docs/ in both cases.
-  app.get('/docs', async (c) => {
+  // The Hono-style handler context of the app router; typed loosely because it differs from Cordis's Context.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const docsIndex = async (c: any) => {
     const file = join(DOCS, 'index.html')
     if (!existsSync(file)) return c.json({ error: 'the documentation is not in this checkout' }, 404)
     const html = (await readFile(file, 'utf8')).replace('<head>', `<head>\n<base href="${prefix}/docs/">`)
     return c.body(html, 200, { 'content-type': TYPES['.html']!, 'cache-control': 'no-cache' })
-  })
+  }
+  app.get('/docs', docsIndex)
+  app.get('/docs/', docsIndex)
   app.get('/docs/*', async (c) => {
     const path = ownPath(new URL(c.req.url).pathname).slice('/docs'.length)
     const file = await fileInside(DOCS, path)
