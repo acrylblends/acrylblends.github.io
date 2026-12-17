@@ -127,6 +127,7 @@ npm test           # node:test: studio row, agent tools, and the render budget (
 npm run check      # tsc --noEmit
 npm run lock       # record what the app is built from
 
+node scripts/check-archive.mjs  # unpack the published store archive, start it, check UI + docs (browser part with playwright-core)
 cd frontend && npm run build   # rebuild the interface into frontend/dist
 ```
 

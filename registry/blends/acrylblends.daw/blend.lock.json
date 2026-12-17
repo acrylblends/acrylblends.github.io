@@ -7,8 +7,8 @@
   "origin": {
     "id": "acrylblends.daw",
     "kind": "Blueprint",
-    "version": "0.14.4",
-    "digest": "739de8ecfdad8670d6f03fb21b4c60e982a401846890077b45e4ca005a4e5183"
+    "version": "0.14.5",
+    "digest": "5994b415bb10ae0469e4e440d52cce7e707086264e4fa553e6b73552ef9c80ee"
   },
   "parameters": {
     "hostname": "127.0.0.1"

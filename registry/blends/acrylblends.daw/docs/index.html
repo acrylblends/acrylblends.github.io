@@ -180,6 +180,7 @@ npm run dev</code></pre>
         <tr><td><code>npm start</code></td><td>The app on its own server at the root.</td></tr>
         <tr><td><code>npm test</code></td><td><code>node:test</code>: the studio row, the SPA routes against the Vue router, the engine proxy, the agent's tools.</td></tr>
         <tr><td><code>npm run desktop</code></td><td>The app in an ACRYL desktop window (the frame's Electron shell).</td></tr>
+        <tr><td><code>node scripts/check-archive.mjs</code></td><td>The store-install smoke test: downloads the published archive, unpacks it, starts it and checks the interface, the docs and (with playwright-core) the home page and a template editor.</td></tr>
         <tr><td><code>npm run check</code></td><td><code>tsc --noEmit</code>.</td></tr>
         <tr><td><code>cd frontend &amp;&amp; npm run build</code></td><td>Rebuild the interface into <code>frontend/dist</code>.</td></tr>
       </table>
