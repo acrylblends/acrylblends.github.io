@@ -1238,6 +1238,12 @@ async function onDropAudio(laneId: string, payload: { file: File; timelineStart:
       const at = store.project.snapEnabled ? Math.max(0, Math.round(payload.timelineStart / bar) * bar) : Math.max(0, payload.timelineStart)
       const baseName = payload.file.name.replace(/\.(mid|midi)$/i, '')
       const tracks = (parsed.tracks ?? []).filter((track) => track.notes.length > 0)
+      // An empty project takes the file's starting tempo, so the grid and its notes agree. Note times are already in
+      // seconds (the parser follows the file's tempo changes), so they stay where they were written.
+      const emptyProject = store.project.lanes.every((lane) => lane.clips.length === 0)
+      if (emptyProject && parsed.tempoBpm >= 40 && parsed.tempoBpm <= 240) {
+        store.project.bpm = parsed.tempoBpm
+      }
       // A file with several tracks gets a lane per track: the dropped lane takes the first, the rest are added under it.
       const first = tracks.length > 1 ? tracks : null
       if (first === null) {
