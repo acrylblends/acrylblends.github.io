@@ -22,6 +22,10 @@ Two parts that ship together:
 
 The blend is the app: `blend.yaml` lists the plugins, and the studio's pages and its `/api` are served by the `daw` plugin. The engine is optional in the sense that the interface still loads without it — it says the engine is offline — and required for generating and for the project library.
 
+## Status
+
+The 0.9–0.14 programme is delivered slice by slice (see [CHANGELOG.md](CHANGELOG.md)). What is deliberately open, and why, is short and written down in [specs/OPEN.md](specs/OPEN.md): windowed streaming for non-WAV formats (long WAVs already decode only the range they use), comping (needs a take recorder), tempo-map editing (a beat-anchored migration), the frame's chat result cards and slash commands, and the shell-owned installers, auto-update and desktop menus.
+
 ## Quick start
 
 ```sh

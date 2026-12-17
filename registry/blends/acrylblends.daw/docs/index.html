@@ -370,6 +370,15 @@ npm run dev</code></pre>
         <tr><td>013</td><td>Release and desktop</td><td>active</td><td>Tag → release workflow, CI on main, desktop wrapper removed (the frame is the desktop); installers shell-side.</td></tr>
         <tr><td>014</td><td>Music theory (Tonal-derived harmony)</td><td>done</td><td>Harmony engine, /api/harmony, Theory drawer, daw_harmony, scale-aware sketches.</td></tr>
       </table>
+      <p><b>What is still open</b> — and why, with the full list in <code>specs/OPEN.md</code>:</p>
+      <ul>
+        <li><b>Windowed streaming (010)</b> — a long WAV is decoded only for the range its clips use (0.14.2); MP3 and other formats still decode whole, and playback is not windowed as the playhead advances. The design is in <code>specs/010</code>.</li>
+        <li><b>Comping (003)</b> — needs a take recorder the studio does not have yet.</li>
+        <li><b>Tempo-map editing (003)</b> — the project stores seconds; a map needs beat-anchored positions and a migration (a design note in 003). A dropped MIDI's own tempo changes are followed when its notes are placed.</li>
+        <li><b>Agent result cards and slash commands (008)</b> — the chat is the frame's; the app's 23 tools already return clean <code>{id, name, open}</code> data.</li>
+        <li><b>Signed installers, auto-update, desktop menus (013)</b> — owned by the ACRYL desktop shell; the tag → release workflow and CI live here.</li>
+        <li><b>The standing ledger (001)</b> — small debts and future polish.</li>
+      </ul>
     </section>
 
     <section id="blend" data-title="How the Blend is built" data-group="Building">
