@@ -2289,12 +2289,16 @@ title: 'Trash and tags', text: 'Deleted tracks go to the library\'s trash and st
     import: {
       button: 'Import', fromSong: 'From a song…', fromSongHint: 'Pick an audio file: SheetSage2 writes down its melody and chords',
       extracting: 'Recognising the melody…', midi: 'MIDI file', midiHint: 'Pick the parts for the Vocal and the Instrument; the chords are guessed',
+      musicxml: 'MusicXML file', musicxmlHint: 'A .musicxml or .xml score from a notation app or a generator: its first part becomes the score',
       piano: 'Play it on the piano', pianoHint: 'On-screen or MIDI keyboard; notes go in from the cursor',
       paste: 'Paste ABC', pasteHint: 'From the clipboard', pasteFallback: 'Could not read ABC from the clipboard: paste it into the ABC text below.',
       replaceConfirm: 'Replace the current score?',
       both: 'Import and export', exportCap: 'Download the notes',
       exportAbc: 'ABC file', exportAbcHint: 'The notes as text: for another editor or a chat bot',
       exportMidi: 'MIDI file', exportMidiHint: 'Vocal and instrument as two tracks: for a DAW or a notation editor',
+    },
+    musicxml: {
+      done: 'MusicXML: {notes} notes in {bars} bars.', dropped: '{n} overlapping notes were dropped to keep one line per voice.', failed: 'Could not read this MusicXML file: it needs to be a score-partwise document with notes.',
     },
     midi: {
       title: 'Parts of the MIDI file', lead: 'YuE2 takes two voices: the Vocal and the Instrument', leadAce: 'ACE Music writes notes in two voices: the Vocal and the Instrument', part: 'Part', range: 'Range', notes: 'Notes',

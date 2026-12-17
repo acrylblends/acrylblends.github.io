@@ -22,6 +22,7 @@ import ImportMenu from './ImportMenu.vue'
 import ScoreIcon from './ScoreIcon.vue'
 import { checkText } from './checkText'
 import { trackBpm } from './scoreUi'
+import { musicXmlToScore } from '../../utils/musicxmlScore'
 import type { MidiPick } from './scoreUi'
 import { listTracks } from '../../api/tracks'
 import { useChecksTitle, useEngineChecks, useNotesEngine } from './checksEngine'
@@ -283,6 +284,20 @@ async function onMidiFile(file: File): Promise<void> {
     say(t('score.midi.failed'), true)
   }
 }
+/** A MusicXML file: the first part with notes becomes the score, its voice 1 the Vocal, the rest the Instrument. */
+async function onMusicXmlFile(file: File): Promise<void> {
+  say('')
+  sectionsOffer.value = false
+  try {
+    const built = musicXmlToScore(await file.text(), file.name.replace(/\.(musicxml|xml)$/i, ''))
+    ed.replaceScore(built.score)
+    say(t('score.musicxml.done', { notes: built.notes, bars: built.score.bars })
+      + (built.dropped ? ' ' + t('score.musicxml.dropped', { n: built.dropped }) : '')
+      + (built.warnings.length ? ' ' + built.warnings.join('; ') : ''))
+  } catch {
+    say(t('score.musicxml.failed'), true)
+  }
+}
 function onMidiConfirm(pick: MidiPick): void {
   const m = midi.value
   midi.value = null
@@ -404,7 +419,7 @@ defineExpose({ importMidi: onMidiFile, pasteAbc: onPasteAbc })
           <button type="button" class="se-q icon" :disabled="!ed.canRedo.value" :title="`${t('score.toolbar.redo')} · Ctrl+Shift+Z`" :aria-label="t('score.toolbar.redo')" @click="ed.redo()"><ScoreIcon name="redo" /></button>
         </div>
         <ImportMenu
-          v-if="!ed.readOnly" :extracting="extracting" :compact="compact || !viewLabels" :empty="ed.isEmpty.value" @from-song="emit('fromSong')" @midi-file="onMidiFile"
+          v-if="!ed.readOnly" :extracting="extracting" :compact="compact || !viewLabels" :empty="ed.isEmpty.value" @from-song="emit('fromSong')" @midi-file="onMidiFile" @musicxml-file="onMusicXmlFile"
           @piano="openPiano" @paste-abc="onPasteAbc" @export-abc="exportAbc" @export-midi="exportMidi"
         />
         <slot name="tools" />
@@ -441,7 +456,7 @@ defineExpose({ importMidi: onMidiFile, pasteAbc: onPasteAbc })
           <!-- the stage: the view, the piano, and the panel when it comes over them -->
           <div class="relative flex min-h-0 flex-1 flex-col gap-2.5">
             <div v-if="ed.isEmpty.value && !ui.pianoOpen" class="min-h-0 flex-1 overflow-y-auto">
-              <EmptyState :extracting="extracting" :compact="compact" :writable="writable" :writing="writing" :write-off="writeOff" @from-song="emit('fromSong')" @from-library="emit('fromLibrary')" @write="emit('write')" @midi-file="onMidiFile" @piano="openPiano" @paste-abc="onPasteAbc" @abc-text="takeAbcText" />
+              <EmptyState :extracting="extracting" :compact="compact" :writable="writable" :writing="writing" :write-off="writeOff" @from-song="emit('fromSong')" @from-library="emit('fromLibrary')" @write="emit('write')" @midi-file="onMidiFile" @musicxml-file="onMusicXmlFile" @piano="openPiano" @paste-abc="onPasteAbc" @abc-text="takeAbcText" />
             </div>
             <template v-else>
               <div v-if="ui.view === 'roll'" class="min-h-0 flex-1">
