@@ -122,7 +122,7 @@ See the docs portal's **Milestones** page, `specs/ROADMAP.md` and `specs/OPEN.md
 
 ```sh
 npm run dev        # the ACRYL frame at /app: chat, panels, Settings — the development surface
-npm test           # node:test, including the studio row and the agent's tools
+npm test           # node:test: studio row, agent tools, and the render budget (schedule + encode 60 s under 20 s)
 npm run check      # tsc --noEmit
 npm run lock       # record what the app is built from
 

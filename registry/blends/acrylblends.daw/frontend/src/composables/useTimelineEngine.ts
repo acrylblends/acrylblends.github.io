@@ -22,7 +22,7 @@ import {
   scheduleTimeline,
 } from '../audio/timelineEngine'
 import type { ScheduledClip, TimelineGraph, TimelinePlaybackHandle } from '../audio/timelineEngine'
-import { clipBuffer, stretchFactor as clipStretchFactor } from '../audio/timelineTypes'
+import { scheduleClips } from '../audio/scheduleClips'
 import type { TimelineProject } from '../audio/timelineTypes'
 
 export function useTimelineEngine() {
@@ -85,74 +85,7 @@ export function useTimelineEngine() {
     return buffers
   }
 
-  function toScheduledClips(project: TimelineProject, buffers: Map<string, AudioBuffer>): ScheduledClip[] {
-    const clips: ScheduledClip[] = []
-    const anySolo = project.lanes.some(lane => lane.clips.some(c => c.solo))
-
-    project.lanes.forEach((lane, laneIndex) => {
-      const laneClips: ScheduledClip[] = []
-
-      for (const clip of lane.clips) {
-        if (clip.muted) continue
-        if (anySolo && !clip.solo) continue
-
-        // Same formula the UI draws with (originalBpm / projectBpm). The engine
-        // multiplies source-domain trim offsets by this to address the stretched buffer.
-        const stretchFactor = clipStretchFactor(clip, project.bpm)
-        
-        if (clip.type === 'midi') {
-          laneClips.push({
-            laneIndex,
-            type: 'midi',
-            notes: clip.notes || [],
-            timelineStart: clip.timelineStart,
-            trimStart: clip.trimStart,
-            trimEnd: clip.trimEnd,
-            fadeInDuration: clip.fadeInDuration,
-            fadeOutDuration: clip.fadeOutDuration,
-            stretchFactor,
-            instrument: clip.instrument as OscillatorType
-          })
-          continue
-        }
-
-        // The factor must be the one the chosen buffer carries: while a stretched
-        // buffer is still being built this is the source buffer with factor 1.
-        const chosen = clipBuffer(clip, project.bpm, buffers)
-        if (chosen) {
-          laneClips.push({
-            laneIndex,
-            type: 'audio',
-            buffer: chosen.buffer,
-            timelineStart: clip.timelineStart,
-            trimStart: clip.trimStart,
-            trimEnd: clip.trimEnd,
-            fadeInDuration: clip.fadeInDuration,
-            fadeOutDuration: clip.fadeOutDuration,
-            stretchFactor: chosen.sf
-          })
-        }
-      }
-
-      // Auto-crossfade overlapping clips in this lane
-      laneClips.sort((a, b) => a.timelineStart - b.timelineStart)
-      for (let i = 0; i < laneClips.length - 1; i++) {
-        const c1 = laneClips[i]
-        const c2 = laneClips[i + 1]
-        const c1End = c1.timelineStart + (c1.trimEnd - c1.trimStart) * (c1.stretchFactor || 1.0)
-        
-        if (c1End > c2.timelineStart) {
-          const overlap = c1End - c2.timelineStart
-          // Apply crossfade if user hasn't explicitly set a custom fade duration
-          if (c1.fadeOutDuration == null) c1.fadeOutDuration = overlap
-          if (c2.fadeInDuration == null) c2.fadeInDuration = overlap
-        }
-      }
-
-      clips.push(...laneClips)
-    })
-    return clips
-  }
+  const toScheduledClips = (project: TimelineProject, buffers: Map<string, AudioBuffer>): ScheduledClip[] => scheduleClips(project, buffers) as unknown as ScheduledClip[]
 
   /**
    * Schedules playback from `fromSec`, cut at `untilSec` (a loop's end). Resolves

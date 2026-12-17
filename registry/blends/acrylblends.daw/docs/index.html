@@ -238,6 +238,8 @@ npm run dev</code></pre>
       <p>A project has named parts. <b>Sections</b> sits above the bars: <b>Intro, Verse, Chorus</b>. Click one and it becomes the loop and the playhead jumps to its start; double-click to rename; <b>+</b> adds four bars at the playhead. A selected section shows <b>M</b> (mute every lane for its bars), <b>⧉</b> (duplicate it with its clips and overrides) and <b>×</b> (remove). Clips stay global, so a section can only name a span — and the templates open with three sections already.</p>
       <figure><img class="shot" src="screenshots/section-controls.png" alt="A section selected in the editor"><figcaption>A selected section: M (mute), ⧉ (duplicate), × (remove). Clicking it loops the part.</figcaption></figure>
       <figure><img class="shot" src="screenshots/sections.png" alt="A project with Intro, Verse and Chorus"><figcaption>Cinematic template: Intro, Verse and Chorus over three MIDI lanes.</figcaption></figure>
+      <h3>Render budget in CI</h3>
+      <p>The test suite carries a render-budget test: scheduling a 60-second synthetic project of 30 lanes and 3000 notes, then encoding its 60-second stereo mix as WAV — 69 ms on this machine, asserted under 20 s so a slow CI runner passes. The Web Audio render itself runs on the audio thread and is not measurable in node; the JS side of the export is.</p>
       <h3>Warp cache</h3>
       <p>A warped clip is stretched offline once. The stretched buffer is kept in the browser's IndexedDB under its key (source, original BPM, project BPM), so opening the project again plays it at once instead of stretching every clip again. Best-effort: a private window or a quota error just stretches again.</p>
       <h3>Automation</h3>
