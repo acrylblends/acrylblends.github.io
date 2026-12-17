@@ -7,7 +7,7 @@
 A local-first music studio that runs as an [ACRYL Blend](https://acrylblends.github.io/blends/media/music): generate songs with models on your own machine, arrange them on a timeline, mix, score, and let an agent read and drive the whole session. No cloud, no account, no upload.
 
 <p align="center">
-  <a href="docs/demo.mp4"><img src="docs/demo.gif" alt="A 23-second tour: the home page with the first-run card, the Lo-fi template playing, its piano roll, the Theory panel and the Automation strips" width="900"></a>
+  <a href="docs/demo.mp4"><img src="docs/demo.gif" alt="A 23-second tour: the home page, the Lo-fi template playing, Write mode with seven controls, More, and the Mix console" width="900"></a>
 </p>
 <p align="center"><i>▶ 23 seconds, recorded from the running studio, <b>with the music it plays</b> — <a href="docs/demo.mp4">the mp4</a> (the GIF is silent)</i></p>
 
