@@ -119,7 +119,7 @@ export function CoreBlend() {
         <div className="flex flex-wrap gap-2"><Status tone="success">Start here</Status><Status>Core of ACRYL</Status><Status>v{entry.version}</Status><Status>{entry.license}</Status></div>
         <h2 className="mt-5 text-3xl font-semibold md:text-4xl"><Link to={blendPath(entry.id)} className="hover:text-accent-foreground">{entry.name}</Link></h2>
         {entry.description && <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground">{entry.description}</p>}
-        <div className="mt-5"><CodeBlock label="Or from a terminal" code={"npx acryl --gui    # in its own window\nnpx acryl --web    # in your browser"}/></div>
+        <div className="mt-5"><CodeBlock label="Or from a terminal" code={"brew install acryl    # macOS or Linux with Homebrew; brew upgrade acryl updates it\nacryl --gui    # in its own window\nacryl --web    # in your browser\n\nnpx acryl --gui    # or without installing\nnpx acryl --web    # in your browser"}/></div>
       </div>
       {source?.downloads && <div className="min-w-0">
         <h3 className="text-lg font-semibold">Download the app</h3>
