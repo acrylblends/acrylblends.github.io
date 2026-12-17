@@ -9,7 +9,7 @@
  * silently orphan connected AudioNodes with no disconnect() ever firing.
  */
 import { getSharedAudioCtx } from './audioPlayback'
-import { decodeStem, disconnectChannel, getChannelLevel, getReverbImpulse } from '../audio/mixerEngine'
+import { disconnectChannel, getChannelLevel, getReverbImpulse } from '../audio/mixerEngine'
 import {
   applyLaneSettings,
   applyMasterSettings,
@@ -23,7 +23,8 @@ import {
 } from '../audio/timelineEngine'
 import type { ScheduledClip, TimelineGraph, TimelinePlaybackHandle } from '../audio/timelineEngine'
 import { scheduleClips } from '../audio/scheduleClips'
-import type { TimelineProject } from '../audio/timelineTypes'
+import { loadSourceBuffer } from '../audio/rangeDecode'
+import type { Clip, TimelineProject } from '../audio/timelineTypes'
 
 export function useTimelineEngine() {
   let graph: TimelineGraph | null = null
@@ -73,14 +74,22 @@ export function useTimelineEngine() {
    * missing and the rest plays.
    */
   async function decodeAll(project: TimelineProject): Promise<Map<string, AudioBuffer>> {
-    const urls = new Set<string>()
-    for (const lane of project.lanes) for (const clip of lane.clips) if (clip.sourceUrl) urls.add(clip.sourceUrl)
-    const list = [...urls]
-    const results = await Promise.allSettled(list.map((u) => decodeStem(u)))
+    // One entry per source: all the clips that use it, so a long WAV can be decoded only for the range they need.
+    const byUrl = new Map<string, Clip[]>()
+    for (const lane of project.lanes) {
+      for (const clip of lane.clips) {
+        if (!clip.sourceUrl) continue
+        const list = byUrl.get(clip.sourceUrl)
+        if (list) list.push(clip)
+        else byUrl.set(clip.sourceUrl, [clip])
+      }
+    }
+    const entries = [...byUrl.entries()]
+    const results = await Promise.allSettled(entries.map(([url, clips]) => loadSourceBuffer(url, clips)))
     const buffers = new Map<string, AudioBuffer>()
     results.forEach((r, i) => {
-      if (r.status === 'fulfilled') buffers.set(list[i], r.value)
-      else console.warn(`editor: could not load ${list[i]}`, r.reason)
+      if (r.status === 'fulfilled') buffers.set(r.value.key, r.value.buffer)
+      else console.warn(`editor: could not load ${entries[i]![0]}`, r.reason)
     })
     return buffers
   }

@@ -94,7 +94,7 @@ export function renderContext(
       if (!chosen) continue
       const buf = chosen.buffer
       const sf = chosen.sf
-      const srcStart = clip.trimStart * sf
+      const srcStart = Math.max(0, clip.trimStart - chosen.fromSec) * sf
       const dur = (clip.trimEnd - clip.trimStart) * sf
       const fadeIn = Math.min(Math.max(0.005, clip.fadeInDuration || 0.015), dur / 2)
       const fadeOut = Math.min(Math.max(0.005, clip.fadeOutDuration || 0.015), dur / 2)

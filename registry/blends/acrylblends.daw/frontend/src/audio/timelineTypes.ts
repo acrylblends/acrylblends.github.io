@@ -104,15 +104,22 @@ export function clipBuffer(
   clip: Pick<Clip, 'sourceUrl' | 'warpEnabled' | 'originalBpm'>,
   projectBpm: number,
   buffers: Map<string, AudioBuffer>,
-): { buffer: AudioBuffer; sf: number } | null {
+): { buffer: AudioBuffer; sf: number; fromSec: number } | null {
   if (!clip.sourceUrl) return null
   const sf = stretchFactor(clip, projectBpm)
   if (sf !== 1) {
     const stretched = buffers.get(warpKey(clip, projectBpm))
-    if (stretched) return { buffer: stretched, sf }
+    if (stretched) return { buffer: stretched, sf, fromSec: 0 }
   }
   const source = buffers.get(clip.sourceUrl)
-  return source ? { buffer: source, sf: 1 } : null
+  if (source) return { buffer: source, sf: 1, fromSec: 0 }
+  // A long source decoded only for the range its clips use: stored under `<url>#<fromSec>` (see rangeDecode.ts).
+  for (const [key, buffer] of buffers) {
+    if (!key.startsWith(`${clip.sourceUrl}#`)) continue
+    const from = Number(key.slice(clip.sourceUrl.length + 1))
+    if (Number.isFinite(from) && from >= 0) return { buffer, sf: 1, fromSec: from }
+  }
+  return null
 }
 
 export function clipDuration(clip: Clip, projectBpm: number = 120): number {

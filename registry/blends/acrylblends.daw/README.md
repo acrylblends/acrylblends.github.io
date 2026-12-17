@@ -77,6 +77,7 @@ A GPU is strongly recommended (CUDA or Apple Metal); the header shows what is fr
 * **Export progress and cancel** — the offline render suspends between slices to report a percentage and to stop when Cancel is pressed.
 * **Non-blocking export** — the WAV/MP3 encode runs in a Web Worker (with a chunked main-thread fallback), so the page stays responsive while a long mix writes.
 * **Warp cache** — a stretched clip is computed once and kept in IndexedDB, so reopening a project plays warped audio at once.
+* **Long audio** — a long WAV is decoded only for the range its clips use (range requests + a fresh header; a 180 s file with a 10 s clip decodes 5.1 MB instead of 71 MB); other formats decode whole.
 * **Diagnostics** — a drawer with the audio context state, sample rate, base latency, lanes, clips, notes, sections, the last render time, the decoded audio memory (MB · seconds · buffers) and the JS heap; warns past 512 MB decoded; an unchanged project's repeat export reuses the last render (shown as *reused*).
 * **Theory** — the editor reads the notes: the key, and the chord and Roman numeral of each bar (the harmony engine ACRYL Composer uses: scales, chords, keys, circle of fifths, `/api/harmony`).
 * **Models and settings** — what is installed, what is downloading, downloads and deletions, the assistant's model, the interface language, and the theme (System, Dark, Light).

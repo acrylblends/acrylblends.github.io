@@ -150,8 +150,13 @@ function onHeaderFocus(e: FocusEvent): void {
   if (isTextInput || el.matches(':focus-visible')) emit('selectLane')
 }
 
-function bufferFor(clip: Clip): { buffer: AudioBuffer; sf: number } | null {
+function bufferFor(clip: Clip): { buffer: AudioBuffer; sf: number; fromSec: number } | null {
   return clipBuffer(clip, store.project.bpm, props.buffers)
+}
+/** The recording's length in source seconds (a ranged buffer starts at its fromSec, a stretched one is shorter by sf). */
+function sourceDurationFor(clip: Clip): number | undefined {
+  const chosen = bufferFor(clip)
+  return chosen ? chosen.buffer.duration * chosen.sf + chosen.fromSec : undefined
 }
 </script>
 
@@ -281,7 +286,8 @@ function bufferFor(clip: Clip): { buffer: AudioBuffer; sf: number } | null {
         :px-per-second="pxPerSecond"
         :buffer="bufferFor(clip)?.buffer ?? null"
         :buffer-stretch="bufferFor(clip)?.sf ?? 1"
-        :source-duration="clip.sourceUrl ? buffers.get(clip.sourceUrl)?.duration : undefined"
+        :buffer-from="bufferFor(clip)?.fromSec ?? 0"
+        :source-duration="clip.sourceUrl ? sourceDurationFor(clip) : undefined"
         :snap-candidates="snapCandidates"
         :grid-step-sec="gridStepSec"
         :snap-enabled="snapEnabled"

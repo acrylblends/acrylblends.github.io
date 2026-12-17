@@ -14,6 +14,8 @@ const props = defineProps<{
   buffer: AudioBuffer | null
   /** Stretch factor `buffer` carries (1 while the stretched buffer is still being built). */
   bufferStretch: number
+  /** The source second where the buffer starts (a long WAV decoded only for its used range — rangeDecode.ts). */
+  bufferFrom?: number
   /** Length of the source audio in source seconds, the cap for trimEnd. */
   sourceDuration?: number
   snapCandidates: number[]
@@ -393,8 +395,9 @@ function drawPeaks(): void {
   // Address the buffer with the factor it carries (see bufferStretch).
   const bsf = props.bufferStretch || 1
   const blocksPerSec = buffer.sampleRate / PEAK_BLOCK
-  const startBlock = Math.max(0, props.clip.trimStart * bsf * blocksPerSec)
-  const endBlock = Math.min(min.length, props.clip.trimEnd * bsf * blocksPerSec)
+  const from = props.bufferFrom ?? 0
+  const startBlock = Math.max(0, (props.clip.trimStart - from) * bsf * blocksPerSec)
+  const endBlock = Math.min(min.length, (props.clip.trimEnd - from) * bsf * blocksPerSec)
   const span = Math.max(0, endBlock - startBlock)
   const mid = ch / 2
   const amp = mid * 0.94
@@ -436,7 +439,7 @@ function scheduleDraw(): void {
 
 let resizeObserver: ResizeObserver | null = null
 
-watch(() => [props.buffer, props.bufferStretch, props.clip.trimStart, props.clip.trimEnd, props.clip.notes], scheduleDraw)
+watch(() => [props.buffer, props.bufferStretch, props.bufferFrom, props.clip.trimStart, props.clip.trimEnd, props.clip.notes], scheduleDraw)
 watch(() => props.theme, scheduleDraw, { deep: true })
 // The size is watched as data too, not only through the ResizeObserver: a page that is not being
 // painted delivers no resize observations, and the clip would keep the bitmap of its first size.

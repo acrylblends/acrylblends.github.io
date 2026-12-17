@@ -17,6 +17,7 @@ import { encodeOffThread } from '../../audio/encodeWorkerClient'
 import { exportForDaw } from '../../utils/dawExport'
 import { parseMidiBytes } from '../../audio/miniMidiPlayer'
 import { saveUserTemplate } from '../../utils/userTemplates'
+import { loadSourceBuffer } from '../../audio/rangeDecode'
 import { useReferenceStore } from '../../stores/reference'
 import { scopeProject, type ExportScope } from '../../utils/exportScope'
 import { normalizeToLufs } from '../../utils/loudness'
@@ -1263,6 +1264,13 @@ async function load(): Promise<void> {
   }
 }
 
+/** Whether a source's audio is already in the buffer map: the whole file (its url) or a decoded range (`url#from`). */
+function hasSourceBuffer(url: string): boolean {
+  if (buffers.value.has(url)) return true
+  for (const key of buffers.value.keys()) if (key.startsWith(`${url}#`)) return true
+  return false
+}
+
 async function onDropAudio(laneId: string, payload: { file: File; timelineStart: number }): Promise<void> {
   // A dropped .mid/.midi becomes a MIDI clip on the lane, at the bar under the pointer — no upload, no engine.
   if (/\.(mid|midi)$/i.test(payload.file.name)) {
@@ -1411,10 +1419,12 @@ watch(
       for (const clip of lane.clips) {
         if (!clip.sourceUrl) continue
         
-        if (!buffers.value.has(clip.sourceUrl)) {
+        if (!hasSourceBuffer(clip.sourceUrl)) {
           try {
-            const buf = await decodeStem(clip.sourceUrl)
-            buffers.value.set(clip.sourceUrl, buf)
+            // A long WAV is decoded only for the range its clips use (loadSourceBuffer), like the initial load.
+            const clipsOfUrl = store.project.lanes.flatMap((l) => l.clips).filter((c) => c.sourceUrl === clip.sourceUrl)
+            const loaded = await loadSourceBuffer(clip.sourceUrl, clipsOfUrl)
+            if (!hasSourceBuffer(clip.sourceUrl)) buffers.value.set(loaded.key, loaded.buffer)
           } catch {}
         }
         
@@ -1440,23 +1450,35 @@ function ensureStretched(clip: Clip): Promise<void> {
   const pending = pendingStretches.get(key)
   if (pending && pending.map === buffers.value) return pending.job
   const map = buffers.value
-  const baseBuf = map.get(clip.sourceUrl)
-  if (!baseBuf) return Promise.resolve()
-  // A stretch kept from an earlier visit answers at once; the offline stretch is only for a miss.
-  const job = getCachedWarp(key, baseBuf.sampleRate)
-    .then((cached) => {
-      if (cached) {
-        if (map === buffers.value) {
-          map.set(key, cached)
-          if (store.playing) seek(store.playheadSec)
-        }
+  // A long source may have been decoded only by the range its clips use (a buffer under `<url>#<from>`); a warp needs
+  // the whole source, so fetch it now when the plain buffer is missing.
+  const job = (async (): Promise<AudioBuffer | null> => {
+    let baseBuf = map.get(clip.sourceUrl!)
+    if (!baseBuf) {
+      try {
+        baseBuf = await decodeStem(clip.sourceUrl!)
+      } catch (e) {
+        console.error('Stretch source failed', e)
         return null
       }
-      return timeStretchBuffer(baseBuf, bpm / originalBpm).then((stretched) => {
-        void putCachedWarp(key, stretched)
-        return stretched
+      if (map === buffers.value) map.set(clip.sourceUrl!, baseBuf)
+    }
+    // A stretch kept from an earlier visit answers at once; the offline stretch is only for a miss.
+    return getCachedWarp(key, baseBuf.sampleRate)
+      .then((cached) => {
+        if (cached) {
+          if (map === buffers.value) {
+            map.set(key, cached)
+            if (store.playing) seek(store.playheadSec)
+          }
+          return null
+        }
+        return timeStretchBuffer(baseBuf, bpm / originalBpm).then((stretched) => {
+          void putCachedWarp(key, stretched)
+          return stretched
+        })
       })
-    })
+  })()
     .then((stretched) => {
       if (!stretched) return
       // A project loaded in the meantime has its own map; leave it alone.

@@ -49,15 +49,22 @@ interface ProjectInput {
 const stretchFactorOf = (clip: ClipInput, projectBpm: number): number =>
   clip.warpEnabled && clip.originalBpm ? clip.originalBpm / (projectBpm || 120) : 1
 
-function chosenBuffer(clip: ClipInput, projectBpm: number, buffers: Map<string, AudioBuffer>): { buffer: AudioBuffer; sf: number } | null {
+function chosenBuffer(clip: ClipInput, projectBpm: number, buffers: Map<string, AudioBuffer>): { buffer: AudioBuffer; sf: number; fromSec: number } | null {
   if (!clip.sourceUrl) return null
   const sf = stretchFactorOf(clip, projectBpm)
   if (sf !== 1) {
     const stretched = buffers.get(`${clip.sourceUrl}_warp_${clip.originalBpm}_${projectBpm || 120}`)
-    if (stretched) return { buffer: stretched, sf }
+    if (stretched) return { buffer: stretched, sf, fromSec: 0 }
   }
   const source = buffers.get(clip.sourceUrl)
-  return source ? { buffer: source, sf: 1 } : null
+  if (source) return { buffer: source, sf: 1, fromSec: 0 }
+  // A long source decoded by its used range: stored under `<url>#<fromSec>` (rangeDecode.ts)
+  for (const [key, buffer] of buffers) {
+    if (!key.startsWith(`${clip.sourceUrl}#`)) continue
+    const from = Number(key.slice(clip.sourceUrl.length + 1))
+    if (Number.isFinite(from) && from >= 0) return { buffer, sf: 1, fromSec: from }
+  }
+  return null
 }
 
 export function scheduleClips(project: ProjectInput, buffers: Map<string, AudioBuffer>): ScheduleClipLike[] {
@@ -78,8 +85,11 @@ export function scheduleClips(project: ProjectInput, buffers: Map<string, AudioB
       }
       const chosen = chosenBuffer(clip, project.bpm ?? 120, buffers)
       if (chosen) {
+        // A range-decoded buffer starts at `fromSec` of the source: offsets into it are the trims minus that.
+        const from = chosen.fromSec
         laneClips.push({
-          laneIndex, type: 'audio', buffer: chosen.buffer, timelineStart: clip.timelineStart, trimStart: clip.trimStart, trimEnd: clip.trimEnd,
+          laneIndex, type: 'audio', buffer: chosen.buffer, timelineStart: clip.timelineStart,
+          trimStart: Math.max(0, clip.trimStart - from), trimEnd: Math.max(0, clip.trimEnd - from),
           fadeInDuration: clip.fadeInDuration, fadeOutDuration: clip.fadeOutDuration, stretchFactor: chosen.sf,
         })
       }
