@@ -87,7 +87,7 @@ The app is built to be driven, and the agent lives in the ACRYL frame, not in th
 
 What the chat gets is the studio:
 
-* **tools** — `daw_status`, `daw_projects`, `daw_project`, `daw_create_project`, `daw_rename_project`, `daw_tracks`, `daw_jobs`, `daw_generate`, `daw_sketch`, `daw_set_tempo`, `daw_open_editor`, `daw_sections`, `daw_add_section`, `daw_set_section`, `daw_move_section`, `daw_duplicate_section`, `daw_analyse`, `daw_play`, `daw_stop`, `daw_harmony`, `daw_mix` (a lane's or the master's level, pan, mute, solo, sends), `daw_section_mix` (a section override): read the engine, create, rename, retune and open arrangements, search the library, watch the queue, submit an ACE-Step request, write a whole arrangement from one sentence (no model needed), name, add and move the sections of a song, measure a render (peak, RMS, loudness, bands) to describe it, and press play/stop on the open page.
+* **tools** — `daw_status`, `daw_projects`, `daw_project`, `daw_create_project`, `daw_rename_project`, `daw_tracks`, `daw_jobs`, `daw_generate`, `daw_sketch`, `daw_set_tempo`, `daw_open_editor`, `daw_sections`, `daw_add_section`, `daw_set_section`, `daw_move_section`, `daw_duplicate_section`, `daw_analyse`, `daw_play`, `daw_stop`, `daw_harmony`, `daw_mix` (a lane's or the master's level, pan, mute, solo, sends), `daw_section_mix` (a section override), `daw_loop` (the loop region — a section, a span of seconds, the whole project, or off): read the engine, create, rename, retune and open arrangements, search the library, watch the queue, submit an ACE-Step request, write a whole arrangement from one sentence (no model needed), name, add and move the sections of a song, measure a render (peak, RMS, loudness, bands) to describe it, and press play/stop on the open page.
 * **the door** — `.acryl/bin/acryl look`, `act`, `frame` and `window`, which read the open page as text and click, type, navigate, play and switch the frame like a person. The same verbs are tools in the chat (`door_look`, `door_act`), so "press play" works;
 * **the canvas picker** — Select in the frame bar turns a click on the studio into a "Selected: …" chip the next message carries.
 
@@ -97,12 +97,12 @@ The home page opens on three templates — Lo-fi, Cinematic, Club — that are o
 
 A new project the agent creates opens with two lanes, a master and a tempo, so it is a real arrangement and not a blank page.
 
-Twenty-two tools, from reading the engine to pressing Play on the open page:
+Twenty-three tools, from reading the engine to pressing Play on the open page:
 
 - `daw_status`, `daw_projects`, `daw_project`, `daw_create_project`, `daw_rename_project`, `daw_tracks`, `daw_jobs`, `daw_generate`
 - `daw_sketch`, `daw_set_tempo`, `daw_open_editor`
 - `daw_sections`, `daw_add_section`, `daw_set_section`, `daw_move_section`, `daw_duplicate_section`
-- `daw_harmony`, `daw_mix`, `daw_section_mix`
+- `daw_harmony`, `daw_mix`, `daw_section_mix`, `daw_loop`
 - `daw_analyse` (peak, RMS, loudness, clipping, bands of a render), `daw_play`, `daw_stop`
 
 See the docs portal's **Milestones** page, `specs/ROADMAP.md` and `specs/OPEN.md` (what is open and why) for the state.
@@ -113,7 +113,7 @@ See the docs portal's **Milestones** page, `specs/ROADMAP.md` and `specs/OPEN.md
 | --- | --- |
 | `daw-backend` | Starts the Python engine when it is not answering, stops it with the app. |
 | `daw` | Serves the built interface, `/docs`, and `/api/*` forwarded to the engine. |
-| `daw-tools` | The studio's twenty-two tools for the frame's chat (DSH `defineTool`). |
+| `daw-tools` | The studio's twenty-three tools for the frame's chat (DSH `defineTool`). |
 | `harmony` | The music-theory service (scales, chords, keys, Roman numerals) at `/api/harmony`. |
 | `sandbox`, `extensions`, `plugin-share` | The sandbox installed plugins run in, the plugins themselves, sharing. |
 | `routes`, `acryl-node-server`, `acryl-door`, `home`, `router` | The app's own pages, the server, the door, home widgets, routing. |

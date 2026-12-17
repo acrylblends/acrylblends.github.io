@@ -112,6 +112,7 @@ test('the frame’s agent gets the studio’s tools, as DSH definitions', () => 
     'daw_harmony',
     'daw_mix',
     'daw_section_mix',
+    'daw_loop',
   ])
     assert.ok(names.includes(name), `${name} is registered`)
   for (const tool of tools) {

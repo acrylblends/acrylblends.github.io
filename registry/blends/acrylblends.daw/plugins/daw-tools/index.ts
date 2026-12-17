@@ -608,6 +608,56 @@ export function dawTools(ctx: Context): Array<ReturnType<typeof defineTool>> {
         }, exec.signal),
     }),
     defineTool({
+      name: 'daw_loop',
+      description:
+        'Set the loop region of a project (the span the transport repeats): the range of a section, an explicit start/end in seconds, the whole project, or turn the loop off. The editor uses the loop the next time it plays.',
+      parameters: {
+        project: { type: 'integer', required: true, description: 'The project id.' },
+        on: { type: 'boolean', description: 'true (default) turns the loop on; false turns it off.' },
+        section: { type: 'string', description: 'A section id or name: loop exactly its start and end.' },
+        start: { type: 'number', description: 'Loop start in seconds (when no section is given).' },
+        end: { type: 'number', description: 'Loop end in seconds (when no section is given).' },
+      },
+      output,
+      execute: (args, exec) =>
+        withEngine(async (url) => {
+          const current = await dawJson<{ id: number; name: string; data?: Record<string, unknown> }>(url, `/api/projects/${String(args.project)}`, { signal: exec.signal })
+          const data = current.data ?? {}
+          const on = args.on === undefined ? true : Boolean(args.on)
+          const sections = Array.isArray(data.sections) ? (data.sections as Array<Record<string, unknown>>) : []
+          let start: number | undefined
+          let end: number | undefined
+          if (args.section !== undefined) {
+            const wanted = String(args.section).trim().toLowerCase()
+            const section = sections.find((s) => String(s.id) === String(args.section)) ?? sections.find((s) => String(s.name ?? '').toLowerCase() === wanted)
+            if (!section) throw new Error(`no section named ${String(args.section)}; daw_sections lists them`)
+            start = Number(section.startSec ?? 0)
+            end = Number(section.endSec ?? 0)
+          } else if (args.start !== undefined || args.end !== undefined) {
+            if (args.start === undefined || args.end === undefined) throw new Error('give both start and end, or a section')
+            start = Number(args.start)
+            end = Number(args.end)
+          } else {
+            const existing = data.loopRegion as { start?: number; end?: number } | undefined
+            start = typeof existing?.start === 'number' ? existing.start : 0
+            end = typeof existing?.end === 'number' ? existing.end : 0
+            if (end <= start) {
+              // the whole project: the farthest clip end
+              let last = 0
+              for (const lane of (Array.isArray(data.lanes) ? data.lanes : []) as Array<{ clips?: Array<{ timelineStart?: number; trimStart?: number; trimEnd?: number }> }>) {
+                for (const clip of lane.clips ?? []) last = Math.max(last, Number(clip.timelineStart ?? 0) + Math.max(0, Number(clip.trimEnd ?? 0) - Number(clip.trimStart ?? 0)))
+              }
+              start = 0
+              end = last
+            }
+          }
+          if (!(end > start) || start < 0) throw new Error('the loop end must be after its start')
+          const loopRegion = { start, end, enabled: on }
+          const saved = await dawJson(url, `/api/projects/${String(args.project)}`, { method: 'PUT', body: { data: { ...data, loopRegion } }, signal: exec.signal })
+          return { id: (saved as { id: number }).id, loopRegion }
+        }, exec.signal),
+    }),
+    defineTool({
       name: 'daw_harmony',
       description:
         'The harmony of a project: the key its notes are in (tonic, mode, fit score) and, bar by bar, the pitch classes, the chord symbol and its Roman numeral in that key. Numbers are the studio\'s number system inside the answer (1 = C … 12 = B); symbols are for people.',

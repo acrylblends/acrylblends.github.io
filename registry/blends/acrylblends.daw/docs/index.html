@@ -310,7 +310,7 @@ npm run dev</code></pre>
       <p>The agent is not a widget inside the page. In <code>npm run dev</code> the app runs inside the <b>ACRYL frame</b>, whose right-hand panel is the chat (Chat, Claude Code, Codex, Pi, Terminal, Files, Git). Connect a model once in <b>Settings → Models</b>; after that the chat is one keystroke from the studio.</p>
       <figure><img class="shot" src="screenshots/frame.png" alt="The ACRYL frame with the studio in the canvas and the chat on the right"><figcaption>The frame: versions on the left, the studio in the canvas, the chat on the right. No agent UI sits inside the page.</figcaption></figure>
       <h3>What the chat gets</h3>
-      <p>The <code>daw-tools</code> plugin registers twenty-two tools on DSH's tool registry, which is the registry the frame's chat reads. They are ordinary tool calls: the model names them and the plugin answers from the engine.</p>
+      <p>The <code>daw-tools</code> plugin registers twenty-three tools on DSH's tool registry, which is the registry the frame's chat reads. They are ordinary tool calls: the model names them and the plugin answers from the engine.</p>
       <table>
         <tr><th>Tool</th><th>Answers</th></tr>
         <tr><td><code>daw_status</code></td><td>Is the engine up, which engines are ready, GPU and RAM, what the queue is doing.</td></tr>
@@ -328,6 +328,7 @@ npm run dev</code></pre>
         <tr><td><code>daw_play</code> · <code>daw_stop</code></td><td>Press the transport on the open page, through the door (the transport lives in the page, not the engine).</td></tr>
         <tr><td><code>daw_harmony</code></td><td>The key of a project's notes and the chord + Roman numeral of each bar.</td></tr>
         <tr><td><code>daw_mix</code></td><td>Set a lane's (or the master's) volume, pan, mute, solo and sends — the agent can mix.</td></tr>
+        <tr><td><code>daw_loop</code></td><td>Set or clear the loop region: a section, a span in seconds, the whole project.</td></tr>
         <tr><td><code>daw_section_mix</code></td><td>Give one lane a different volume or mute for one section (drop the pad in the verse, lift the bass in the chorus).</td></tr>
       </table>
       <h3>Mixing through the agent</h3>
@@ -354,13 +355,13 @@ npm run dev</code></pre>
         <tr><td>002</td><td>Arrangement sections</td><td>done</td><td>Sections bar: loop, rename, add, move, duplicate, mute; per-section volume; agent section tools.</td></tr>
         <tr><td>003</td><td>Timeline editing power</td><td>active</td><td>Quantize (Q), copy/paste, ripple, volume automation lanes; open: comping (needs recording), tempo map (design note).</td></tr>
         <tr><td>004</td><td>Mixer pro</td><td>done</td><td>Meters, channel presets, shared reverb/delay sends.</td></tr>
-        <tr><td>005</td><td>Generation workflows</td><td>active</td><td>Takes, styles, LoRA training, prompt history; open: reference from the timeline.</td></tr>
+        <tr><td>005</td><td>Generation workflows</td><td>done</td><td>Takes, styles, LoRA training, prompt history, reference from a timeline clip.</td></tr>
         <tr><td>006</td><td>Library and assets</td><td>done</td><td>Drawer, drag to lane, used-by + guarded delete, folders, collections, tags, trash.</td></tr>
-        <tr><td>007</td><td>Notes and score</td><td>active</td><td>Piano roll, MIDI drop/export, clip ↔ staff editing; open: MIDI track mapping and tempo map.</td></tr>
-        <tr><td>008</td><td>Agent actions and playback</td><td>active</td><td>22 tools: analyse, play/stop, sections, harmony, mix, sketch; open: result cards (frame-side).</td></tr>
+        <tr><td>007</td><td>Notes and score</td><td>done</td><td>Piano roll, MIDI drop/export (multi-track to lanes, tempo), clip ↔ staff editing, MusicXML.</td></tr>
+        <tr><td>008</td><td>Agent actions and playback</td><td>active</td><td>23 tools: analyse, play/stop/loop, sections, harmony, mix, sketch; open: result cards (frame-side), undo grouping, slash commands.</td></tr>
         <tr><td>009</td><td>Export and interchange</td><td>done</td><td>Loudness, scopes (all/loop/selection/section/lane), tags, MIDI markers, MusicXML, stems/DAWproject, render reuse, progress + cancel, worker encode.</td></tr>
         <tr><td>010</td><td>Audio engine performance</td><td>active</td><td>Diagnostics, warp cache, non-blocking encode, render reuse; open: streaming long audio.</td></tr>
-        <tr><td>011</td><td>Onboarding and templates</td><td>active</td><td>First-run card, built-in and your templates, empty states, tour; open: tour → own-project handoff.</td></tr>
+        <tr><td>011</td><td>Onboarding and templates</td><td>done</td><td>First-run card, built-in and your templates, empty states, tour with a template handoff, seven-control Write mode.</td></tr>
         <tr><td>012</td><td>Keyboard and accessibility</td><td>done</td><td>Skip link, focus ring, shortcut sheet, timeline as a region, playhead as a slider, seven-control Write mode, RTL rehearsed in Arabic and Hebrew, zoom/overflow audit.</td></tr>
         <tr><td>013</td><td>Release and desktop</td><td>active</td><td>Tag → release workflow, CI on main, desktop wrapper removed (the frame is the desktop); installers shell-side.</td></tr>
         <tr><td>014</td><td>Music theory (Tonal-derived harmony)</td><td>done</td><td>Harmony engine, /api/harmony, Theory drawer, daw_harmony, scale-aware sketches.</td></tr>
@@ -374,7 +375,7 @@ npm run dev</code></pre>
         <tr><th>Row</th><th>Owns</th></tr>
         <tr><td><code>daw-backend</code></td><td>Probes the engine, starts it from <code>backend/.venv</code>, stops it with the app.</td></tr>
         <tr><td><code>daw</code></td><td>The built interface at its routes and assets, <code>/docs</code>, and <code>/api/*</code> forwarded to the engine.</td></tr>
-        <tr><td><code>daw-tools</code></td><td>The twenty-two tools the frame's chat calls.</td></tr>
+        <tr><td><code>daw-tools</code></td><td>The twenty-three tools the frame's chat calls.</td></tr>
         <tr><td><code>harmony</code></td><td>The music-theory service (scales, chords, keys, Roman numerals) at <code>/api/harmony</code>.</td></tr>
         <tr><td><code>sandbox</code> · <code>extensions</code> · <code>plugin-share</code></td><td>The sandbox an installed plugin runs in, the plugins, sharing.</td></tr>
         <tr><td><code>routes</code> · <code>acryl-node-server</code> · <code>acryl-door</code> · <code>home</code> · <code>router</code></td><td>The app's own pages, the server, the door, home widgets, routing.</td></tr>
