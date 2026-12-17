@@ -12,6 +12,11 @@
  * The scales and the chord symbols come from the harmony engine (`plugins/harmony/engine.ts`), the same one the
  * Theory drawer and `daw_harmony` use, so a sketch can be written in any scale the engine knows and its bars can be
  * named (Dm7, A#maj7). The hand-rolled major/minor tables below stay for the two common cases and the older tests.
+ *
+ * With `hook: true` the melody lane becomes a Hook: a monophonic lead locked to one rhythm cell, built from one-bar
+ * motifs that repeat and vary (A A A B, A B A B, A A B B, A B C D, A A A A) and follow a contour across each 4-bar
+ * phrase (rising, falling, arch, wave, flat). Deterministic: the same input writes the same notes every time, with
+ * no engine and no model. The chord bed and the bass stay underneath it in the same project format.
  */
 import { chordsOf, scaleById, scaleNumbers, type DiatonicChord } from '../harmony/engine.ts'
 
@@ -26,7 +31,41 @@ export interface SketchInput {
   readonly bars?: number
   /** A scale id from the harmony engine (`major:1` is Dorian, `major:4` Mixolydian). Defaults to the mode's scale. */
   readonly scale?: string
+  /** Write a monophonic hook (rhythm-locked motifs, repeated and varied) in place of the generic melody. */
+  readonly hook?: boolean
+  /** The hook's shape across each 4-bar phrase. Default `arch`. */
+  readonly contour?: HookContour
+  /** How the one-bar motifs repeat or vary across each 4-bar phrase. Default `aaab`. */
+  readonly motif?: HookMotif
+  /** The one-bar rhythm cell every bar locks to. Default `syncopated`. */
+  readonly rhythm?: HookRhythm
 }
+
+/** The shape of the hook across a 4-bar phrase. */
+export const HOOK_CONTOURS = ['rising', 'falling', 'arch', 'wave', 'flat'] as const
+export type HookContour = (typeof HOOK_CONTOURS)[number]
+/** How the one-bar motifs repeat or vary across a 4-bar phrase: A A A B, A B A B, … */
+export const HOOK_MOTIFS = ['aaaa', 'aaab', 'abab', 'aabb', 'abcd'] as const
+export type HookMotif = (typeof HOOK_MOTIFS)[number]
+/** The one-bar rhythm cell a hook locks to. */
+export const HOOK_RHYTHMS = ['straight', 'syncopated', 'dotted'] as const
+export type HookRhythm = (typeof HOOK_RHYTHMS)[number]
+/** Each cell's note onsets in beats of a 4/4 bar; every bar of the hook uses the same cell. */
+export const HOOK_RHYTHM_CELLS: Record<HookRhythm, readonly number[]> = {
+  straight: [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5],
+  syncopated: [0, 0.5, 1.5, 2, 2.5, 3.5],
+  dotted: [0, 0.75, 1.5, 2, 2.75, 3.5],
+}
+/** How a contour maps a 4-bar phrase's position (0..1 across the phrase's bars) to a 0..1 register. */
+const CONTOUR_SHAPES: Record<HookContour, (t: number) => number> = {
+  rising: (t) => t,
+  falling: (t) => 1 - t,
+  arch: (t) => 1 - Math.abs(2 * t - 1),
+  wave: (t) => 0.5 + 0.5 * Math.sin(2 * Math.PI * 1.5 * t - Math.PI / 2),
+  flat: () => 0.4,
+}
+/** The in-bar shape of motif A: the offset from the bar's register, in chord-tone steps, per note of the rhythm. */
+const MOTIF_SHAPE = [0, 1, 2, 1] as const
 
 /** A note on a MIDI clip, in the shape the editor's player expects. */
 export interface SketchNote {
@@ -61,6 +100,16 @@ export interface Sketch {
   readonly chordNames: readonly string[]
   readonly lanes: readonly SketchLane[]
   readonly seconds: number
+  /** Whether the melody lane is a hook (monophonic, rhythm-locked, motif-built). */
+  readonly hook: boolean
+  /** The hook's contour across each 4-bar phrase (only with `hook: true`). */
+  readonly contour?: HookContour
+  /** The motif plan across each 4-bar phrase (only with `hook: true`). */
+  readonly motif?: HookMotif
+  /** The rhythm cell the hook locks to (only with `hook: true`). */
+  readonly rhythm?: HookRhythm
+  /** The motif letter of every bar, e.g. `A A A B A A A B` (only with `hook: true`). */
+  readonly motifPlan?: readonly string[]
   /** The timeline project, ready for `POST /api/projects`. */
   readonly project: Record<string, unknown>
 }
@@ -142,9 +191,9 @@ export function readBrief(brief: string | undefined): { mode: 'major' | 'minor';
 }
 
 /** The project name from a brief: the mode's own words, or the brief trimmed to a title. */
-function nameOf(brief: string | undefined, mode: string, bars: number): string {
+function nameOf(brief: string | undefined, mode: string, bars: number, hook = false): string {
   const words = (brief ?? '').replace(/[^\p{L}\p{N}\s-]/gu, ' ').replace(/\s+/gu, ' ').trim()
-  if (words === '') return `${mode === 'minor' ? 'Minor' : 'Major'} sketch, ${bars} bars`
+  if (words === '') return `${mode === 'minor' ? 'Minor' : 'Major'} ${hook ? 'hook' : 'sketch'}, ${bars} bars`
   return words.length <= 60 ? words[0]!.toUpperCase() + words.slice(1) : `${words.slice(0, 57)}…`
 }
 
@@ -172,6 +221,13 @@ export function sketch(input: SketchInput = {}): Sketch {
     : degrees.map((degree) => engineTriads[(degree - 1) % 7]?.roman ?? '?').join('–')
   const chordNames = perBar.map((degree) => engineChords[(degree - 1) % 7]?.symbol ?? '?')
 
+  const hookMode = input.hook === true
+  const contour: HookContour = HOOK_CONTOURS.includes(input.contour as HookContour) ? (input.contour as HookContour) : 'arch'
+  const motif: HookMotif = HOOK_MOTIFS.includes(input.motif as HookMotif) ? (input.motif as HookMotif) : 'aaab'
+  const rhythm: HookRhythm = HOOK_RHYTHMS.includes(input.rhythm as HookRhythm) ? (input.rhythm as HookRhythm) : 'syncopated'
+  const motifLetters = Array.from({ length: bars }, (_, bar) => motif[bar % 4]!.toUpperCase())
+  const beatSec = 60 / bpm
+
   const chords: SketchNote[] = []
   const bass: SketchNote[] = []
   const melody: SketchNote[] = []
@@ -188,6 +244,36 @@ export function sketch(input: SketchInput = {}): Sketch {
     bass.push({ note: bassNote, startSec: start, durationSec: barSec * 0.75, velocity: 82, channel: 1 })
     bass.push({ note: bassNote, startSec: start + barSec * 0.75, durationSec: barSec * 0.2, velocity: 64, channel: 1 })
 
+    if (hookMode) {
+      // The hook: one bar's chord tones as a ladder, a register that follows the contour across the 4-bar phrase,
+      // and the motif letter's shape for the bar. Every bar uses the same rhythm cell; the motif repeats or varies
+      // by the letter, so A A A B is three statements of one shape and a changed fourth.
+      const ladder = chordNotesInScale(scaleId, root, degree, 5, true)
+      const cell = HOOK_RHYTHM_CELLS[rhythm]
+      const phrasePosition = ((bar % 4) + 0.5) / 4
+      const register = Math.round(CONTOUR_SHAPES[contour](phrasePosition) * (ladder.length - 1))
+      const letter = motifLetters[bar]!
+      const baseShape = Array.from({ length: cell.length }, (_, index) => MOTIF_SHAPE[index % MOTIF_SHAPE.length]!)
+      const shape = baseShape.map((base, index) => {
+        if (letter === 'B') return base + 1
+        if (letter === 'C') return baseShape[cell.length - 1 - index]!
+        if (letter === 'D') return index === cell.length - 1 ? 0 : -base
+        return base
+      })
+      cell.forEach((onsetBeats, index) => {
+        const next = cell[index + 1] ?? 4
+        const durationBeats = Math.min(0.5, (next - onsetBeats) * 0.9)
+        const step = clamp(register + shape[index]!, 0, ladder.length - 1)
+        melody.push({
+          note: ladder[step]!,
+          startSec: start + onsetBeats * beatSec,
+          durationSec: durationBeats * beatSec,
+          velocity: onsetBeats % 1 === 0 ? 76 : 66,
+          channel: 1,
+        })
+      })
+      return
+    }
     // The melody: the chord's third and fifth, a step at a time, on the off-beats.
     const tones = chordNotesInScale(scaleId, root, degree, 5, false).slice(1)
     const shape = [tones[0]!, tones[1]!, tones[0]! + 2, tones[1]! - 1]
@@ -205,7 +291,7 @@ export function sketch(input: SketchInput = {}): Sketch {
   const lanes: SketchLane[] = [
     { id: 'chords', name: 'Chords', colorId: 'purple', instrument: 'triangle', notes: chords },
     { id: 'bass', name: 'Bass', colorId: 'blue', instrument: 'sine', notes: bass },
-    { id: 'melody', name: 'Melody', colorId: 'emerald', instrument: 'square', notes: melody },
+    { id: hookMode ? 'hook' : 'melody', name: hookMode ? 'Hook' : 'Melody', colorId: 'emerald', instrument: 'square', notes: melody },
   ]
 
   const lane = (sketchLane: SketchLane) => ({
@@ -241,7 +327,7 @@ export function sketch(input: SketchInput = {}): Sketch {
   }
 
   return {
-    name: nameOf(brief, mode, bars),
+    name: nameOf(brief, mode, bars, hookMode),
     root,
     mode,
     bpm,
@@ -252,6 +338,8 @@ export function sketch(input: SketchInput = {}): Sketch {
     chordNames,
     lanes,
     seconds,
+    hook: hookMode,
+    ...(hookMode ? { contour, motif, rhythm, motifPlan: motifLetters } : {}),
     project,
   }
 }

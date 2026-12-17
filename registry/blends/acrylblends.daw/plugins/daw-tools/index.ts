@@ -300,7 +300,7 @@ export function dawTools(ctx: Context): Array<ReturnType<typeof defineTool>> {
     defineTool({
       name: 'daw_sketch',
       description:
-        'Write a sketch into the studio from one sentence: a real timeline project with a chord pad, a bass and a melody, in the mode and tempo the words ask for. Works with no model installed, because the notes are written, not generated. The studio opens it at /editor/<id>. Numbers are the tonic (1 = C … 12 = B, sharps only); "dark", "sad", "epic", "driving", "chill" and "bright" pick the mode and the tempo when no number is given.',
+        'Write a sketch into the studio from one sentence: a real timeline project with a chord pad, a bass and a melody, in the mode and tempo the words ask for. With hook: true the melody lane becomes a Hook — a monophonic lead locked to one rhythm cell, built from one-bar motifs that repeat and vary (motif A A A B, A B A B, …) and follow a contour across each 4-bar phrase (rising, falling, arch, wave, flat) — deterministic, with no engine and no model, in the same project format. Works with no model installed, because the notes are written, not generated. The studio opens it at /editor/<id>. Numbers are the tonic (1 = C … 12 = B, sharps only); "dark", "sad", "epic", "driving", "chill" and "bright" pick the mode and the tempo when no number is given.',
       parameters: {
         brief: { type: 'string', description: 'What to sketch, e.g. "dark 8-bar intro" or "bright chorus at 128".' },
         root: { type: 'integer', description: 'The tonic: 1 = C, 2 = C#, … 12 = B. Default 1.' },
@@ -308,6 +308,10 @@ export function dawTools(ctx: Context): Array<ReturnType<typeof defineTool>> {
         bpm: { type: 'integer', description: 'Tempo, 40 to 240; the brief decides, else 100 (minor) / 120 (major).' },
         bars: { type: 'integer', description: 'How many bars, 2 to 64 (default 8).' },
         scale: { type: 'string', description: 'A scale id from the harmony engine, e.g. major:1 (Dorian) or major:4 (Mixolydian); defaults to the mode\'s scale (major:0 / major:5).' },
+        hook: { type: 'boolean', description: 'Write a monophonic hook (rhythm-locked motifs, repeated and varied) in place of the generic melody. The chord pad and the bass stay underneath.' },
+        contour: { type: 'string', enum: ['rising', 'falling', 'arch', 'wave', 'flat'], description: 'The hook\'s shape across each 4-bar phrase (default arch).' },
+        motif: { type: 'string', enum: ['aaaa', 'aaab', 'abab', 'aabb', 'abcd'], description: 'How the one-bar motifs repeat or vary across each 4-bar phrase, e.g. aaab is three statements and a changed fourth (default aaab).' },
+        rhythm: { type: 'string', enum: ['straight', 'syncopated', 'dotted'], description: 'The one-bar rhythm cell every bar of the hook locks to (default syncopated).' },
       },
       output,
       execute: (args, exec) => {
@@ -331,6 +335,10 @@ export function dawTools(ctx: Context): Array<ReturnType<typeof defineTool>> {
             scale: built.scale,
             chords: built.chordNames,
             lanes: built.lanes.map((lane) => ({ name: lane.name, instrument: lane.instrument, notes: lane.notes.length })),
+            hook: built.hook,
+            ...(built.hook
+              ? { contour: built.contour, motif: built.motif, rhythm: built.rhythm, motifPlan: (built.motifPlan ?? []).join('') }
+              : {}),
             note: 'It is a saved project: daw_open_editor opens it, or ask the door to navigate to the path.',
           }
         }, exec.signal)

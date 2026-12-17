@@ -1,7 +1,7 @@
 /** The sketch is pure: one sentence in, a timeline project out, with no engine and no model. */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { chordNotes, chordNotesInScale, progressionLabel, readBrief, sketch } from '../plugins/daw-tools/sketch.ts'
+import { HOOK_RHYTHM_CELLS, chordNotes, chordNotesInScale, progressionLabel, readBrief, sketch, type Sketch } from '../plugins/daw-tools/sketch.ts'
 
 test('a chord on a degree is the mode’s own thirds, stacked', () => {
   // C major on the tonic: C E G B
@@ -78,4 +78,91 @@ test('the harmony engine names the bars and knows more scales than major and min
   // The same chord on the same degree, written through the engine, has the same notes either way.
   assert.deepEqual(chordNotesInScale('major:5', 2, 1), chordNotes(2, 'minor', 1))
   assert.deepEqual(chordNotesInScale('major:0', 1, 5, 4, false), chordNotes(1, 'major', 5, 4, false))
+})
+
+/** The Hook lane and the ladder index of each note in its bar (the chord tones of that bar, in order). */
+function hookLadderIndices(built: Sketch): number[][] {
+  const lane = built.lanes.find((l) => l.name === 'Hook')
+  assert.ok(lane, 'a Hook lane')
+  const barSec = (60 / built.bpm) * 4
+  const indices: number[][] = []
+  for (let bar = 0; bar < built.bars; bar += 1) {
+    const degree = built.progression[bar]!
+    const ladder = chordNotesInScale(built.scale.id, built.root, degree, 5, true)
+    const inBar = lane.notes.filter((n) => n.startSec >= bar * barSec - 1e-9 && n.startSec < (bar + 1) * barSec - 1e-9)
+    indices.push(inBar.map((n) => ladder.indexOf(n.note)))
+  }
+  return indices
+}
+
+test('hook mode writes a monophonic, rhythm-locked Hook lane and leaves the bed underneath', () => {
+  const built = sketch({ brief: 'bright hook', bars: 8, bpm: 120, root: 1, mode: 'major', hook: true, contour: 'flat', motif: 'aaab', rhythm: 'straight' })
+  assert.equal(built.hook, true)
+  assert.equal(built.contour, 'flat')
+  assert.equal(built.motif, 'aaab')
+  assert.equal(built.rhythm, 'straight')
+  assert.deepEqual(built.motifPlan, ['A', 'A', 'A', 'B', 'A', 'A', 'A', 'B'])
+  assert.deepEqual(built.lanes.map((l) => l.name), ['Chords', 'Bass', 'Hook'])
+
+  const hook = built.lanes[2]!.notes
+  const barSec = (60 / built.bpm) * 4
+  const beatSec = 60 / built.bpm
+  // every bar locks to the same cell
+  for (let bar = 0; bar < built.bars; bar += 1) {
+    const onsets = hook
+      .filter((n) => n.startSec >= bar * barSec - 1e-9 && n.startSec < (bar + 1) * barSec - 1e-9)
+      .map((n) => (n.startSec - bar * barSec) / beatSec)
+    assert.deepEqual(onsets, [...HOOK_RHYTHM_CELLS.straight])
+  }
+  // monophonic: each note ends before the next starts, and all are chord tones of their bar
+  for (let i = 0; i + 1 < hook.length; i += 1) assert.ok(hook[i]!.startSec + hook[i]!.durationSec <= hook[i + 1]!.startSec + 1e-9)
+  for (const bar of hookLadderIndices(built)) for (const index of bar) assert.ok(index >= 0, 'hook notes are chord tones')
+  assert.ok(hook.every((n) => n.channel === 1))
+})
+
+test('the hook is deterministic: the same input writes the same notes', () => {
+  const input = { brief: 'dark hook', bars: 8, root: 2, mode: 'minor' as const, bpm: 90, hook: true, contour: 'arch' as const, motif: 'abab' as const, rhythm: 'dotted' as const }
+  const first = sketch(input)
+  const second = sketch(input)
+  assert.deepEqual(first.lanes, second.lanes)
+  assert.deepEqual(first.motifPlan, second.motifPlan)
+})
+
+test('the motif letters repeat and vary: A A A B is three statements and a changed fourth', () => {
+  const built = sketch({ bars: 4, mode: 'minor', root: 1, hook: true, contour: 'flat', motif: 'aaab', rhythm: 'straight' })
+  const [a, b, c, d] = hookLadderIndices(built)
+  assert.deepEqual(a, b)
+  assert.deepEqual(a, c)
+  assert.notDeepEqual(a, d)
+  const varied = sketch({ bars: 4, mode: 'minor', root: 1, hook: true, contour: 'flat', motif: 'abcd', rhythm: 'syncopated' })
+  const letters = hookLadderIndices(varied)
+  for (let i = 0; i < letters.length; i += 1) for (let j = i + 1; j < letters.length; j += 1) assert.notDeepEqual(letters[i], letters[j])
+})
+
+test('the contour shapes the hook across each 4-bar phrase', () => {
+  const mean = (built: Sketch): number[] =>
+    hookLadderIndices(built).map((bar) => bar.reduce((sum, n) => sum + n, 0) / bar.length)
+  const base = { bars: 4, mode: 'minor' as const, root: 1, hook: true, motif: 'aaaa' as const, rhythm: 'straight' as const }
+  const rising = mean(sketch({ ...base, contour: 'rising' }))
+  const falling = mean(sketch({ ...base, contour: 'falling' }))
+  const flat = mean(sketch({ ...base, contour: 'flat' }))
+  for (let i = 1; i < 4; i += 1) {
+    assert.ok(rising[i]! >= rising[i - 1]!, 'rising rises')
+    assert.ok(falling[i]! <= falling[i - 1]!, 'falling falls')
+  }
+  assert.ok(rising[3]! > rising[0]!)
+  assert.ok(falling[3]! < falling[0]!)
+  assert.ok(flat.every((value) => value === flat[0]), 'flat stays in one register')
+  // arch peaks in the middle
+  const arch = mean(sketch({ ...base, contour: 'arch' }))
+  assert.ok(arch[1]! >= arch[0]! && arch[2]! >= arch[3]!)
+})
+
+test('without hook mode the sketch is the plain three-lane melody and names itself a sketch', () => {
+  const plain = sketch({ bars: 4 })
+  assert.equal(plain.hook, false)
+  assert.equal(plain.contour, undefined)
+  assert.deepEqual(plain.lanes.map((l) => l.name), ['Chords', 'Bass', 'Melody'])
+  assert.equal(plain.name, 'Minor sketch, 4 bars')
+  assert.equal(sketch({ bars: 4, hook: true }).name, 'Minor hook, 4 bars')
 })
