@@ -6,7 +6,7 @@ kind: Blueprint
 metadata:
   id: acrylblends.daw
   name: "ACRYLDAW"
-  version: 0.13.1
+  version: 0.13.2
   category: media
   description: "An agent-driven music studio: generate songs locally, arrange them on a timeline, mix, score, and let an agent run the whole session — the blend, not the desktop app."
   license: MIT

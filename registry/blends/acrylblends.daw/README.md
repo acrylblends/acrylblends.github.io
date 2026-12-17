@@ -71,7 +71,7 @@ A GPU is strongly recommended (CUDA or Apple Metal); the header shows what is fr
 * **Notes** — the score YuE2 and ACE Music sing, editable, exported as MIDI or MusicXML.
 * **Automation** — a strip under each lane: click to add volume points, drag to shape the curve; the engine ramps the gain in playback and export.
 * **Export progress and cancel** — the offline render suspends between slices to report a percentage and to stop when Cancel is pressed.
-* **Non-blocking export** — the WAV/MP3 encode yields between slices, so the page stays responsive while a long mix writes.
+* **Non-blocking export** — the WAV/MP3 encode runs in a Web Worker (with a chunked main-thread fallback), so the page stays responsive while a long mix writes.
 * **Warp cache** — a stretched clip is computed once and kept in IndexedDB, so reopening a project plays warped audio at once.
 * **Diagnostics** — a drawer with the audio context state, sample rate, base latency, lanes, clips, notes, sections and the last render time; an unchanged project's repeat export reuses the last render (shown as *reused*).
 * **Theory** — the editor reads the notes: the key, and the chord and Roman numeral of each bar (the harmony engine ACRYL Composer uses: scales, chords, keys, circle of fifths, `/api/harmony`).

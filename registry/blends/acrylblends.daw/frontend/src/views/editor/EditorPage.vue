@@ -13,6 +13,7 @@ import { clipDuration, clipEnd, projectDuration, stretchFactor, warpKey } from '
 import type { Clip, EditorTool, Section, TimelineProject } from '../../audio/timelineTypes'
 import { encodeWav, encodeWavAsync } from '../../audio/wavEncoder'
 import { encodeMp3Async } from '../../audio/mp3Encoder'
+import { encodeOffThread } from '../../audio/encodeWorkerClient'
 import { exportForDaw } from '../../utils/dawExport'
 import { parseMidiBytes } from '../../audio/miniMidiPlayer'
 import { saveUserTemplate } from '../../utils/userTemplates'
@@ -1122,8 +1123,9 @@ async function doExport(): Promise<void> {
       exportedOk.value = true
       return
     }
-    // The encode yields between slices so a long mix does not freeze the page; the WAV carries the tags above.
-    const blob = fmt === 'wav' ? await encodeWavAsync(rendered, undefined, wavMeta) : await encodeMp3Async(rendered, 192, undefined, wavMeta)
+    // The encode runs in a worker (falling back to the chunked main-thread encoder), so the page stays responsive.
+    const offThread = await encodeOffThread(fmt === 'wav' ? 'wav' : 'mp3', rendered, 192, wavMeta)
+    const blob = offThread ?? (fmt === 'wav' ? await encodeWavAsync(rendered, undefined, wavMeta) : await encodeMp3Async(rendered, 192, undefined, wavMeta))
     downloadBlob(blob, `${exportName}.${fmt}`)
 
     await tracksApi.saveTrack(
