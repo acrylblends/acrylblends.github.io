@@ -1296,6 +1296,7 @@ title: 'Trash and tags', text: 'Deleted tracks go to the library\'s trash and st
     cancelExport: 'Cancel',
     scopeAll: 'Whole project',
     scopeLoop: 'Loop region',
+    scopeSelection: 'Selected clip',
     scopeSections: 'A section',
     scopeLanes: 'A lane',
     loudnessOff: 'As mixed',

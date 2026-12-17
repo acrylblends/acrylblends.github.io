@@ -43,6 +43,7 @@ export type ExportScope =
   | { kind: 'lane'; laneId: string }
   | { kind: 'section'; sectionId: string }
   | { kind: 'loop' }
+  | { kind: 'selection'; startSec: number; endSec: number }
 
 export interface ScopedExport {
   project: Project
@@ -112,6 +113,13 @@ export function scopeProject(project: Project, scope: ExportScope): ScopedExport
     }
     cutToRange(copy, Math.max(0, loop.start), loop.end)
     return { project: copy, label: ' - loop' }
+  }
+
+  if (scope.kind === 'selection') {
+    const from = Math.max(0, scope.startSec)
+    const to = Math.max(from + 0.01, scope.endSec)
+    cutToRange(copy, from, to)
+    return { project: copy, label: ' - selection' }
   }
 
   const section = (copy.sections ?? []).find((s) => s.id === scope.sectionId)

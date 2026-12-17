@@ -50,3 +50,14 @@ test('a loop-region export is the loop range as its own project', () => {
   // no section was named, so its overrides are not folded in
   assert.equal(out.project.lanes![0]!.settings!.volume, 1)
 })
+
+test('a selection export cuts to the selected range and keeps no overrides', () => {
+  const out = scopeProject(project as never, { kind: 'selection', startSec: 1, endSec: 5 })
+  assert.equal(out.label, ' - selection')
+  assert.equal(out.project.sections, undefined)
+  const chords = out.project.lanes![0]!
+  assert.equal(chords.clips![0]!.trimStart, 1)
+  assert.equal(chords.clips![0]!.trimEnd, 5)
+  assert.equal(chords.clips![0]!.timelineStart, 0)
+  assert.equal(chords.settings!.volume, 1)
+})

@@ -9,7 +9,7 @@ import { useTimelineEngine } from '../../composables/useTimelineEngine'
 import { getSharedAudioCtx } from '../../composables/audioPlayback'
 import { decodeStem, defaultMasterSettings, defaultChannelSettings } from '../../audio/mixerEngine'
 import type { ChannelSettings } from '../../audio/mixerEngine'
-import { clipDuration, projectDuration, stretchFactor, warpKey } from '../../audio/timelineTypes'
+import { clipDuration, clipEnd, projectDuration, stretchFactor, warpKey } from '../../audio/timelineTypes'
 import type { Clip, EditorTool, Section, TimelineProject } from '../../audio/timelineTypes'
 import { encodeWav, encodeWavAsync } from '../../audio/wavEncoder'
 import { encodeMp3Async } from '../../audio/mp3Encoder'
@@ -90,6 +90,14 @@ function scopeOf(key: string): ExportScope {
   if (key.startsWith('section:')) return { kind: 'section', sectionId: key.slice(8) }
   if (key.startsWith('lane:')) return { kind: 'lane', laneId: key.slice(5) }
   if (key === 'loop') return { kind: 'loop' }
+  if (key === 'selection') {
+    const id = store.selectedClipId
+    for (const lane of store.project.lanes) {
+      const clip = lane.clips.find((c) => c.id === id)
+      if (clip) return { kind: 'selection', startSec: clip.timelineStart, endSec: clipEnd(clip, store.project.bpm || 120) }
+    }
+    return { kind: 'all' }
+  }
   return { kind: 'all' }
 }
 /** Stem export progress ("3/7"), shown on the export button. */
@@ -1801,6 +1809,7 @@ onBeforeRouteLeave((_to, _from, next) => {
         >
           <option value="all">{{ t('editor.scopeAll') }}</option>
           <option v-if="store.project.loopRegion" value="loop">{{ t('editor.scopeLoop') }}</option>
+          <option v-if="store.selectedClipId" value="selection">{{ t('editor.scopeSelection') }}</option>
           <optgroup v-if="sections.length" :label="t('editor.scopeSections')">
             <option v-for="s in sections" :key="s.id" :value="`section:${s.id}`">{{ s.name }}</option>
           </optgroup>
