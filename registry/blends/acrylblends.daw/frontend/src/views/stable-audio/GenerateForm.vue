@@ -23,6 +23,7 @@ import HelpSection from '../../components/shared/help/HelpSection.vue'
 import HelpList from '../../components/shared/help/HelpList.vue'
 import HelpExamples from '../../components/shared/help/HelpExamples.vue'
 import LibraryPicker from '../../components/editor/LibraryPicker.vue'
+import { useReferenceStore } from '../../stores/reference'
 import ParamGroups from '../../components/shared/params/ParamGroups.vue'
 import SimpleChoices from '../../components/shared/params/SimpleChoices.vue'
 import type { SimpleChoice } from '../../components/shared/params/SimpleChoices.vue'
@@ -222,6 +223,14 @@ const refName = ref('')
 const refDurationSec = ref(0)
 const refTrackId = ref<number | null>(null)
 const refLoading = ref(false)
+const refHandoff = useReferenceStore()
+/** A reference handed over from an editor clip: applied as the reference audio, once. */
+function applyPendingReference(): void {
+  const p = refHandoff.take()
+  if (p) void onPickFromLibrary(p)
+}
+watch(() => refHandoff.pending, () => applyPendingReference())
+onMounted(() => applyPendingReference())
 const refMode = ref<Sa3RefMode>('cover')
 // Measured on a drums stem with an organ prompt: at 0.5 the result is still the drums (the source's
 // timbre survives), from about 0.3 down the words win. Upstream's own restyle example uses 0.1.

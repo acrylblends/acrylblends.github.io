@@ -3,7 +3,7 @@
 // the style, the Melody button with its ways (ACE Music makes it up, with the notes written first or not; ACE Music
 // writes the notes and the user fixes them; the user's own notes; a cover of a track), the length and Create.
 // Rarely changed things (the musical frame, the seed, sampling per stage, the sampler) wait under Settings.
-import { computed, nextTick, onBeforeUnmount, reactive, ref, watch, watchEffect } from 'vue'
+import { computed, onMounted, nextTick, onBeforeUnmount, reactive, ref, watch, watchEffect } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useI18n } from 'vue-i18n'
 import { useAceMusicStore } from '../../stores/aceMusic'
@@ -51,6 +51,7 @@ import ChevronIcon from '../../components/shared/icons/ChevronIcon.vue'
 import LibraryIcon from '../../components/shared/icons/LibraryIcon.vue'
 import UploadIcon from '../../components/shared/icons/UploadIcon.vue'
 import LibraryPicker from '../../components/editor/LibraryPicker.vue'
+import { useReferenceStore } from '../../stores/reference'
 
 const { t, tm } = useI18n()
 const store = useAceMusicStore()
@@ -125,6 +126,14 @@ if (notesBaseRev.value !== ws.notesRev) {
 ws.formEditor()
 /** The library picker: a cover's track ("Cover"), or a song to take the notes from ("Mine" → From a song). */
 const pickerFor = ref<null | 'cover' | 'notes'>(null)
+const reference = useReferenceStore()
+/** A reference handed over from an editor clip: taken as the cover's source, once. */
+function applyPendingReference(): void {
+  const p = reference.take()
+  if (p) { pickerFor.value = 'cover'; onPicked(p) }
+}
+watch(() => reference.pending, () => applyPendingReference())
+onMounted(() => applyPendingReference())
 
 // ---- Settings: what a song does not need to be made (the frame, the seed, the tuning), a panel over the form ----
 const moreOpen = ref(false)

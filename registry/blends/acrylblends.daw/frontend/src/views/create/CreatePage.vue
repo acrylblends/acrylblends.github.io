@@ -40,6 +40,7 @@ import ScoreIcon from '../../components/score/ScoreIcon.vue'
 import { createEngineOf, engineChosen, hasNotes, useNotesView } from '../../composables/useNotesView'
 import { lyricsUnfolded } from '../../composables/useLyricsUnfold'
 import { useScoreWorkspace } from '../../stores/scoreWorkspace'
+import { useReferenceStore } from '../../stores/reference'
 
 /**
  * Create: one page for the four engines. The engines are a rail on the left (a row of tabs on a phone), the
@@ -53,6 +54,7 @@ const route = useRoute()
 const router = useRouter()
 /** The player bar takes the bottom of the window while a track is loaded: the form's column ends above it. */
 const player = usePlayerStore()
+const referenceStore = useReferenceStore()
 // ---- prompt history: a dialog over the session, and "Use" puts a prompt back into its engine's form ----
 const historyOpen = ref(false)
 function useHistoryPrompt(engineName: string, prompt: string): void {
@@ -287,6 +289,14 @@ watch([takes, loaded], ([list, ready]) => {
       ? 'max(30rem, calc(100dvh - var(--header-h, 4rem) - 1.75rem - var(--player-h, 4.25rem)))'
       : 'max(30rem, calc(100dvh - var(--header-h, 4rem) - 1.75rem))' }"
   >
+    <!-- a reference handed from an editor clip: the form it was taken into loaded it -->
+    <p
+      v-if="referenceStore.lastLabel" role="status"
+      class="col-span-full flex items-center justify-between gap-2 rounded-lg border border-accent1/40 bg-accent1/10 px-3 py-1.5 text-xs text-text"
+    >
+      <span>{{ t('create.referenceReady', { name: referenceStore.lastLabel }) }}</span>
+      <button type="button" class="text-text-dim hover:text-text" :aria-label="t('common.close')" @click="referenceStore.clearLast()">✕</button>
+    </p>
     <!-- the takes' news for a screen reader: queued, ready, failed (see the watcher) -->
     <p class="sr-only" role="status" aria-live="polite" aria-atomic="true">{{ announcement }}</p>
 

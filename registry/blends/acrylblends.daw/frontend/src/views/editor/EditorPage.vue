@@ -17,6 +17,7 @@ import { encodeOffThread } from '../../audio/encodeWorkerClient'
 import { exportForDaw } from '../../utils/dawExport'
 import { parseMidiBytes } from '../../audio/miniMidiPlayer'
 import { saveUserTemplate } from '../../utils/userTemplates'
+import { useReferenceStore } from '../../stores/reference'
 import { scopeProject, type ExportScope } from '../../utils/exportScope'
 import { normalizeToLufs } from '../../utils/loudness'
 import { makeZip } from '../../utils/zip'
@@ -74,6 +75,7 @@ const props = defineProps<{ id: string }>()
 
 const store = useEditorStore()
 const settingsStore = useSettingsStore()
+const referenceStore = useReferenceStore()
 const aiParts = useAiPartsStore()
 const engine = useTimelineEngine()
 const router = useRouter()
@@ -612,6 +614,33 @@ const selectedMidiClip = computed(() => {
   }
   return null
 })
+// ---- "Use as reference": the selected clip's audio goes to a Create form (ACE-Step, Stable Audio or ACE Music) ----
+const referenceMenuOpen = ref(false)
+const REFERENCE_ENGINES = ['ace_step', 'stable_audio', 'ace_music'] as const
+function sendReference(engine: string): void {
+  const clip = selectedMidiClip.value ?? (() => {
+    const id = store.selectedClipId
+    for (const lane of store.project.lanes) {
+      const found = lane.clips.find((c) => c.id === id)
+      if (found) return found
+    }
+    return null
+  })()
+  if (!clip || !clip.sourceUrl) return
+  referenceStore.set({ sourceUrl: clip.sourceUrl, sourceLabel: clip.sourceLabel || 'Reference' })
+  referenceMenuOpen.value = false
+  void router.push({ name: 'create', query: { engine } })
+}
+const referenceClip = computed(() => {
+  const id = store.selectedClipId
+  if (!id) return null
+  for (const lane of store.project.lanes) {
+    const clip = lane.clips.find((c) => c.id === id)
+    if (clip) return clip.sourceUrl ? clip : null
+  }
+  return null
+})
+
 function togglePianoRoll(): void {
   if (!selectedMidiClip.value) return
   pianoRollOpen.value = !pianoRollOpen.value
@@ -1976,6 +2005,19 @@ onBeforeRouteLeave((_to, _from, next) => {
           type="button" class="tg" :disabled="!selectedMidiClip" :title="t('editor.scoreTitle')"
           @click="openScore"
         >{{ t('editor.scoreButton') }}</button>
+        <div class="relative">
+          <button
+            type="button" class="tg" :disabled="!referenceClip" :aria-expanded="referenceMenuOpen" :title="t('editor.referenceTitle')"
+            @click="referenceMenuOpen = !referenceMenuOpen"
+          >{{ t('editor.reference') }}</button>
+          <div v-if="referenceMenuOpen" class="absolute left-0 top-full z-40 mt-1 w-56 rounded-lg border border-border bg-panel p-1 shadow-xl" role="menu">
+            <p class="px-2 py-1 text-[11px] text-text-dim">{{ t('editor.referenceHint') }}</p>
+            <button v-for="engine in REFERENCE_ENGINES" :key="engine" type="button" role="menuitem"
+              class="block w-full rounded-md px-2 py-1.5 text-left text-xs text-text hover:bg-panel-2"
+              @click="sendReference(engine)"
+            >{{ t(`editor.referenceTo.${engine}`) }}</button>
+          </div>
+        </div>
         <button
           type="button"
           class="tg"

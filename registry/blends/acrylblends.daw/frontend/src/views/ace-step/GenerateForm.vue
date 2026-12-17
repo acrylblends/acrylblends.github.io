@@ -43,6 +43,7 @@ import { aceVocalLanguage, ACE_VOCAL_LANGUAGES, guessVocalLanguage, vocalLanguag
 import { useEnginesStore } from '../../stores/engines'
 import { useFormDraft } from '../../composables/useFormDraft'
 import LibraryPicker from '../../components/editor/LibraryPicker.vue'
+import { useReferenceStore } from '../../stores/reference'
 import { useRouter } from 'vue-router'
 import { useLyricsUnfold } from '../../composables/useLyricsUnfold'
 import LyricsUnfoldButton from '../../components/shared/LyricsUnfoldButton.vue'
@@ -342,6 +343,18 @@ const customLyrics = ref('')
 /** The reference track. There is no switch: a track chosen in the "Reference" pill's panel is what turns the
  *  reference mode on (removing it goes back to a new song). The file cannot be kept in the draft, so neither is the mode. */
 const refAudioFile = ref<File | null>(null)
+const reference = useReferenceStore()
+/** A reference handed over from an editor clip: applied as the reference audio, once. */
+function applyPendingReference(): void {
+  const p = reference.take()
+  if (p) {
+    // the reference lives in the custom form: open it so the pill is in view
+    mode.value = 'custom'
+    void onRefPick(p)
+  }
+}
+watch(() => reference.pending, () => applyPendingReference())
+onMounted(() => applyPendingReference())
 const useRefAudio = computed(() => !!refAudioFile.value)
 const taskType = ref<TaskType>('cover')
 const repaintStart = ref<number | null>(null)
