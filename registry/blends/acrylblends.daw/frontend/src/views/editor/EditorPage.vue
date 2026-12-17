@@ -705,6 +705,14 @@ const diag = computed(() => {
       if (clip.type === 'midi') midiNotes += clip.notes?.length ?? 0
     }
   }
+  // Memory the page is holding: every decoded clip buffer, and the JS heap where the browser tells us (Chrome).
+  let decodedBytes = 0
+  let decodedSeconds = 0
+  for (const buffer of buffers.value.values()) {
+    decodedBytes += buffer.length * buffer.numberOfChannels * 4
+    decodedSeconds += buffer.duration
+  }
+  const heap = (performance as unknown as { memory?: { usedJSHeapSize: number; jsHeapSizeLimit: number } }).memory
   return {
     sampleRate: ctx.sampleRate,
     baseLatencyMs: Math.round((ctx.baseLatency || 0) * 1000),
@@ -716,6 +724,11 @@ const diag = computed(() => {
     bpm: store.project.bpm,
     sections: store.project.sections?.length ?? 0,
     lastRender: lastRender.value,
+    decodedMb: Math.round(decodedBytes / 104857.6) / 10,
+    decodedSeconds: Math.round(decodedSeconds),
+    decodedBuffers: buffers.value.size,
+    heapMb: heap ? Math.round(heap.usedJSHeapSize / 1048576) : null,
+    heapLimitMb: heap ? Math.round(heap.jsHeapSizeLimit / 1048576) : null,
   }
 })
 const theory = ref<{ key: TheoryKey | null; bars: TheoryBar[]; notes: number; bpm: number } | null>(null)
@@ -2477,6 +2490,9 @@ onBeforeRouteLeave((_to, _from, next) => {
         <div class="flex justify-between gap-2"><dt class="text-text-dim">{{ t('editor.diagSections') }}</dt><dd class="font-mono text-text">{{ diag.sections }}</dd></div>
         <div class="flex justify-between gap-2"><dt class="text-text-dim">{{ t('editor.diagDuration') }}</dt><dd class="font-mono text-text">{{ diag.seconds }} s</dd></div>
         <div v-if="diag.lastRender" class="flex justify-between gap-2"><dt class="text-text-dim">{{ t('editor.diagLastRender') }}</dt><dd class="font-mono text-text">{{ diag.lastRender.ms }} ms · {{ diag.lastRender.format }}{{ diag.lastRender.reused ? ' · ' + t('editor.diagReused') : '' }}</dd></div>
+        <div class="flex justify-between gap-2"><dt class="text-text-dim">{{ t('editor.diagDecoded') }}</dt><dd class="font-mono text-text">{{ diag.decodedMb }} MB · {{ diag.decodedSeconds }} s · {{ diag.decodedBuffers }}</dd></div>
+        <div v-if="diag.heapMb !== null" class="flex justify-between gap-2"><dt class="text-text-dim">{{ t('editor.diagHeap') }}</dt><dd class="font-mono text-text">{{ diag.heapMb }} / {{ diag.heapLimitMb }} MB</dd></div>
+        <p v-if="diag.decodedMb > 512" class="mt-2 rounded-md border border-status-queued/50 bg-status-queued/10 px-2 py-1.5 text-[11px] leading-4 text-text">{{ t('editor.diagDecodedWarn', { mb: diag.decodedMb }) }}</p>
       </dl>
     </aside>
     <!-- The theory drawer: the key and the chord of each bar, from the project's own notes -->
