@@ -120,6 +120,7 @@ See the docs portal's **Milestones** page, `specs/ROADMAP.md` and `specs/OPEN.md
 | `daw-backend` | Starts the Python engine when it is not answering, stops it with the app. |
 | `daw` | Serves the built interface, `/docs`, and `/api/*` forwarded to the engine. |
 | `daw-tools` | The studio's twenty-three tools for the frame's chat (DSH `defineTool`). |
+| `daw-commands` | Three slash commands for the composer: `/daw-open <project>`, `/daw-play`, `/daw-stop` (host-side, no model message). |
 | `harmony` | The music-theory service (scales, chords, keys, Roman numerals) at `/api/harmony`. |
 | `sandbox`, `extensions`, `plugin-share` | The sandbox installed plugins run in, the plugins themselves, sharing. |
 | `routes`, `acryl-node-server`, `acryl-door`, `home`, `router` | The app's own pages, the server, the door, home widgets, routing. |

@@ -6,7 +6,7 @@ kind: Blueprint
 metadata:
   id: acrylblends.daw
   name: "ACRYLDAW"
-  version: 0.15.0
+  version: 0.15.1
   category: media
   description: "An agent-driven music studio: generate songs locally, arrange them on a timeline, mix, score, and let an agent run the whole session — the blend, not the desktop app."
   license: MIT
@@ -44,6 +44,9 @@ spec:
     # The studio's tools for the frame's agent: status, projects, library, queue, one ACE-Step request, a sketch, the tempo.
     - id: daw-tools
       name: daw-tools
+    # The studio's slash commands for the frame's composer: open a project in the editor, play, stop (no model message).
+    - id: daw-commands
+      name: daw-commands
     # The app's own pages and API.
     - id: routes
       name: routes
