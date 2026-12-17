@@ -77,6 +77,8 @@ export const useEditorStore = defineStore('editor', {
     loading: false,
     saving: false,
     error: null as string | null,
+    /** The server's updated_at of the loaded project: a newer one means the agent (or another tab) edited it. */
+    updatedAt: '',
     history: [] as string[],
     historyIndex: -1,
   }),
@@ -151,6 +153,7 @@ export const useEditorStore = defineStore('editor', {
       this.loadSeq++
       this.loading = false
       this.projectId = null
+      this.updatedAt = ''
       this.projectName = t('storeErrors.newProject')
       this.project = emptyProject()
       this.playheadSec = 0
@@ -173,6 +176,7 @@ export const useEditorStore = defineStore('editor', {
         this.session++
         this.projectId = full.id
         this.projectName = full.name
+        this.updatedAt = full.updated_at
         this.project = full.data
         this.playheadSec = 0
         this.playing = false
@@ -205,9 +209,11 @@ export const useEditorStore = defineStore('editor', {
           // not be attached to the project that is open now.
           if (session !== this.session) return false
           this.projectId = created.id
+          this.updatedAt = created.updated_at
         } else {
-          await projectsApi.updateProject(this.projectId, { name: sentName, data: this.project })
+          const saved = await projectsApi.updateProject(this.projectId, { name: sentName, data: this.project })
           if (session !== this.session) return false
+          this.updatedAt = saved.updated_at
         }
         // Edits made while the request was in flight still count as unsaved.
         // Compare the live project, not the last undo step: a lane rename

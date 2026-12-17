@@ -33,6 +33,7 @@ import { getCachedWarp, putCachedWarp } from '../../utils/warpCache'
 import { TRACK_COLORS } from '../../utils/trackColors'
 import { detectBpm } from '../../audio/bpmDetector'
 import * as tracksApi from '../../api/tracks'
+import * as projectsApi from '../../api/projects'
 import ChannelStrip from '../../components/shared/ChannelStrip.vue'
 import { loadPresets, savePreset, removePreset, type ChannelPreset } from '../../audio/channelPresets'
 import TimelineLane from '../../components/editor/TimelineLane.vue'
@@ -111,6 +112,9 @@ const exportedKind = ref<'mix' | 'daw'>('mix')
 const exporting = ref(false)
 /** Set by the Cancel button while an export runs: the render stops at its next suspend point. */
 const exportCancel = ref(false)
+/** The loaded project changed on the server since it was read (an agent's tool or another window edited it). */
+const externalChange = ref(false)
+let externalTimer: ReturnType<typeof setInterval> | null = null
 const exportError = ref<string | null>(null)
 const exportedOk = ref(false)
 const showHelpModal = ref(false)
@@ -1259,6 +1263,7 @@ async function restoreTrashed(): Promise<void> {
 
 async function load(): Promise<void> {
   const token = ++loadToken
+  externalChange.value = false
   void loadTrashed()
   pause()
   engine.teardown()
@@ -1797,14 +1802,46 @@ function onBeforeUnload(e: BeforeUnloadEvent) {
   }
 }
 
+// ---- the project may be edited elsewhere (the agent's tools write it, or another window): look for a newer updated_at
+async function checkExternalChange(): Promise<void> {
+  if (props.id === 'new' || store.projectId == null || store.loading || store.saving || externalChange.value || document.hidden) return
+  try {
+    const rows = await projectsApi.listProjects()
+    const row = rows.find((p) => p.id === store.projectId)
+    if (!row) return
+    const server = Date.parse(row.updated_at)
+    const mine = Date.parse(store.updatedAt || '')
+    if (Number.isFinite(server) && (!Number.isFinite(mine) || server > mine)) externalChange.value = true
+  } catch {
+    // offline or the engine is down: try again on the next tick
+  }
+}
+async function reloadExternalChange(): Promise<void> {
+  externalChange.value = false
+  await load()
+}
+async function keepLocalChanges(): Promise<void> {
+  externalChange.value = false
+  try {
+    const rows = await projectsApi.listProjects()
+    const row = rows.find((p) => p.id === store.projectId)
+    if (row) store.updatedAt = row.updated_at
+  } catch {
+    // keep the banner away for this session; the next save overwrites the server anyway
+    store.updatedAt = new Date().toISOString()
+  }
+}
+
 onMounted(() => {
   window.addEventListener('keydown', onKeydown)
   window.addEventListener('beforeunload', onBeforeUnload)
+  externalTimer = setInterval(() => { void checkExternalChange() }, 3000)
 })
 
 onBeforeUnmount(() => {
   unmounted = true
   stopTicking()
+  if (externalTimer !== null) clearInterval(externalTimer)
   engine.teardown()
   window.removeEventListener('keydown', onKeydown)
   window.removeEventListener('beforeunload', onBeforeUnload)
@@ -1949,6 +1986,19 @@ onBeforeRouteLeave((_to, _from, next) => {
     <p v-if="store.error" class="rounded-lg bg-status-failed/10 p-2 text-xs text-status-failed">{{ store.error }}</p>
 
     <template v-if="!store.loading && !loadingAudio">
+      <!-- The same project was edited elsewhere: the agent's tools or another window -->
+      <div
+        v-if="externalChange"
+        class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-status-queued/50 bg-status-queued/10 px-3 py-2 text-xs text-text"
+        role="status"
+      >
+        <span>{{ t('editor.externalChange') }}</span>
+        <span class="flex items-center gap-2">
+          <button type="button" class="rounded-md border border-border px-2 py-1 text-xs text-text hover:bg-panel-2" @click="keepLocalChanges">{{ t('editor.externalKeep') }}</button>
+          <button type="button" class="accent-gradient rounded-md px-2.5 py-1 text-xs font-medium text-white" @click="reloadExternalChange">{{ t('editor.externalReload') }}</button>
+        </span>
+      </div>
+
       <!-- Playback toolbar -->
       <div class="flex flex-wrap items-center gap-3 rounded-lg border border-border/50 bg-panel/70 backdrop-blur-md p-2 shadow-sm shrink-0 z-30">
         <!-- Write / Mix: one screen, one job (the console lives in Mix) -->
