@@ -39,6 +39,7 @@ import DownloadIcon from '../../components/shared/icons/DownloadIcon.vue'
 import MoreIcon from '../../components/shared/icons/MoreIcon.vue'
 import TrashIcon from '../../components/shared/icons/TrashIcon.vue'
 import TakeMenu from './TakeMenu.vue'
+import TakeRequestDialog from './TakeRequestDialog.vue'
 import type { TakeAction } from './TakeMenu.vue'
 import StylePeek from './StylePeek.vue'
 
@@ -427,6 +428,7 @@ function act(what: TakeAction, format?: DownloadFormat | ScoreFormat | SingEngin
     void nextTick(() => menuBtn.value?.focus())
   }
 }
+const requestOpen = ref(false)
 const ICON_BTN = 'flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-text-dim hover:bg-panel-2 hover:text-text focus-visible:outline-2 focus-visible:outline-accent1'
 const BIN = 'flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-text-dim hover:bg-status-failed/10 hover:text-status-failed focus-visible:outline-2 focus-visible:outline-accent1'
 const BIN_ARMED = 'flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md bg-status-failed/15 px-2 text-xs font-medium text-status-failed focus-visible:outline-2 focus-visible:outline-accent1'
@@ -488,7 +490,11 @@ const BADGE_YUE = 'shrink-0 whitespace-nowrap rounded-md px-1 py-px text-xs text
         <span class="acts hidden shrink-0 items-center gap-0.5 @md:flex">
           <button type="button" :class="ICON_BTN" :title="t('create.reuseInForm')" :aria-label="t('create.reuseInForm')" @click="repeat"><ReuseIcon class="h-4 w-4" /></button>
           <button type="button" :class="ICON_BTN" :title="downloadLabel" :aria-label="downloadLabel" @click="download()"><DownloadIcon class="h-4 w-4" /></button>
+          <button type="button" :class="ICON_BTN" :title="t('create.request.heading')" :aria-label="t('create.request.heading')" @click="requestOpen = true">
+            <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v5" /><path d="M12 8h.01" /></svg>
+          </button>
         </span>
+        <TakeRequestDialog :take="requestOpen ? take : null" @close="requestOpen = false" />
       </template>
 
       <!-- ===== a take being made: how far, over a thin line, and Stop ===== -->

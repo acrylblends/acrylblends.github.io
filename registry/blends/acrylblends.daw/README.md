@@ -59,6 +59,7 @@ A GPU is strongly recommended (CUDA or Apple Metal); the header shows what is fr
 
 * **Keyboard first** — a skip link to the studio, one focus ring for every control, Space / Q (quantize) / `?` shortcuts, reduced-motion honoured.
 * **Show me** — the tour plays in a dialog, with one click to open the Lo-fi template and try it.
+* **Request details** — the ⓘ on a take shows what its job was asked: engine, style, seed, length, lyrics and the stored request fields.
 * **Prompt history** — every prompt a generation used is remembered per engine; the Create page's History dialog searches, filters by engine, and puts one back into its form.
 * **Edit in the staff** — Score opens the selected MIDI clip in the full score editor (piano roll, staff, properties, ABC); Apply writes the notes back.
 * **Piano roll** — Notes opens the selected MIDI clip as a grid: click adds, drag moves, the right edge resizes, double-click removes; Q quantizes.
