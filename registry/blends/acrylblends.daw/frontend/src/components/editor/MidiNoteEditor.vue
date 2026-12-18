@@ -2,15 +2,72 @@
 // The piano roll of one MIDI clip: a row per semitone, a column per sixteenth. Click the grid adds a note, drag a
 // note moves it, drag its right edge changes its length, double-click removes it. Every change is applied to the clip
 // through the parent (which snapshots for undo).
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { pianoKey } from '../../audio/pianoSynth'
+import { SCRATCH_KEYS, scratchNote, scratchStart, scratchStep } from '../../utils/scratch'
 import { addNote, moveNote, noteAtPoint, removeNote, resizeNote } from '../../audio/midiEdit'
 import type { MidiNote } from '../../audio/miniMidiPlayer'
 
-const props = defineProps<{ clip: { sourceLabel?: string; trimStart?: number; trimEnd?: number; notes?: MidiNote[]; instrument?: string }; bpm: number }>()
+const props = defineProps<{ clip: { sourceLabel?: string; trimStart?: number; trimEnd?: number; notes?: MidiNote[]; instrument?: string }; bpm: number; playhead?: () => number }>()
 const emit = defineEmits<{ close: []; apply: [notes: MidiNote[]]; instrument: [value: string]; transpose: [semitones: number] }>()
 const INSTRUMENTS = ['triangle', 'sine', 'square', 'sawtooth', 'piano'] as const
 const TRANSPOSE_STEPS = [-12, -1, 1, 12] as const
+
+// ---- the melody scratchpad: A S D F G H J K (C major from middle C), recorded on the 1/8 grid at the playhead ----
+const scratch = ref(false)
+const held = new Map<string, { note: number; startSec: number }>()
+const scratchTime = (): number => props.playhead?.() ?? 0
+function isTyping(target: EventTarget | null): boolean {
+  const el = target as HTMLElement | null
+  return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable === true)
+}
+function sorted(notes: MidiNote[]): MidiNote[] {
+  return [...notes].sort((a, b) => a.startSec - b.startSec || a.note - b.note)
+}
+function toggleScratch(): void {
+  if (scratch.value) releaseScratch()
+  scratch.value = !scratch.value
+}
+function onScratchDown(event: KeyboardEvent): void {
+  if (!scratch.value || event.repeat || event.metaKey || event.ctrlKey || event.altKey || isTyping(event.target)) return
+  const key = event.key.toLowerCase()
+  const note = SCRATCH_KEYS[key]
+  if (note === undefined || held.has(key)) return
+  // Capture phase, so the editor's own shortcuts (S = Save) never see a key the scratchpad took.
+  event.preventDefault()
+  event.stopPropagation()
+  const step = scratchStep(props.bpm)
+  held.set(key, { note, startSec: scratchStart(scratchTime(), step) })
+  pianoKey(note, 100)
+}
+function onScratchUp(event: KeyboardEvent): void {
+  const key = event.key.toLowerCase()
+  const active = held.get(key)
+  if (active === undefined) return
+  event.preventDefault()
+  event.stopPropagation()
+  held.delete(key)
+  const step = scratchStep(props.bpm)
+  emit('apply', sorted([...notes.value, scratchNote(active.note, active.startSec, scratchTime(), step)]))
+}
+function releaseScratch(): void {
+  if (held.size === 0) return
+  const step = scratchStep(props.bpm)
+  const now = scratchTime()
+  const next = [...notes.value]
+  for (const active of held.values()) next.push(scratchNote(active.note, active.startSec, now, step))
+  held.clear()
+  emit('apply', sorted(next))
+}
+onMounted(() => {
+  window.addEventListener('keydown', onScratchDown, true)
+  window.addEventListener('keyup', onScratchUp, true)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onScratchDown, true)
+  window.removeEventListener('keyup', onScratchUp, true)
+})
 const { t } = useI18n()
 
 const PX_PER_SEC = 96
@@ -126,9 +183,16 @@ function onNoteDoubleClick(index: number): void {
             @click="emit('transpose', shift)"
           >{{ shift > 0 ? `+${shift}` : shift }}</button>
         </span>
+        <button
+          type="button" role="switch" :aria-checked="scratch" :title="t('editor.scratchTitle')"
+          class="rounded border px-1.5 text-[11px] leading-4"
+          :class="scratch ? 'border-accent1 bg-accent1/10 text-accent1' : 'border-border text-text-dim hover:text-text'"
+          @click="toggleScratch"
+        >{{ t('editor.scratch') }}</button>
         <button type="button" class="rounded px-1.5 text-sm text-text-dim hover:text-text" :aria-label="t('common.close')" @click="emit('close')">✕</button>
       </span>
     </div>
+    <p v-if="scratch" class="rounded-md border border-accent1/40 bg-accent1/10 px-2 py-1 text-[11px] leading-4 text-text">{{ t('editor.scratchHint') }}</p>
     <div class="min-h-0 max-h-[18rem] overflow-auto rounded-md border border-border/60 bg-panel-2/60">
       <div
         ref="gridEl"
