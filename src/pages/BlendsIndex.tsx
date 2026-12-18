@@ -4,7 +4,7 @@ import { PageIntro, SiteLayout, usePageMeta } from "../components/layouts";
 import { SectionTitle, Status } from "../components/ui";
 import { categories } from "../lib/content";
 import { frameworkParts } from "../lib/framework-parts";
-import { CoreBlend, entries, PUBLISH_BLEND_URL } from "../components/registry";
+import { CoreBlend, entries, PUBLISH_BLEND_URL, SUGGEST_BLEND_URL } from "../components/registry";
 import { BlendsStore } from "../components/blend-store";
 
 export default function BlendsIndex() {
@@ -16,6 +16,7 @@ export default function BlendsIndex() {
       description="Every Blend is Cordis plugins composed into one running app. Start from a blueprint, grow it from the inside with an agent, and publish the form that proves useful."
       actions={<>
         <a href={PUBLISH_BLEND_URL} target="_blank" rel="noreferrer" className="btn-primary"><Upload size={15}/> Publish a Blend</a>
+        <a href={SUGGEST_BLEND_URL} target="_blank" rel="noreferrer" className="btn-secondary">Missing a Blend? Suggest one</a>
         <span className="self-center font-mono text-xs text-muted-foreground">{entries.length} starters in the registry · {categories.length} categories</span>
       </>}
     />

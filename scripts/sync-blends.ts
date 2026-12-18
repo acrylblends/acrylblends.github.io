@@ -63,8 +63,8 @@ const listingFiles = (await get(`https://api.github.com/repos/${LISTINGS_REPO}/c
 if (listingFiles !== null && !Array.isArray(listingFiles)) throw new Error(`${LISTINGS_REPO} blends/ did not answer with a list`);
 for (const file of (listingFiles ?? []).filter(entry => entry.type === "file" && typeof entry.name === "string").sort((a, b) => String(a.name).localeCompare(String(b.name)))) {
   const name = String(file.name);
-  if (name === "README.md") continue;
-  if (!name.endsWith(".yaml")) { skipNamed(`${LISTINGS_REPO}/blends/${name}`, "blends/ holds only <id>.yaml files and README.md"); continue; }
+  if (name === "README.md" || name.startsWith("_")) continue;
+  if (!name.endsWith(".yaml")) { skipNamed(`${LISTINGS_REPO}/blends/${name}`, "blends/ holds only <id>.yaml files, _example.yaml and README.md"); continue; }
   const id = name.slice(0, -".yaml".length);
   const text = await reader.text(`https://raw.githubusercontent.com/${LISTINGS_REPO}/${encodeURIComponent(LISTINGS_REF)}/blends/${encodeURIComponent(name)}`);
   if (text === null) { skipNamed(`listing ${name}`, "cannot be read"); continue; }

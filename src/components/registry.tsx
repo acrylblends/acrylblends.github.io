@@ -33,6 +33,9 @@ export const entries: RegistryEntry[] = (catalog as { entries: RegistryEntry[] }
 /** Where anyone lists a Blend: a pull request to the registry repository, or automatic discovery by its README. */
 export const PUBLISH_BLEND_URL = "https://github.com/acrylblends/acrylblends";
 
+/** Where anyone suggests a Blend they wish existed: the registry repository's suggestion form. */
+export const SUGGEST_BLEND_URL = "https://github.com/acrylblends/acrylblends/issues/new?template=suggest-blend.yml";
+
 /** Where an entry's file is served: from this site for an entry in registry/blends/, from its own repository at its tag for a discovered one. */
 export function fileUrl(entry: RegistryEntry, file: string): string {
   if (entry.repository && entry.ref) return `${entry.repository.replace("https://github.com/", "https://raw.githubusercontent.com/")}/${encodeURIComponent(entry.ref)}/${file}`;
