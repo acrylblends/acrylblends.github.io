@@ -53,6 +53,17 @@ test("merges reviewed and discovered Blends with taxonomy placement and links", 
   expect(notes.page).toBe("https://acrylblends.github.io/blends/application/productivity/inboxxobni.team-notes");
 });
 
+test("a pull-request listing keeps its listing mark and placement in the catalog", () => {
+  const listed = { ...teamNotes, id: "inboxxobni.listed-notes", repository: "https://github.com/inboxxobni/team-notes", ref: "v0.1.0", listing: "pull-request", placement: { category: "Business", subcategory: "CRM" } };
+  const catalog = buildCatalog(index, { formatVersion: 1, entries: [listed] });
+  const entry = catalog.entries.find((item) => item.id === "inboxxobni.listed-notes");
+  expect(entry?.origin).toBe("community");
+  expect(entry?.listing).toBe("pull-request");
+  expect(entry?.placement?.category).toBe("Business");
+  expect(entry?.placement?.subcategory).toBe("CRM");
+  expect(entry?.source).toBe("github:inboxxobni/team-notes#v0.1.0");
+});
+
 test("accepts a discovered Blend whose blend.yaml names no category", () => {
   const { category: _ignored, ...noCategory } = teamNotes;
   const catalog = buildCatalog(index, { formatVersion: 1, entries: [noCategory] });

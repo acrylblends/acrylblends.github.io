@@ -56,3 +56,29 @@ export function placementOf(category: string | undefined, topics: readonly strin
   const sub = found.subs.find(s => topics.includes(s.slug));
   return sub === undefined ? { category: found.name } : { category: found.name, subcategory: sub.name };
 }
+
+/** The GitHub `owner/repo` a package.json repository value names (a string or `{ url }`), or undefined for another host or no repository. */
+export function githubRepositoryOf(value: unknown): string | undefined {
+  const url = typeof value === "string" ? value : typeof (value as { url?: unknown } | null)?.url === "string" ? (value as { url: string }).url : undefined;
+  if (url === undefined) return undefined;
+  const match = /^(?:git\+)?(?:https?:\/\/github\.com\/|git@github\.com:|github:)([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+?)(?:\.git)?\/?$/u.exec(url.trim());
+  return match === null ? undefined : `${match[1]}/${match[2]}`;
+}
+
+export interface NpmHit {
+  readonly name: string;
+  /** The GitHub `owner/repo` the package's repository link names; absent when it names another host or none. */
+  readonly repository?: string;
+}
+
+/** The hits of an npm registry search response (`/-/v1/search?text=keywords:acrylblends-blend`), each with its GitHub repository when its repository link names one. */
+export function npmSearchHits(document: unknown): NpmHit[] {
+  const objects = (document as { objects?: unknown } | null)?.objects;
+  if (!Array.isArray(objects)) throw new Error("npm returned an invalid search result");
+  return objects.flatMap((object) => {
+    const pkg = (object as { package?: { name?: unknown; links?: { repository?: unknown } } } | null)?.package;
+    if (typeof pkg?.name !== "string") return [];
+    const repository = githubRepositoryOf(pkg.links?.repository);
+    return [{ name: pkg.name, ...(repository === undefined ? {} : { repository }) }];
+  });
+}

@@ -1,0 +1,70 @@
+{
+  "objects": [
+    {
+      "package": {
+        "name": "community-notes-blend",
+        "version": "0.2.0",
+        "description": "A community notes Blend.",
+        "keywords": ["acrylblends-blend", "acrylblends-category-application", "acrylblends-subcategory-productivity"],
+        "date": "2026-12-18T10:00:00.000Z",
+        "links": {
+          "npm": "https://www.npmjs.com/package/community-notes-blend",
+          "homepage": "https://github.com/example/community-notes#readme",
+          "repository": "git+https://github.com/example/community-notes.git",
+          "bugs": "https://github.com/example/community-notes/issues"
+        },
+        "publisher": { "username": "example", "email": "example@example.com" },
+        "maintainers": [{ "username": "example", "email": "example@example.com" }]
+      },
+      "score": { "final": 0.9 },
+      "searchScore": 1.0
+    },
+    {
+      "package": {
+        "name": "@example/recipe-blend",
+        "version": "1.0.0",
+        "description": "A recipe Blend published from a scoped package.",
+        "keywords": ["acrylblends-blend", "acrylblends-category-business"],
+        "date": "2026-12-17T09:00:00.000Z",
+        "links": {
+          "npm": "https://www.npmjs.com/package/@example/recipe-blend",
+          "repository": "https://github.com/example/recipe-blend"
+        },
+        "publisher": { "username": "example", "email": "example@example.com" },
+        "maintainers": [{ "username": "example", "email": "example@example.com" }]
+      },
+      "score": { "final": 0.8 },
+      "searchScore": 1.0
+    },
+    {
+      "package": {
+        "name": "no-repository-blend",
+        "version": "0.1.0",
+        "description": "Has the keyword but names no repository.",
+        "keywords": ["acrylblends-blend"],
+        "date": "2026-12-16T08:00:00.000Z",
+        "links": { "npm": "https://www.npmjs.com/package/no-repository-blend" },
+        "publisher": { "username": "example", "email": "example@example.com" },
+        "maintainers": [{ "username": "example", "email": "example@example.com" }]
+      },
+      "score": { "final": 0.5 },
+      "searchScore": 1.0
+    },
+    {
+      "package": {
+        "name": "other-host-blend",
+        "version": "0.1.0",
+        "description": "Its repository is not on GitHub.",
+        "keywords": ["acrylblends-blend"],
+        "date": "2026-12-15T08:00:00.000Z",
+        "links": { "npm": "https://www.npmjs.com/package/other-host-blend", "repository": "https://gitlab.com/example/other-host-blend" },
+        "publisher": { "username": "example", "email": "example@example.com" },
+        "maintainers": [{ "username": "example", "email": "example@example.com" }]
+      },
+      "score": { "final": 0.4 },
+      "searchScore": 1.0
+    }
+  ],
+  "total": 4,
+  "time": "2026-12-18T16:56:26.260Z"
+}

@@ -1,19 +1,23 @@
 #!/usr/bin/env bun
-// sync-blends: write registry/discovered.json, the Blends that live in their own public repositories: every repository with the topic
-// `acrylblends-blend`, and every repository in the acrylblends organization that holds a Blend, whose blend.yaml, at its latest release
-// (else its newest tag, else for an official owner's repository its default branch's commit), passes the same checks as an entry in
-// registry/blends/ (@acryl/blends-core's validation, public, licensed) and is an app create-acrylblends can start from
-// (`--from github:owner/repo#ref`). Each is marked official or community by its owner (official-owners.json), minus blocklist.json.
-// Anything that cannot be listed is left out with its reason in the log; the site never breaks because of one repository. The entries in
-// registry/blends/ stay as they are and win over a discovered one with the same id. Runs in the Pages workflow on each push, by hand and
-// every hour: the hour is how a Blend published anywhere appears here without anyone pushing to this repository. BLENDS_CORE points at
-// blends-core's src (CI checks it out into .acryl/).
+// sync-blends: write registry/discovered.json, the Blends that live in their own public repositories. Three automatic channels are read:
+//   - pull requests: blends/*.yaml in acrylblends/acrylblends (one file per Blend: repository, ref, category, subcategory);
+//   - GitHub: every repository with the topic `acrylblends-blend`, and every repository in the acrylblends organization that holds a Blend;
+//   - npm: every package the npm registry search finds under the keyword `acrylblends-blend`, through its repository link to its GitHub repository.
+// Every candidate's blend.yaml, at its listed ref (a pull request's tag or commit; else the latest release, else the newest tag, else for an
+// official owner's repository its default branch's commit), passes the same checks as an entry in registry/blends/ (@acryl/blends-core's
+// validation, public, licensed) and is an app create-blends can start from (`--from github:owner/repo#ref`). Each is marked official or
+// community by its owner (official-owners.json), minus blocklist.json. Anything that cannot be listed is left out with its reason in the log;
+// the site never breaks because of one repository. An entry in registry/blends/ wins over a listed or discovered one with the same id; a
+// pull-request listing wins over a discovered one. Runs in the Pages workflow on each push, by hand and every hour: the hour is how a Blend
+// published anywhere appears here without anyone pushing to this repository. BLENDS_CORE points at blends-core's src (CI checks it out into
+// .acryl/). BLENDS_LISTINGS_REF overrides the branch of acrylblends/acrylblends read in a branch build (default main).
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse } from "yaml";
 import { MARKER, packageProblems, templateProblems } from "./lib/entry-checks.ts";
-import { blockedReason, keywordPlacement, originOf, placementOf, reservedIdReason, usesDefaultBranchHead, type Blocklist, type Official } from "./lib/discover-blends.ts";
+import { blockedReason, keywordPlacement, npmSearchHits, originOf, placementOf, reservedIdReason, usesDefaultBranchHead, type Blocklist, type Official } from "./lib/discover-blends.ts";
+import { checkListing } from "./lib/listings.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..");
@@ -42,30 +46,69 @@ async function get(url: string, json = true): Promise<unknown> {
 
 interface Repository { full_name: string; html_url: string; fork: boolean; topics?: string[]; default_branch?: string; owner: { login: string; id: number } }
 
+const entries: Record<string, unknown>[] = [];
+let skipped = 0;
+const skipNamed = (name: string, reason: string) => {
+  skipped += 1;
+  console.warn(`skipped ${name}: ${reason}`);
+};
+const skip = (repository: Repository, reason: string) => skipNamed(repository.full_name, reason);
+
+// The pull-request channel: blends/*.yaml in acrylblends/acrylblends, each validated like a discovered Blend at the ref its listing pins.
+const LISTINGS_REPO = "acrylblends/acrylblends";
+const LISTINGS_REF = process.env.BLENDS_LISTINGS_REF ?? "main";
+const reader = { json: (url: string) => get(url), text: (url: string) => get(url, false) as Promise<string | null> };
+const listingIds = new Set<string>();
+const listingFiles = (await get(`https://api.github.com/repos/${LISTINGS_REPO}/contents/blends?ref=${encodeURIComponent(LISTINGS_REF)}`)) as { name?: unknown; type?: unknown }[] | null;
+if (listingFiles !== null && !Array.isArray(listingFiles)) throw new Error(`${LISTINGS_REPO} blends/ did not answer with a list`);
+for (const file of (listingFiles ?? []).filter(entry => entry.type === "file" && typeof entry.name === "string").sort((a, b) => String(a.name).localeCompare(String(b.name)))) {
+  const name = String(file.name);
+  if (name === "README.md") continue;
+  if (!name.endsWith(".yaml")) { skipNamed(`${LISTINGS_REPO}/blends/${name}`, "blends/ holds only <id>.yaml files and README.md"); continue; }
+  const id = name.slice(0, -".yaml".length);
+  const text = await reader.text(`https://raw.githubusercontent.com/${LISTINGS_REPO}/${encodeURIComponent(LISTINGS_REF)}/blends/${encodeURIComponent(name)}`);
+  if (text === null) { skipNamed(`listing ${name}`, "cannot be read"); continue; }
+  const checked = await checkListing(id, text, { read: reader, buildRegistryIndex, official, blocklist, listed });
+  if ("reason" in checked) { skipNamed(`listing ${name}`, checked.reason); continue; }
+  if (entries.some(entry => entry.id === id)) { skipNamed(`listing ${name}`, `${id} is already listed`); continue; }
+  entries.push(checked.entry);
+  listingIds.add(id);
+}
+
 const repositories: Repository[] = [];
 const seenRepositories = new Set<string>();
+async function add(repository: Repository): Promise<void> {
+  const key = repository.full_name.toLowerCase();
+  if (seenRepositories.has(key)) return;
+  seenRepositories.add(key);
+  repositories.push(repository);
+}
 async function search(query: string): Promise<void> {
   for (let page = 1; page <= 10; page += 1) {
     const result = (await get(`https://api.github.com/search/repositories?q=${encodeURIComponent(query)}&per_page=100&page=${page}`)) as { items?: Repository[] } | null;
     if (!Array.isArray(result?.items)) throw new Error("GitHub returned an invalid search result");
-    for (const repository of result.items) {
-      if (seenRepositories.has(repository.full_name)) continue;
-      seenRepositories.add(repository.full_name);
-      repositories.push(repository);
-    }
+    for (const repository of result.items) await add(repository);
     if (result.items.length < 100) break;
   }
 }
 // Every repository in our organization is ours to list, topic or not: the design placeholders without a blend.yaml are left out below.
 await search(`topic:${TOPIC} is:public archived:false`);
 await search("org:acrylblends is:public archived:false");
+// The npm channel: npm search reads package.json keywords, which GitHub repository search cannot, so a Blend published to npm with the
+// keyword acrylblends-blend is found here through its repository link, with no topic needed. Its repository then runs the same checks.
+for (let from = 0, page = 1; page <= 10; page += 1, from += 250) {
+  const result = await get(`https://registry.npmjs.org/-/v1/search?text=keywords:${encodeURIComponent(TOPIC)}&size=250&from=${from}`);
+  const hits = npmSearchHits(result);
+  for (const hit of hits) {
+    if (hit.repository === undefined) { skipNamed(`npm ${hit.name}`, "names no GitHub repository"); continue; }
+    if (seenRepositories.has(hit.repository.toLowerCase())) continue;
+    const repository = (await get(`https://api.github.com/repos/${hit.repository}`)) as Repository | null;
+    if (repository === null) { skipNamed(`npm ${hit.name}`, `its repository ${hit.repository} does not exist or is not public`); continue; }
+    await add(repository);
+  }
+  if (hits.length < 250) break;
+}
 
-const entries: Record<string, unknown>[] = [];
-let skipped = 0;
-const skip = (repository: Repository, reason: string) => {
-  skipped += 1;
-  console.warn(`skipped ${repository.full_name}: ${reason}`);
-};
 for (const repository of repositories) {
   try {
     const name = repository.full_name;
@@ -114,6 +157,7 @@ for (const repository of repositories) {
     const reserved = origin === "community" ? reservedIdReason(id, official) : undefined;
     if (reserved !== undefined) { skip(repository, reserved); continue; }
     if (listed.has(id)) { skip(repository, `${id} is already in registry/blends`); continue; }
+    if (listingIds.has(id)) { skip(repository, `${id} is listed in blends/ of ${LISTINGS_REPO}`); continue; }
     if (entries.some(e => e.id === id)) { skip(repository, `${id} is already listed from another repository`); continue; }
     const template = await raw(MARKER);
     if (template === null) { skip(repository, `no ${MARKER} at ${ref}, so create-acrylblends cannot start from it`); continue; }
@@ -142,4 +186,4 @@ for (const repository of repositories) {
 entries.sort((a, b) => String(a.id).localeCompare(String(b.id)));
 writeFileSync(join(root, "registry", "discovered.json"), `${JSON.stringify({ generatedAt: new Date().toISOString(), topic: TOPIC, searched: repositories.length, entries }, null, 2)}\n`);
 const count = (origin: string) => entries.filter(e => e.origin === origin).length;
-console.log(`${entries.length} Blends among ${repositories.length} repositories searched (topic ${TOPIC} and org acrylblends) (${count("official")} official, ${count("community")} community, ${skipped} skipped)`);
+console.log(`${entries.length} Blends among ${repositories.length} repositories searched (topic ${TOPIC}, org acrylblends and npm keyword search) (${count("official")} official, ${count("community")} community, ${listingIds.size} by pull request, ${skipped} skipped)`);
