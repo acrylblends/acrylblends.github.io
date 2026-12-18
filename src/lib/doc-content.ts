@@ -40,6 +40,18 @@ include:
   - acryl-development-canvas`;
 
 export const docContent: Record<string, DocEntry> = {
+  "whats-new/open-in-control-center-from-the-blends-store": {
+    intro: "ACRYL Control Center 0.2.41 takes acryl:// links, and the Blends store now has an Open in Control Center button on every Blend card and Blend page it can start.",
+    body: [
+      { heading: "From the store to a new app", paragraphs: [
+        "On acrylblends.github.io/blends (and acryl.dev), choose Open in Control Center on a Blend card or Blend page. The browser hands acryl://blend/<registry id> to Control Center 0.2.41, which checks the id against the registry and opens its New app form for that Blend; nothing is installed until you press Make it. Blends Control Center cannot start (not an acrylblends app, still converting, or a Community Blend without its own repository) show no button.",
+        "The installer registers the acryl:// link on macOS, Windows and Linux; a run from source does not. If no Control Center takes the link, the page waits 3 seconds and opens Control Center's store page instead, with the download links. A Community Blend opened from a link says that its code is not reviewed and needs the trust tick before Make it is enabled.",
+      ]},
+    ],
+    screens: [
+      { src: "/docs-assets/registry/open-in-control-center.png", alt: "A Blend page in the Blends store with the Open in Control Center button above the start command", caption: "A Blend page in the Blends store: Open in Control Center opens Control Center with that Blend's New app form." },
+    ],
+  },
   "whats-new/continue-in-the-cloud-while-the-agent-works": {
     intro: "ACRYL Control Center 0.2.40 can move a chat to a box while the agent is still working on a turn, then bring the finished work back to the same chat.",
     body: [
