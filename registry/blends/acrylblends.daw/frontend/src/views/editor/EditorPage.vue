@@ -39,6 +39,7 @@ import ChannelStrip from '../../components/shared/ChannelStrip.vue'
 import { loadPresets, savePreset, removePreset, type ChannelPreset } from '../../audio/channelPresets'
 import TimelineLane from '../../components/editor/TimelineLane.vue'
 import MidiNoteEditor from '../../components/editor/MidiNoteEditor.vue'
+import { loadPianoSamples } from '../../audio/sampledPiano'
 import ScoreEditor from '../../components/score/ScoreEditor.vue'
 import { scoreToAbc } from '../../audio/score/write'
 import { abcToScore } from '../../audio/score/parse'
@@ -698,6 +699,13 @@ function applyScore(): void {
   }
 }
 
+function applyMidiInstrument(value: string): void {
+  const clip = selectedMidiClip.value
+  if (!clip) return
+  store.updateClip(clip.id, { instrument: value as Clip['instrument'] }, true)
+  if (value === 'piano') void loadPianoSamples()
+}
+
 function applyMidiNotes(notes: MidiNote[]): void {
   const clip = selectedMidiClip.value
   if (!clip) return
@@ -1317,6 +1325,8 @@ async function load(options?: { keepPrevious?: boolean }): Promise<void> {
       // not play); do not treat it as the project this URL asked for.
       if (store.error) return
     }
+    // A project with a piano clip needs its samples in memory before Play (the render waits for them itself).
+    if (store.project.lanes.some((lane) => lane.clips.some((clip) => clip.instrument === 'piano'))) void loadPianoSamples()
     const decoded = await engine.decodeAll(store.project)
     if (token !== loadToken) return
     buffers.value = decoded
@@ -2548,7 +2558,7 @@ onBeforeRouteLeave((_to, _from, next) => {
 
         <!-- The piano roll of the selected MIDI clip -->
         <div v-if="pianoRollOpen && selectedMidiClip" class="fixed bottom-4 left-1/2 z-40 w-[min(62rem,92vw)] -translate-x-1/2 shadow-2xl">
-          <MidiNoteEditor :clip="selectedMidiClip" :bpm="store.project.bpm || 120" @close="pianoRollOpen = false" @apply="applyMidiNotes" />
+          <MidiNoteEditor :clip="selectedMidiClip" :bpm="store.project.bpm || 120" @close="pianoRollOpen = false" @apply="applyMidiNotes" @instrument="applyMidiInstrument" />
         </div>
 
         <!-- Drop zones while a panel is dragged by its grip -->

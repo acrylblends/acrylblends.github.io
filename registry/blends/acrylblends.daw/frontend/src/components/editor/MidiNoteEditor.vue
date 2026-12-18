@@ -7,8 +7,9 @@ import { useI18n } from 'vue-i18n'
 import { addNote, moveNote, noteAtPoint, removeNote, resizeNote } from '../../audio/midiEdit'
 import type { MidiNote } from '../../audio/miniMidiPlayer'
 
-const props = defineProps<{ clip: { sourceLabel?: string; trimStart?: number; trimEnd?: number; notes?: MidiNote[] }; bpm: number }>()
-const emit = defineEmits<{ close: []; apply: [notes: MidiNote[]] }>()
+const props = defineProps<{ clip: { sourceLabel?: string; trimStart?: number; trimEnd?: number; notes?: MidiNote[]; instrument?: string }; bpm: number }>()
+const emit = defineEmits<{ close: []; apply: [notes: MidiNote[]]; instrument: [value: string] }>()
+const INSTRUMENTS = ['triangle', 'sine', 'square', 'sawtooth', 'piano'] as const
 const { t } = useI18n()
 
 const PX_PER_SEC = 96
@@ -104,7 +105,19 @@ function onNoteDoubleClick(index: number): void {
       <span class="truncate text-xs font-semibold uppercase tracking-wide text-text-dim">
         {{ t('editor.pianoRoll') }} · {{ clip.sourceLabel || t('editor.pianoRollUntitled') }}
       </span>
-      <button type="button" class="rounded px-1.5 text-sm text-text-dim hover:text-text" :aria-label="t('common.close')" @click="emit('close')">✕</button>
+      <span class="flex items-center gap-2">
+        <label class="flex items-center gap-1 text-[11px] text-text-dim" :title="t('editor.instrumentTitle')">
+          {{ t('editor.instrument') }}
+          <select
+            class="rounded border border-border bg-panel-2 px-1 py-0.5 text-[11px] text-text"
+            :value="clip.instrument || 'triangle'"
+            @change="emit('instrument', ($event.target as HTMLSelectElement).value)"
+          >
+            <option v-for="option in INSTRUMENTS" :key="option" :value="option">{{ t(`editor.instruments.${option}`) }}</option>
+          </select>
+        </label>
+        <button type="button" class="rounded px-1.5 text-sm text-text-dim hover:text-text" :aria-label="t('common.close')" @click="emit('close')">✕</button>
+      </span>
     </div>
     <div class="min-h-0 max-h-[18rem] overflow-auto rounded-md border border-border/60 bg-panel-2/60">
       <div

@@ -240,6 +240,7 @@ export function apply(ctx: Context, config: DawConfig = {}): void {
   for (const [mount, folder] of [
     ['/assets/*', 'assets'],
     ['/fonts/*', 'fonts'],
+    ['/piano/*', 'piano'],
   ] as const) {
     app.get(mount, async (c) => {
       const path = ownPath(new URL(c.req.url).pathname).slice(`/${folder}`.length)

@@ -20,7 +20,7 @@ export interface Clip {
   warpEnabled?: boolean
   originalBpm?: number
   notes?: MidiNote[]
-  instrument?: 'sawtooth' | 'square' | 'sine' | 'triangle'
+  instrument?: 'sawtooth' | 'square' | 'sine' | 'triangle' | 'piano'
   muted?: boolean
   solo?: boolean
 }

@@ -10,6 +10,7 @@ import type { BuiltChannel, ChannelSettings, MasterSettings } from './mixerEngin
 import type { Section } from './timelineTypes'
 import { automationAt, type AutomationPoint } from './automation'
 import { progressTimes } from './renderProgress'
+import { loadPianoSamples, pianoSampleFor } from './sampledPiano'
 
 export interface TimelineGraph {
   ctx: BaseAudioContext
@@ -99,7 +100,7 @@ export interface ScheduledClip {
   fadeInDuration?: number
   fadeOutDuration?: number
   stretchFactor?: number
-  instrument?: OscillatorType
+  instrument?: OscillatorType | 'piano'
 }
 
 /**
@@ -160,6 +161,33 @@ export function scheduleSectionAutomation(
 
 export interface TimelinePlaybackHandle {
   stop(): void
+}
+
+/** A piano note from the sampled piano: the nearest sample, pitch-shifted, with a short attack and a ring-out. */
+function pianoVoice(
+  ctx: BaseAudioContext,
+  destination: AudioNode,
+  midi: number,
+  when: number,
+  duration: number,
+  velocity: number,
+): { source: AudioBufferSourceNode; gain: GainNode } | null {
+  const sample = pianoSampleFor(midi)
+  if (!sample) return null
+  const source = ctx.createBufferSource()
+  source.buffer = sample.buffer
+  source.playbackRate.value = sample.rate
+  const gain = ctx.createGain()
+  const level = Math.max(0.0001, (Math.max(1, velocity) / 127) * 0.8)
+  gain.gain.setValueAtTime(0.0001, when)
+  gain.gain.linearRampToValueAtTime(level, when + 0.006)
+  gain.gain.setValueAtTime(level, Math.max(when + 0.006, when + duration))
+  gain.gain.linearRampToValueAtTime(0, when + duration + 0.35)
+  source.connect(gain)
+  gain.connect(destination)
+  source.start(when)
+  source.stop(when + duration + 0.4)
+  return { source, gain }
 }
 
 export function scheduleTimeline(
@@ -233,8 +261,22 @@ export function scheduleTimeline(
           
         if (actualPlayDuration <= 0) continue
 
+        if (clip.instrument === 'piano') {
+          const voice = pianoVoice(ctx, graph.lanes[clip.laneIndex].input, note.note, noteWhen, actualPlayDuration, note.velocity)
+          if (voice) {
+            sources.push(voice.source)
+            fadeGains.push(voice.gain)
+            if (actualTimelineEnd > lastEnd) {
+              lastEnd = actualTimelineEnd
+              lastSrc = voice.source
+            }
+            continue
+          }
+          // samples still loading or failed: the oscillator voice below covers it
+        }
+
         const osc = ctx.createOscillator()
-        osc.type = clip.instrument || 'sawtooth'
+        osc.type = clip.instrument === 'piano' ? 'triangle' : clip.instrument || 'sawtooth'
         osc.frequency.value = 440 * Math.pow(2, (note.note - 69) / 12)
         
         const noteGain = ctx.createGain()
@@ -415,6 +457,8 @@ export async function renderTimeline(
   automation?: { laneIds: string[]; sections?: Section[]; laneAutomations?: readonly (readonly AutomationPoint[] | undefined)[] },
   options?: RenderOptions,
 ): Promise<AudioBuffer> {
+  // A render with a piano clip waits for the samples, so the file sounds like the page does.
+  if (clips.some((clip) => clip.type === 'midi' && clip.instrument === 'piano')) await loadPianoSamples()
   const contentFrames = Math.max(1, Math.ceil(totalDurationSec * sampleRate))
   const tailFrames = Math.ceil(exportTailSeconds(laneSettings, masterSettings) * sampleRate)
   const ctx = new OfflineAudioContext(2, contentFrames + tailFrames, sampleRate)
@@ -449,8 +493,13 @@ export async function renderTimeline(
         const noteDuration = actualTimelineEnd - actualTimelineStart
         if (noteDuration <= 0) continue
 
+        if (clip.instrument === 'piano') {
+          const voice = pianoVoice(ctx, graph.lanes[clip.laneIndex].input, note.note, actualTimelineStart, noteDuration, note.velocity)
+          if (voice) continue
+        }
+
         const osc = ctx.createOscillator()
-        osc.type = 'sawtooth'
+        osc.type = clip.instrument === 'piano' ? 'triangle' : clip.instrument || 'sawtooth'
         osc.frequency.value = 440 * Math.pow(2, (note.note - 69) / 12)
         
         const noteGain = ctx.createGain()
