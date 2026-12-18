@@ -25,6 +25,7 @@ const FEATURES: [string, string][] = [
   ['tour', 'tour.png'],
   ['focus-mode', 'focus.png'],
   ['context-bar', 'context-bar.png'],
+  ['groove-hooks', 'groove-hooks.png'],
 ]
 
 test('every released feature has a docs section and its screenshot', () => {

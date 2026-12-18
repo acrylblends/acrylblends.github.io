@@ -30,3 +30,5 @@ export function rhythmSlots(rhythm: Rhythm, bars: number, count: number, beatsPe
 export function makeHook(options?: HookOptions): { notes: HookNote[]; rhythm: string; contour: string }
 export function toMidi(notes: readonly HookNote[], scaleNumbers: readonly number[], octave?: number): { midi: number; time: number; duration: number }[]
 export function variations(options?: { count?: number; bars?: number; scaleSize?: number }): ({ notes: HookNote[]; rhythm: string; contour: string; label: string })[]
+
+export function hooksOnGroove(pattern: readonly number[], options?: { seed?: number; count?: number; scaleSize?: number; contours?: readonly { id: string; label: string; shape: (at: number) => number }[]; chordTones?: readonly number[] }): { label: string; notes: { degree: number; onset: number; steps: number }[]; pattern: number[] }[]

@@ -4,7 +4,7 @@ import { barsFor, endsAt, fromMidiNotes, fromNumbers, laneOf, rateItems, shiftIt
 import { MOODS, barSeconds, clampBpm, chordsFor, randomChoice } from './moods.js'
 import { borrowed, duplicate, melodyKeys, move, quantize, remove } from './arrange.js'
 import { STYLES, barEvents, styleById } from './patterns.js'
-import { syllables, toMidi, variations } from './hooks.js'
+import { hooksOnGroove, syllables, toMidi, variations } from './hooks.js'
 import { createPiano } from './piano.js'
 import { barLength, beatSeconds, faderGain, loopRange, signatureOf, tapTempo } from './session.js'
 import { rootless, soWhat, voiceLead, voicingsFor } from './voicings.js'
@@ -988,6 +988,11 @@ function wire() {
     $('eu-clave').value = ''
     renderEuclid()
   })
+  $('eu-hooks').addEventListener('click', () => makeGrooveHooks())
+  $('eu-hooks-out').addEventListener('click', (event) => {
+    const button = event.target.closest('button[data-groove-use]')
+    if (button) keepGrooveTake(Number(button.dataset.grooveUse))
+  })
   $('eu-play').addEventListener('click', () => playEuclid())
   $('eu-grid').addEventListener('click', (event) => {
     const step = event.target.closest('.step')
@@ -1806,6 +1811,32 @@ function renderEuclidFrom(pattern) {
   $('eu-grid').innerHTML = pattern.map((on) => `<div class="step ${on ? 'on' : ''}"></div>`).join('')
   // Rounded, the way a rhythm is described in words: the product of the distribution and the space it leaves.
   $('eu-even').textContent = `product ${Math.round(evenness(pattern) * oddness(pattern) * 100)}% · oddness ${Math.round(oddness(pattern) * 100)}% · depth ${depth(pattern).toFixed(1)} · ${patternString(pattern)}`
+}
+
+/** Hooks locked to the current groove: one note per onset of the Euclid pattern, four contours. */
+function makeGrooveHooks() {
+  const pattern = state.euclid ?? euclidean(Number($('eu-steps').value), Number($('eu-pulses').value))
+  const scale = state.key?.scale?.numbers ?? [1, 3, 5, 6, 8, 10, 12]
+  state.grooveTakes = hooksOnGroove(pattern, { seed: 7 + pattern.length, count: 4, scaleSize: scale.length })
+  $('eu-hooks-out').innerHTML =
+    `<p class="muted small">${pattern.filter(Boolean).length} onsets · key ${state.root} ${nameOf(state.root)}</p>` +
+    state.grooveTakes
+      .map(
+        (take, index) => `<div class="hit"><button type="button" class="play" data-groove-use="${index}">use</button>
+          <span class="grow"><strong>${take.label}</strong></span>
+          <span class="mono muted">${take.notes.map((note) => note.degree + 1).join(' ')}</span></div>`,
+      )
+      .join('')
+}
+
+/** Keep a groove take as the melody track. */
+function keepGrooveTake(index) {
+  const take = state.grooveTakes?.[index]
+  if (!take) return
+  const scale = state.key?.scale?.numbers ?? [1, 3, 5, 6, 8, 10, 12]
+  const notes = take.notes.map((note) => ({ degree: note.degree, start: note.onset / 4, duration: Math.max(1, note.steps) / 4 }))
+  state.melody = toMidi(notes, scale)
+  renderProgression()
 }
 
 function playEuclid() {
