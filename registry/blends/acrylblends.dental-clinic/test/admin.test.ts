@@ -455,3 +455,37 @@ test('admin pages under the /app mount prefix keep links and forms under /app', 
   const login = shell.publicLayout(new Request('https://box.example/app/admin/anmeldung'), 'Anmeldung', '<form method="post" action="/admin/anmeldung"></form>')
   assert.match(login, /action="\/app\/admin\/anmeldung"/)
 })
+
+test('on a box the plain setup code is also written to the workspace root for box_file_read, and removed on use', async () => {
+  const app = await booted()
+  const saved = { broker: process.env.WEBBOXES_BROKER_URL, token: process.env.WEBBOXES_BOX_TOKEN }
+  process.env.WEBBOXES_BOX_TOKEN = 'wbx_box_00000000-0000-0000-0000-000000000000_test'
+  try {
+    const { AuthService } = await import('../plugins/auth/index.ts')
+    const boxHome = join(app.home, 'box-home')
+    const boxRoot = join(app.home, 'box-root')
+    const auth = new AuthService(app.root.db, boxHome, boxRoot)
+    const logged: string[] = []
+    await auth.initSetupCode((line) => logged.push(line))
+    const homeCode = readFileSync(join(boxHome, 'SETUP-CODE.txt'), 'utf8').trim()
+    const rootCode = readFileSync(join(boxRoot, 'SETUP-CODE.txt'), 'utf8').trim()
+    assert.equal(homeCode, rootCode)
+    assert.match(logged[0] ?? '', new RegExp(homeCode.replaceAll('-', '\\-')))
+    assert.match(logged[0] ?? '', /box-root\/SETUP-CODE\.txt/)
+    assert.equal(existsSync(join(boxHome, 'setup-code.json')), true)
+    // A restart keeps the same code (the hash file and a plain copy agree).
+    const again: string[] = []
+    await auth.initSetupCode((line) => again.push(line))
+    assert.equal(readFileSync(join(boxHome, 'SETUP-CODE.txt'), 'utf8').trim(), homeCode)
+    await auth.completeSetup({ code: rootCode, email: 'box@praxis-muster.example', password: 'richtig langes Passwort', name: 'Box' })
+    assert.equal(await app.root.auth.userCount(), 1)
+    assert.equal(existsSync(join(boxRoot, 'SETUP-CODE.txt')), false)
+    assert.equal(existsSync(join(boxHome, 'SETUP-CODE.txt')), false)
+    assert.equal(existsSync(join(boxHome, 'setup-code.json')), false)
+  } finally {
+    if (saved.broker === undefined) delete process.env.WEBBOXES_BROKER_URL
+    else process.env.WEBBOXES_BROKER_URL = saved.broker
+    if (saved.token === undefined) delete process.env.WEBBOXES_BOX_TOKEN
+    else process.env.WEBBOXES_BOX_TOKEN = saved.token
+  }
+})

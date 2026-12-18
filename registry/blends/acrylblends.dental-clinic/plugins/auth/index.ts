@@ -1,7 +1,7 @@
 /** Auth: team accounts with scrypt password hashes and database-backed session tokens (the httpOnly cookie itself is the admin plugin's). */
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { promisify } from 'node:util'
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@acryldev/blends/cordis/db'
@@ -94,21 +94,41 @@ interface SetupState {
 export class AuthService {
   private readonly db: Db
   private readonly home: string | undefined
+  private readonly root: string | undefined
   private setupAttempts = 0
   private setupLockedUntil = 0
   private setupBusy = false
 
-  constructor(db: Db, home?: string) {
+  constructor(db: Db, home?: string, root?: string) {
     this.db = db
     this.home = home
+    this.root = root
   }
 
   private setupHashFile(): string | undefined {
     return this.home === undefined ? undefined : join(this.home, 'setup-code.json')
   }
 
-  private setupPlainFile(): string | undefined {
-    return this.home === undefined ? undefined : join(this.home, 'SETUP-CODE.txt')
+  /** Where the plain code file is written: the app home, and on a WebBoxes box also the top of the box's files (box_file_read cannot reach .home). */
+  private setupPlainFiles(): string[] {
+    const files: string[] = []
+    if (this.home !== undefined) files.push(join(this.home, 'SETUP-CODE.txt'))
+    const inBox = (process.env.WEBBOXES_BROKER_URL ?? '').trim() !== '' || (process.env.WEBBOXES_BOX_TOKEN ?? '').trim() !== ''
+    if (inBox && this.root !== undefined && this.root !== this.home) files.push(join(this.root, 'SETUP-CODE.txt'))
+    return files
+  }
+
+  private writePlainFiles(code: string): void {
+    for (const file of this.setupPlainFiles()) {
+      mkdirSync(dirname(file), { recursive: true })
+      writeFileSync(file, `${code}\n`, { mode: 0o600 })
+    }
+  }
+
+  private clearPlainFiles(): void {
+    for (const file of this.setupPlainFiles()) {
+      if (existsSync(file)) rmSync(file, { force: true })
+    }
   }
 
   private storedSetupHash(): string | undefined {
@@ -123,9 +143,9 @@ export class AuthService {
   }
 
   private clearSetupFiles(): void {
-    for (const file of [this.setupHashFile(), this.setupPlainFile()]) {
-      if (file !== undefined && existsSync(file)) rmSync(file, { force: true })
-    }
+    const hash = this.setupHashFile()
+    if (hash !== undefined && existsSync(hash)) rmSync(hash, { force: true })
+    this.clearPlainFiles()
   }
 
   /**
@@ -139,29 +159,36 @@ export class AuthService {
       return
     }
     const hashFile = this.setupHashFile()!
-    const plainFile = this.setupPlainFile()!
     mkdirSync(this.home, { recursive: true })
     const envCode = (process.env.DENTAL_SETUP_CODE ?? '').trim()
     if (envCode !== '') {
       const state: SetupState = { hash: sha256(envCode), source: 'env', createdAt: new Date().toISOString() }
       writeFileSync(hashFile, `${JSON.stringify(state)}\n`, { mode: 0o600 })
-      if (existsSync(plainFile)) rmSync(plainFile, { force: true })
+      this.clearPlainFiles()
       log('dental-clinic: first-run setup code comes from DENTAL_SETUP_CODE; open /admin/einrichten and enter it.')
       return
     }
     const stored = this.storedSetupHash()
-    const plain = existsSync(plainFile) ? readFileSync(plainFile, 'utf8').trim() : ''
-    if (stored !== undefined && plain !== '' && sha256(plain) === stored) {
-      log(`dental-clinic: first-run setup code: ${plain} (also in ${plainFile}; single use at /admin/einrichten)`)
-      return
+    let code = ''
+    if (stored !== undefined) {
+      for (const file of this.setupPlainFiles()) {
+        if (!existsSync(file)) continue
+        const candidate = readFileSync(file, 'utf8').trim()
+        if (candidate !== '' && sha256(candidate) === stored) {
+          code = candidate
+          break
+        }
+      }
     }
-    const code = randomBytes(16).toString('base64url')
-    writeFileSync(plainFile, `${code}\n`, { mode: 0o600 })
-    const state: SetupState = { hash: sha256(code), source: 'generated', createdAt: new Date().toISOString() }
-    writeFileSync(hashFile, `${JSON.stringify(state)}\n`, { mode: 0o600 })
-    this.setupAttempts = 0
-    this.setupLockedUntil = 0
-    log(`dental-clinic: first-run setup code: ${code} (also in ${plainFile}; single use at /admin/einrichten)`)
+    if (code === '') {
+      code = randomBytes(16).toString('base64url')
+      const state: SetupState = { hash: sha256(code), source: 'generated', createdAt: new Date().toISOString() }
+      writeFileSync(hashFile, `${JSON.stringify(state)}\n`, { mode: 0o600 })
+      this.setupAttempts = 0
+      this.setupLockedUntil = 0
+    }
+    this.writePlainFiles(code)
+    log(`dental-clinic: first-run setup code: ${code} (also in ${this.setupPlainFiles().join(' and ')}; single use at /admin/einrichten)`)
   }
 
   private wrongSetupCode(now: Date): SetupError {
@@ -290,7 +317,7 @@ export const name = 'auth'
 export const inject = ['db', 'appInstance']
 
 export async function apply(ctx: Context): Promise<void> {
-  const auth = new AuthService(ctx.db, ctx.appInstance.home)
+  const auth = new AuthService(ctx.db, ctx.appInstance.home, ctx.appInstance.root)
   await auth.initSetupCode()
   ctx.provide('auth', auth)
 }

@@ -7,3 +7,4 @@ data/
 package-lock.json
 .env
 .env.*
+SETUP-CODE.txt

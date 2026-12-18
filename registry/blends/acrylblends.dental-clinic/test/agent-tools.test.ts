@@ -82,3 +82,43 @@ test('the agent tools read the site and propose content and settings changes tha
   const overviewAfter = JSON.parse(String(await tool('site_overview').execute({}, {}))) as { pendingProposals: number }
   assert.equal(overviewAfter.pendingProposals, 0)
 })
+
+test('the HTTP operations give a WebBoxes box agent the same tools, and a person approves the proposals in the admin', async () => {
+  const app = await booted()
+  const op = (name: string, body: Record<string, unknown> = {}) =>
+    app.root.router.request(`/operations/${name}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+
+  const overview = await op('site.overview')
+  assert.equal(overview.status, 200)
+  assert.equal(((await overview.json()) as { practice: { name: string } }).practice.name, 'Zahnarztpraxis Dr. Muster')
+
+  const one = await op('site.get_content', { key: 'home.hero.title' })
+  assert.equal(one.status, 200)
+  assert.equal(((await one.json()) as { de: string }).de, 'Zahnmedizin in Wien mit Ruhe und Zeit')
+  const bad = await op('site.get_content', { key: 'nope' })
+  assert.equal(bad.status, 400)
+  assert.match(((await bad.json()) as { error: string }).error, /Unknown content key/)
+  const badJson = await app.root.router.request('/operations/site.get_content', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{' })
+  assert.equal(badJson.status, 400)
+
+  const question = (await (await op('site.propose_content_change', { key: 'faq.item7.question', locale: 'de', value: 'Bietet die Praxis Hausbesuche an?', reason: 'Neue FAQ-Frage' })).json()) as { ok: boolean; id: string; status: string }
+  assert.equal(question.ok, true)
+  assert.equal(question.status, 'pending')
+  const answer = (await (await op('site.propose_content_change', { key: 'faq.item7.answer', locale: 'de', value: 'Hausbesuche sind in Ausnahmefällen nach telefonischer Absprache möglich.', reason: 'Neue FAQ-Frage' })).json()) as { id: string }
+  assert.equal(((await (await op('site.list_proposals')).json()) as unknown[]).length, 2)
+  assert.doesNotMatch(await (await app.root.router.request('/faq')).text(), /Hausbesuche/)
+
+  const cookie = await setupAdmin(app)
+  for (const id of [question.id, answer.id]) {
+    const approved = await app.root.router.request(`/admin/vorschlaege/${id}/genehmigen`, formPost({}, cookie))
+    assert.equal(approved.status, 303)
+  }
+  const faq = await (await app.root.router.request('/faq')).text()
+  assert.match(faq, /Bietet die Praxis Hausbesuche an\?/)
+  assert.match(faq, /Hausbesuche sind in Ausnahmefällen nach telefonischer Absprache möglich\./)
+
+  const setting = (await (await op('site.propose_settings_change', { target: 'practice.phone', value: '+43 1 555 0188', reason: 'Neu' })).json()) as { id: string }
+  const approveSetting = await app.root.router.request(`/admin/vorschlaege/${setting.id}/genehmigen`, formPost({}, cookie))
+  assert.equal(approveSetting.status, 303)
+  assert.equal((await app.root.practice.info()).phone, '+43 1 555 0188')
+})

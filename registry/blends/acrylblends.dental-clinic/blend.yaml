@@ -12,6 +12,55 @@ metadata:
   visibility: public
 spec:
   runtime: cordis
+  # What a WebBoxes box agent can call with app_do (POST the path with a JSON body); the same operations are the frame chat's DSH tools.
+  # A proposal is stored pending and is only public or effective after a person approves it in /admin/vorschlaege.
+  offers:
+    operations:
+      - name: site.overview
+        access: read
+        description: "Overview of the practice, content groups, treatments, booking rules, hero video source and pending proposals."
+        path: /app/operations/site.overview
+      - name: site.get_content
+        access: read
+        description: "Read published website texts: pass key (one text) or group (a page or section), optionally locale de or en; neither lists the groups."
+        path: /app/operations/site.get_content
+        input:
+          type: object
+          properties:
+            key: { type: string }
+            group: { type: string }
+            locale: { type: string, enum: [de, en] }
+      - name: site.list_proposals
+        access: read
+        description: "List content and settings proposals: status pending (default), approved, rejected or all."
+        path: /app/operations/site.list_proposals
+        input:
+          type: object
+          properties:
+            status: { type: string }
+      - name: site.propose_content_change
+        access: write
+        description: "Propose changing one published website text (key, locale de or en, value, reason). A person must approve it in the admin before it is public."
+        path: /app/operations/site.propose_content_change
+        input:
+          type: object
+          properties:
+            key: { type: string }
+            locale: { type: string }
+            value: { type: string }
+            reason: { type: string }
+          required: [key, locale, value]
+      - name: site.propose_settings_change
+        access: write
+        description: "Propose changing one practice setting (target practice.<field>) or booking setting (target booking.<field>) with a value and reason. A person must approve it in the admin before it takes effect."
+        path: /app/operations/site.propose_settings_change
+        input:
+          type: object
+          properties:
+            target: { type: string }
+            value: { type: string }
+            reason: { type: string }
+          required: [target, value]
   parameters:
     # The address the server listens on.
     hostname: { type: string, default: 127.0.0.1 }
