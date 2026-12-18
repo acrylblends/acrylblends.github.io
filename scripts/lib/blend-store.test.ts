@@ -7,6 +7,10 @@ import {
   storeCategories,
   storeSearchParams,
   webboxesStartUrl,
+  armControlCenterFallback,
+  controlCenterLinkUrl,
+  CONTROL_CENTER_DOWNLOAD,
+  type ProtocolLaunchScope,
   type StoreBlendLike,
   type Placed,
 } from "../../src/lib/blend-store.ts";
@@ -85,5 +89,87 @@ describe("WebBoxes deep link", () => {
     expect(webboxesStartUrl({ id: "acrylblends.daw", origin: "official", runtime: "acrylblends", status: "converting" })).toBeUndefined();
     expect(webboxesStartUrl({ id: "inboxxobni.team-notes", origin: "community", runtime: "acrylblends" })).toBeUndefined();
     expect(webboxesStartUrl({ id: "not-an-id", origin: "official", runtime: "acrylblends" })).toBeUndefined();
+  });
+});
+
+describe("Open in Control Center (T111)", () => {
+  const entry = (over: Partial<{ id: string; origin: "official" | "community"; runtime?: string; repository?: string; status?: string }> = {}) => ({
+    id: "acrylblends.daw",
+    origin: "official" as const,
+    runtime: "acrylblends",
+    ...over,
+  });
+
+  test("builds acryl://blend/<registry id> only for entries Control Center can start", () => {
+    expect(controlCenterLinkUrl(entry())).toBe("acryl://blend/acrylblends.daw");
+    expect(controlCenterLinkUrl(entry({ id: "acrylblends.dental-clinic" }))).toBe("acryl://blend/acrylblends.dental-clinic");
+    expect(controlCenterLinkUrl(entry({ origin: "community", id: "inboxxobni.team-notes", repository: "https://github.com/inboxxobni/team-notes" }))).toBe("acryl://blend/inboxxobni.team-notes");
+    // Entries the app cannot start, or ids its strict parser refuses, are hidden.
+    expect(controlCenterLinkUrl(entry({ runtime: "acryl" }))).toBeUndefined();
+    expect(controlCenterLinkUrl(entry({ runtime: undefined }))).toBeUndefined();
+    expect(controlCenterLinkUrl(entry({ status: "converting" }))).toBeUndefined();
+    expect(controlCenterLinkUrl(entry({ id: "Bad Id" }))).toBeUndefined();
+    expect(controlCenterLinkUrl(entry({ id: "-leading" }))).toBeUndefined();
+    expect(controlCenterLinkUrl(entry({ id: "a".repeat(129) }))).toBeUndefined();
+    expect(controlCenterLinkUrl(entry({ origin: "community", repository: undefined }))).toBeUndefined();
+    expect(controlCenterLinkUrl(entry({ origin: "community", repository: "https://gitlab.com/a/b" }))).toBeUndefined();
+  });
+
+  function fakeScope(active = true) {
+    const blur = new Set<() => void>();
+    const hidden = new Set<() => void>();
+    const state = { went: [] as string[], timeoutMs: 0, timer: undefined as (() => void) | undefined, cancelTimer: false };
+    const scope: ProtocolLaunchScope = {
+      onBlur: (listener) => { blur.add(listener); return () => { blur.delete(listener); }; },
+      onHidden: (listener) => { hidden.add(listener); return () => { hidden.delete(listener); }; },
+      isActive: () => active,
+      go: (url) => { state.went.push(url); },
+      setTimer: (fn, ms) => { state.timeoutMs = ms; state.timer = fn; return () => { state.cancelTimer = true; }; },
+    };
+    return {
+      scope,
+      state,
+      fireBlur: () => { for (const listener of [...blur]) listener(); },
+      fireHidden: () => { for (const listener of [...hidden]) listener(); },
+      fireTimer: () => { if (!state.cancelTimer) state.timer?.(); },
+      listeners: () => blur.size + hidden.size,
+    };
+  }
+
+  test("falls back to Control Center's download page only when the page is still focused after the timeout", () => {
+    const idle = fakeScope();
+    armControlCenterFallback(idle.scope);
+    expect(idle.state.timeoutMs).toBe(2000);
+    idle.fireTimer();
+    expect(idle.state.went).toEqual([CONTROL_CENTER_DOWNLOAD]);
+    expect(CONTROL_CENTER_DOWNLOAD).toBe("https://acrylblends.github.io/blends/b/acryl.control-center");
+    expect(idle.listeners()).toBe(0);
+
+    // A blur means the browser handed the link to Control Center: no fallback.
+    const blurred = fakeScope();
+    armControlCenterFallback(blurred.scope);
+    blurred.fireBlur();
+    blurred.fireTimer();
+    expect(blurred.state.went).toEqual([]);
+
+    // A hidden page means the handler took over too.
+    const hidden = fakeScope();
+    armControlCenterFallback(hidden.scope);
+    hidden.fireHidden();
+    hidden.fireTimer();
+    expect(hidden.state.went).toEqual([]);
+
+    // Already unfocused: nothing to redirect.
+    const unfocused = fakeScope(false);
+    armControlCenterFallback(unfocused.scope);
+    unfocused.fireTimer();
+    expect(unfocused.state.went).toEqual([]);
+
+    // Cancelled before the timeout: no fallback and no leftover listeners.
+    const cancelled = fakeScope();
+    const cancel = armControlCenterFallback(cancelled.scope);
+    cancel();
+    expect(cancelled.state.cancelTimer).toBe(true);
+    expect(cancelled.listeners()).toBe(0);
   });
 });
