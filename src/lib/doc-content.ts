@@ -4,10 +4,12 @@
 // pages use "<group-slug>/<item-slug>", Ecosystem pages use their own
 // single-level route slug. The Cordis Primer has its own, much larger
 // content file — see src/lib/cordis-content.ts.
+export type DocScreen = { src: string; alt: string; caption?: string };
 export type DocEntry = {
   intro: string;
   body: { heading?: string; paragraphs: string[]; note?: string; code?: { label: string; code: string } }[];
   code?: { label: string; code: string };
+  screens?: DocScreen[];
 };
 
 const pluginCode = `import { Context } from 'cordis'
@@ -38,6 +40,25 @@ include:
   - acryl-development-canvas`;
 
 export const docContent: Record<string, DocEntry> = {
+  "whats-new/acryl-blends-registry": {
+    intro: "The ACRYL BLENDS REGISTRY is live. Anyone can list a Blend by pull request in github.com/acrylblends/acrylblends, or have it found automatically from its GitHub topic or its npm keyword. All three reach the same store list within the hour.",
+    body: [
+      { heading: "Three ways to list a Blend", paragraphs: [
+        "Pull request: add one small file, blends/<id>.yaml, to github.com/acrylblends/acrylblends. It names the Blend's public GitHub repository, the tag or full commit sha it is listed at, and its category (and optional subcategory) on acrylblends.github.io/blends. CI checks the schema, the repository and ref, blend.yaml and licence, acryl.template.json and package.json, the category, and that npm create @acryldev/blends can start from it. After the merge, the next hourly sync lists it as Community and notes that the listing was reviewed (the code is not audited).",
+        "GitHub topic: keep the Blend in your own public repository with the topic acrylblends-blend, the package.json keywords ACRYL's Share writes (acrylblends-blend, acrylblends-category-<slug>, optionally acrylblends-subcategory-<slug>), a release or tag, blend.yaml, acryl.template.json and package.json. The hourly scan finds it and lists it as Community, not reviewed.",
+        "npm keyword: publish the Blend's package to npm with the keyword acrylblends-blend in package.json and a repository field naming its public GitHub repository. npm's search reads package.json keywords, so the sync finds the package through its repository link and checks the repository exactly as for a topic listing. No topic is needed.",
+      ]},
+      { heading: "In the store", paragraphs: [
+        "The store on acrylblends.github.io/blends now has Publish a Blend and Publish here buttons that open the registry repository, and Missing a Blend? Suggest one opens a structured form for a Blend someone wishes existed. A reviewed pull-request listing is marked Community, with a note that its listing was reviewed and its code was not audited.",
+        "The steps and rules are in CONTRIBUTING.md of github.com/acrylblends/acrylblends; the guide Publish to acrylblends in these docs describes all three ways.",
+      ]},
+    ],
+    screens: [
+      { src: "/docs-assets/registry/store-publish-and-suggest.png", alt: "The Blends store header with Publish a Blend and Missing a Blend? Suggest one buttons", caption: "The store header: Publish a Blend opens the registry repository; Missing a Blend? Suggest one opens the suggestion form." },
+      { src: "/docs-assets/registry/listed-by-pull-request-page.png", alt: "A Blend page listed by pull request, badged Community with the reviewed-listing note", caption: "A Blend listed by pull request (a test Blend in a branch build): badged Community, with the reviewed-listing note and the start command." },
+      { src: "/docs-assets/registry/listed-by-pull-request-store.png", alt: "The Application > Productivity store page with the pull-request-listed Blend card", caption: "The same test listing as a card in Application > Productivity of the store." },
+    ],
+  },
   "getting-started/what-is-acryl-blends": {
     intro: "ACRYLBLENDS is a framework for Cordis apps, built from ACRYL's best parts: a library of proven plugins and a command that copies them into your app as code you own.",
     body: [

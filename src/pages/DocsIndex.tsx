@@ -1,9 +1,9 @@
 import { Link } from "react-router-dom";
-import { ArrowRight, BookOpen, Box, Hammer, Radio, Rocket, Shield, Wrench } from "lucide-react";
+import { ArrowRight, BookOpen, Box, Hammer, Radio, Rocket, Shield, Sparkles, Wrench } from "lucide-react";
 import { SiteLayout, PageIntro, usePageMeta } from "../components/layouts";
 import { docGroups, slugify } from "../lib/content";
 
-const icons = [BookOpen, Box, Hammer, Radio, Rocket, Box, Shield, Wrench];
+const icons = [Sparkles, BookOpen, Box, Hammer, Radio, Rocket, Box, Shield, Wrench];
 
 export default function DocsIndex() {
   usePageMeta("Documentation", "Learn how to pull, grow, compose and publish ACRYL Blends and Cordis plugins.");
