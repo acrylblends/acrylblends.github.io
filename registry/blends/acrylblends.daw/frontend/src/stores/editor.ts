@@ -378,7 +378,12 @@ export const useEditorStore = defineStore('editor', {
      * A pasted lead-sheet chart: its sections (appended to the timeline's) and one chord pad lane, in a single undo
      * step; the loop covers the chart and the playhead goes back to its start.
      */
-    applyChart(sections: { name: string; startSec: number; endSec: number }[], notes: NonNullable<Clip['notes']>, endSec: number) {
+    applyChart(
+      sections: { name: string; startSec: number; endSec: number }[],
+      notes: NonNullable<Clip['notes']>,
+      endSec: number,
+      backing?: { bass?: NonNullable<Clip['notes']>; drums?: NonNullable<Clip['notes']> },
+    ) {
       const added = sections.map((section) => ({
         id: crypto.randomUUID(),
         name: section.name,
@@ -400,6 +405,28 @@ export const useEditorStore = defineStore('editor', {
           fadeOutDuration: 0,
           instrument: 'triangle',
           notes,
+        })
+        this.project.lanes.push(lane)
+      }
+      const extra: [string, string, NonNullable<Clip['notes']> | undefined][] = [
+        ['Chart bass', 'blue', backing?.bass],
+        ['Chart drums', 'yellow', backing?.drums],
+      ]
+      for (const [name, colorId, laneNotes] of extra) {
+        if (!laneNotes || laneNotes.length === 0) continue
+        const lane = newLane(name)
+        lane.colorId = colorId
+        lane.clips.push({
+          id: crypto.randomUUID(),
+          type: 'midi',
+          sourceLabel: name,
+          timelineStart: 0,
+          trimStart: 0,
+          trimEnd: Math.max(0.1, endSec),
+          fadeInDuration: 0,
+          fadeOutDuration: 0,
+          instrument: 'triangle',
+          notes: laneNotes,
         })
         this.project.lanes.push(lane)
       }

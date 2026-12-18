@@ -1357,6 +1357,8 @@ title: 'Trash and tags', text: 'Deleted tracks go to the library\'s trash and st
     chartCreate: 'Create sections',
     chartEmpty: 'Write at least one bar — for example a section [A] with two chords.',
     chartTooLong: 'The chart is longer than {max} bars — split it.',
+    chartBacking: 'Backing',
+    chartStyles: { block: 'Block chords', pop: 'Pop', ballad: 'Ballad', drive: 'Drive' },
     removeSection: 'Remove this section',
     duplicateSection: 'Duplicate this section',
     muteSection: 'Mute this section (every lane)',

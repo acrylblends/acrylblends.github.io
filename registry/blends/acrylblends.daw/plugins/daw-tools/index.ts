@@ -315,6 +315,7 @@ export function dawTools(ctx: Context): Array<ReturnType<typeof defineTool>> {
         lyric: { type: 'string', description: 'A lyric line for the Hook lab: its syllables become the rhythm — one note per syllable, on the skeleton, following the contour and leaning on chord tones at the strong beats.' },
         seed: { type: 'integer', description: 'The Hook lab seed (default 1): the same seed, lyric and take write the same notes.' },
         take: { type: 'integer', description: 'Which of the four Hook lab takes to use (1-4): each is a contour, a rhythm skeleton and a seed.' },
+        style: { type: 'string', enum: ['block', 'pop', 'ballad', 'drive'], description: 'The rhythm section: block (the plain chord pad, default), pop, ballad or drive — drums (a synth kit on channel 10), a bass line and comping from the progression, with a fill every fourth bar.' },
       },
       output,
       execute: (args, exec) => {
@@ -345,6 +346,7 @@ export function dawTools(ctx: Context): Array<ReturnType<typeof defineTool>> {
             ...(built.lyric !== undefined
               ? { lyric: built.lyric, syllables: built.syllables, takes: built.takes, ...(built.take !== undefined ? { take: built.take } : {}), seed: built.seed }
               : {}),
+            ...(built.style !== undefined ? { style: built.style } : {}),
             note: 'It is a saved project: daw_open_editor opens it, or ask the door to navigate to the path.',
           }
         }, exec.signal)

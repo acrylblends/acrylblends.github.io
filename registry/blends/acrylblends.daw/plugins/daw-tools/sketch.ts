@@ -20,6 +20,7 @@
  */
 import { chordsOf, scaleById, scaleNumbers, type DiatonicChord } from '../harmony/engine.ts'
 import { HOOK_LAB_CONTOURS, HOOK_LAB_RHYTHMS, HOOK_TAKES, hookMidis, makeLyricHook, syllablesOf } from './hooks.ts'
+import { BACKING_DRUM, BACKING_DRUM_CHANNEL, backingStyleById, barEvents, type BackingStyleId } from '../../frontend/src/utils/backingStyles.ts'
 
 export interface SketchInput {
   /** What the sketch is for, in words: “dark 8-bar intro”, “bright chorus at 128”. */
@@ -46,6 +47,8 @@ export interface SketchInput {
   readonly seed?: number
   /** Which hook lab take (1–4) to use: each is a contour, a rhythm skeleton and a seed. */
   readonly take?: number
+  /** The rhythm section's style: block chords (the plain pad, the default), pop, ballad or drive (drums, bass, comping). */
+  readonly style?: BackingStyleId
 }
 
 /** The shape of the hook across a 4-bar phrase. */
@@ -137,6 +140,8 @@ export interface Sketch {
   readonly takes?: number
   /** The seed the Hook lab used (only with `lyric`). */
   readonly seed?: number
+  /** The rhythm section's style (only when it is not the plain block-chords pad). */
+  readonly style?: BackingStyleId
   /** The timeline project, ready for `POST /api/projects`. */
   readonly project: Record<string, unknown>
 }
@@ -263,22 +268,41 @@ export function sketch(input: SketchInput = {}): Sketch {
   const seed = takeInfo ? takeInfo.seed : Math.round(Number.isFinite(input.seed) ? Number(input.seed) : 1)
   const motifLetters = Array.from({ length: bars }, (_, bar) => motif[bar % 4]!.toUpperCase())
   const beatSec = 60 / bpm
+  const backing = backingStyleById(input.style)
 
   const chords: SketchNote[] = []
   const bass: SketchNote[] = []
+  const drums: SketchNote[] = []
   const melody: SketchNote[] = []
   perBar.forEach((degree, bar) => {
     const start = bar * barSec
-    for (const note of chordNotesInScale(scaleId, root, degree, 4)) {
-      // A touch of space before the next bar: a pad, not a wall.
-      chords.push({ note, startSec: start, durationSec: barSec * 0.94, velocity: 74, channel: 1 })
-    }
     const pc = (root - 1) % 12
     const scale = scaleId === defaultScaleId ? SCALES[mode] : scaleNumbers(root, scaleId).map((n) => n - 1)
     // The chord's root two octaves below the pad: 36 is C2.
     const bassNote = 36 + ((pc + scale[(degree - 1) % 7]!) % 12)
-    bass.push({ note: bassNote, startSec: start, durationSec: barSec * 0.75, velocity: 82, channel: 1 })
-    bass.push({ note: bassNote, startSec: start + barSec * 0.75, durationSec: barSec * 0.2, velocity: 64, channel: 1 })
+    if (backing.id === 'block') {
+      for (const note of chordNotesInScale(scaleId, root, degree, 4)) {
+        // A touch of space before the next bar: a pad, not a wall.
+        chords.push({ note, startSec: start, durationSec: barSec * 0.94, velocity: 74, channel: 1 })
+      }
+      bass.push({ note: bassNote, startSec: start, durationSec: barSec * 0.75, velocity: 82, channel: 1 })
+      bass.push({ note: bassNote, startSec: start + barSec * 0.75, durationSec: barSec * 0.2, velocity: 64, channel: 1 })
+    } else {
+      // The rhythm section: the style's bar, with a fill on the last bar of every four.
+      const events = barEvents(backing, bar)
+      for (const beat of events.kick) drums.push({ note: BACKING_DRUM.kick, startSec: start + beat * beatSec, durationSec: 0.2, velocity: 92, channel: BACKING_DRUM_CHANNEL })
+      for (const beat of events.snare) drums.push({ note: BACKING_DRUM.snare, startSec: start + beat * beatSec, durationSec: 0.2, velocity: 84, channel: BACKING_DRUM_CHANNEL })
+      for (const beat of events.hat) drums.push({ note: BACKING_DRUM.hat, startSec: start + beat * beatSec, durationSec: 0.08, velocity: 64, channel: BACKING_DRUM_CHANNEL })
+      const chordTones = chordNotesInScale(scaleId, root, degree, 4)
+      for (const note of events.comp) {
+        for (const pitch of chordTones) {
+          chords.push({ note: pitch, startSec: start + note.beat * beatSec, durationSec: Math.max(0.05, note.length * beatSec * 0.95), velocity: 70, channel: 1 })
+        }
+      }
+      for (const note of events.bass) {
+        bass.push({ note: bassNote + (note.interval ?? 0), startSec: start + note.beat * beatSec, durationSec: Math.max(0.05, note.length * beatSec * 0.95), velocity: 84, channel: 1 })
+      }
+    }
 
     if (hookMode) {
       if (lyricMode) return // a lyric hook is one phrase, built after the bar loop
@@ -359,6 +383,7 @@ export function sketch(input: SketchInput = {}): Sketch {
   const lanes: SketchLane[] = [
     { id: 'chords', name: 'Chords', colorId: 'purple', instrument: 'triangle', notes: chords },
     { id: 'bass', name: 'Bass', colorId: 'blue', instrument: 'sine', notes: bass },
+    ...(backing.id !== 'block' ? [{ id: 'drums', name: 'Drums', colorId: 'yellow', instrument: 'triangle' as const, notes: drums }] : []),
     { id: hookMode ? 'hook' : 'melody', name: hookMode ? 'Hook' : 'Melody', colorId: 'emerald', instrument: 'square', notes: melody },
   ]
 
@@ -409,6 +434,7 @@ export function sketch(input: SketchInput = {}): Sketch {
     hook: hookMode,
     ...(hookMode ? { contour, motif, rhythm, ...(lyricMode ? {} : { motifPlan: motifLetters }) } : {}),
     ...(lyricMode ? { lyric, syllables: syllablesOf(lyric), takes: HOOK_TAKES.length, ...(takeInfo ? { take: takeInfo.take } : {}), seed } : {}),
+    ...(backing.id !== 'block' ? { style: backing.id } : {}),
     project,
   }
 }

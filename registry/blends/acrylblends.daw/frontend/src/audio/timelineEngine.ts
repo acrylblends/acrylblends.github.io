@@ -190,6 +190,83 @@ function pianoVoice(
   return { source, gain }
 }
 
+/** A deterministic noise buffer per context, for the snare and the hat. */
+const noiseBuffers = new WeakMap<BaseAudioContext, AudioBuffer>()
+function noiseBuffer(ctx: BaseAudioContext): AudioBuffer {
+  const cached = noiseBuffers.get(ctx)
+  if (cached) return cached
+  const buffer = ctx.createBuffer(1, Math.max(1, Math.floor(ctx.sampleRate * 0.25)), ctx.sampleRate)
+  const data = buffer.getChannelData(0)
+  let state = 0x1234567
+  for (let i = 0; i < data.length; i += 1) {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0
+    data[i] = (state / 0xffffffff) * 2 - 1
+  }
+  noiseBuffers.set(ctx, buffer)
+  return buffer
+}
+
+/**
+ * A General-MIDI-style drum voice for notes on channel 10: a sine-sweep kick, a noise-and-body snare, a high-passed
+ * noise hat. Returns the sources it started (for stop()), or null for a drum number it does not know (the caller
+ * then plays it as an ordinary note).
+ */
+function drumVoice(
+  ctx: BaseAudioContext,
+  destination: AudioNode,
+  midi: number,
+  when: number,
+  velocity: number,
+): { sources: (AudioBufferSourceNode | OscillatorNode)[] } | null {
+  const level = Math.max(0.0001, Math.min(1, Math.max(1, velocity) / 127))
+  if (midi === 35 || midi === 36) {
+    const osc = ctx.createOscillator()
+    osc.type = 'sine'
+    osc.frequency.setValueAtTime(150, when)
+    osc.frequency.exponentialRampToValueAtTime(45, when + 0.12)
+    const gain = ctx.createGain()
+    gain.gain.setValueAtTime(level * 0.9, when)
+    gain.gain.exponentialRampToValueAtTime(0.0001, when + 0.3)
+    osc.connect(gain)
+    gain.connect(destination)
+    osc.start(when)
+    osc.stop(when + 0.32)
+    return { sources: [osc] }
+  }
+  const noise = (highpassHz: number, decay: number, peak: number): { sources: (AudioBufferSourceNode | OscillatorNode)[] } => {
+    const source = ctx.createBufferSource()
+    source.buffer = noiseBuffer(ctx)
+    const filter = ctx.createBiquadFilter()
+    filter.type = 'highpass'
+    filter.frequency.value = highpassHz
+    const gain = ctx.createGain()
+    gain.gain.setValueAtTime(level * peak, when)
+    gain.gain.exponentialRampToValueAtTime(0.0001, when + decay)
+    source.connect(filter)
+    filter.connect(gain)
+    gain.connect(destination)
+    source.start(when)
+    source.stop(when + decay + 0.02)
+    return { sources: [source] }
+  }
+  if (midi === 38 || midi === 40) {
+    const hit = noise(1400, 0.18, 0.55)
+    const body = ctx.createOscillator()
+    body.type = 'triangle'
+    body.frequency.setValueAtTime(180, when)
+    const bodyGain = ctx.createGain()
+    bodyGain.gain.setValueAtTime(level * 0.3, when)
+    bodyGain.gain.exponentialRampToValueAtTime(0.0001, when + 0.1)
+    body.connect(bodyGain)
+    bodyGain.connect(destination)
+    body.start(when)
+    body.stop(when + 0.12)
+    return { sources: [...hit.sources, body] }
+  }
+  if (midi === 42 || midi === 44 || midi === 46) return noise(6500, 0.05, 0.3)
+  return null
+}
+
 export function scheduleTimeline(
   graph: TimelineGraph,
   clips: ScheduledClip[],
@@ -260,6 +337,18 @@ export function scheduleTimeline(
           : actualTimelineEnd - playFromSec
           
         if (actualPlayDuration <= 0) continue
+
+        if (note.channel === 10) {
+          const drum = drumVoice(ctx, graph.lanes[clip.laneIndex].input, note.note, noteWhen, note.velocity)
+          if (drum) {
+            for (const source of drum.sources) sources.push(source)
+            if (actualTimelineEnd > lastEnd) {
+              lastEnd = actualTimelineEnd
+              lastSrc = drum.sources[drum.sources.length - 1] as unknown as AudioBufferSourceNode
+            }
+            continue
+          }
+        }
 
         if (clip.instrument === 'piano') {
           const voice = pianoVoice(ctx, graph.lanes[clip.laneIndex].input, note.note, noteWhen, actualPlayDuration, note.velocity)
@@ -492,6 +581,10 @@ export async function renderTimeline(
         
         const noteDuration = actualTimelineEnd - actualTimelineStart
         if (noteDuration <= 0) continue
+
+        if (note.channel === 10) {
+          if (drumVoice(ctx, graph.lanes[clip.laneIndex].input, note.note, actualTimelineStart, note.velocity)) continue
+        }
 
         if (clip.instrument === 'piano') {
           const voice = pianoVoice(ctx, graph.lanes[clip.laneIndex].input, note.note, actualTimelineStart, noteDuration, note.velocity)

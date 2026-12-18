@@ -834,6 +834,8 @@ const chartOpen = ref(false)
 const chartText = ref('')
 const chartError = ref('')
 const chartBusy = ref(false)
+const chartStyle = ref<'block' | 'pop' | 'ballad' | 'drive'>('block')
+const CHART_STYLES = ['block', 'pop', 'ballad', 'drive'] as const
 function openChart(): void {
   if (chartText.value.trim() === '') chartText.value = '[A] | Fmaj7 Dm7 | Gm7 C7 | % |\n[B] | Bbmaj7 | Abm7 Db7 |'
   chartError.value = ''
@@ -853,10 +855,10 @@ async function applyChart(): Promise<void> {
     })
     if (!response.ok) throw new Error(`HTTP ${response.status}`)
     const parsed = (await response.json()) as ChartInput
-    const plan = chartToTimeline(parsed, store.project.bpm || 120)
+    const plan = chartToTimeline(parsed, store.project.bpm || 120, 4, chartStyle.value)
     if (plan.bars === 0) { chartError.value = t('editor.chartEmpty'); return }
     if (plan.bars > CHART_MAX_BARS) { chartError.value = t('editor.chartTooLong', { max: CHART_MAX_BARS }); return }
-    store.applyChart(plan.sections, plan.notes, plan.endSec)
+    store.applyChart(plan.sections, plan.notes, plan.endSec, { bass: plan.bass, drums: plan.drums })
     chartOpen.value = false
     store.playheadSec = 0
   } catch (e) {
@@ -2542,6 +2544,12 @@ onBeforeRouteLeave((_to, _from, next) => {
               </div>
               <div class="space-y-3 p-4">
                 <p class="text-xs leading-5 text-text-dim">{{ t('editor.chartHint') }}</p>
+                <label class="flex items-center gap-2 text-xs text-text-dim">
+                  {{ t('editor.chartBacking') }}
+                  <select v-model="chartStyle" class="rounded-md border border-border bg-panel-2 px-2 py-1 text-xs text-text">
+                    <option v-for="style in CHART_STYLES" :key="style" :value="style">{{ t(`editor.chartStyles.${style}`) }}</option>
+                  </select>
+                </label>
                 <textarea
                   v-model="chartText" rows="7" spellcheck="false"
                   class="w-full rounded-lg border border-border bg-panel-2 p-2 font-mono text-xs text-text outline-none focus:border-accent1"
