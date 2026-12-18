@@ -374,6 +374,38 @@ export const useEditorStore = defineStore('editor', {
       this.project.sections = sections
       this.snapshot()
     },
+    /**
+     * A pasted lead-sheet chart: its sections (appended to the timeline's) and one chord pad lane, in a single undo
+     * step; the loop covers the chart and the playhead goes back to its start.
+     */
+    applyChart(sections: { name: string; startSec: number; endSec: number }[], notes: NonNullable<Clip['notes']>, endSec: number) {
+      const added = sections.map((section) => ({
+        id: crypto.randomUUID(),
+        name: section.name,
+        startSec: Math.max(0, section.startSec),
+        endSec: Math.max(section.startSec + 0.1, section.endSec),
+      }))
+      this.project.sections = [...(this.project.sections ?? []), ...added].sort((a, b) => a.startSec - b.startSec)
+      if (notes.length > 0) {
+        const lane = newLane('Chart chords')
+        lane.colorId = 'purple'
+        lane.clips.push({
+          id: crypto.randomUUID(),
+          type: 'midi',
+          sourceLabel: 'Chart chords',
+          timelineStart: 0,
+          trimStart: 0,
+          trimEnd: Math.max(0.1, endSec),
+          fadeInDuration: 0,
+          fadeOutDuration: 0,
+          instrument: 'triangle',
+          notes,
+        })
+        this.project.lanes.push(lane)
+      }
+      if (endSec > 0) this.project.loopRegion = { start: 0, end: endSec, enabled: true }
+      this.snapshot()
+    },
     renameSection(id: string, name: string) {
       const section = this.project.sections?.find((s) => s.id === id)
       if (!section) return

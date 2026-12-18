@@ -20,6 +20,7 @@ import { saveUserTemplate } from '../../utils/userTemplates'
 import { loadSourceBuffer } from '../../audio/rangeDecode'
 import { useReferenceStore } from '../../stores/reference'
 import { scopeProject, type ExportScope } from '../../utils/exportScope'
+import { CHART_MAX_BARS, chartToTimeline, type ChartInput } from '../../utils/chartTimeline'
 import { normalizeToLufs } from '../../utils/loudness'
 import { makeZip } from '../../utils/zip'
 import { renderSignature } from '../../utils/renderCache'
@@ -815,6 +816,43 @@ function commitRename(): void {
   const id = renamingSectionId.value
   renamingSectionId.value = null
   if (id) store.renameSection(id, sectionDraft.value.trim() || 'Section')
+}
+
+// ---- a pasted lead-sheet chart: the harmony engine reads it, the timeline gets its sections and a chord pad ----
+const chartOpen = ref(false)
+const chartText = ref('')
+const chartError = ref('')
+const chartBusy = ref(false)
+function openChart(): void {
+  if (chartText.value.trim() === '') chartText.value = '[A] | Fmaj7 Dm7 | Gm7 C7 | % |\n[B] | Bbmaj7 | Abm7 Db7 |'
+  chartError.value = ''
+  chartOpen.value = true
+}
+async function applyChart(): Promise<void> {
+  if (chartBusy.value) return
+  const text = chartText.value.trim()
+  if (text === '') { chartError.value = t('editor.chartEmpty'); return }
+  chartBusy.value = true
+  chartError.value = ''
+  try {
+    const response = await fetch('/api/harmony/chart', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ chart: text }),
+    })
+    if (!response.ok) throw new Error(`HTTP ${response.status}`)
+    const parsed = (await response.json()) as ChartInput
+    const plan = chartToTimeline(parsed, store.project.bpm || 120)
+    if (plan.bars === 0) { chartError.value = t('editor.chartEmpty'); return }
+    if (plan.bars > CHART_MAX_BARS) { chartError.value = t('editor.chartTooLong', { max: CHART_MAX_BARS }); return }
+    store.applyChart(plan.sections, plan.notes, plan.endSec)
+    chartOpen.value = false
+    store.playheadSec = 0
+  } catch (e) {
+    chartError.value = e instanceof Error ? e.message : String(e)
+  } finally {
+    chartBusy.value = false
+  }
 }
 
 /** A new section starts at the bar under the playhead, four bars long, and never overlaps what is after it. */
@@ -2267,10 +2305,16 @@ onBeforeRouteLeave((_to, _from, next) => {
               <div class="flex border-b border-border/60 bg-panel/70 sticky top-0 z-20">
                 <div class="w-56 shrink-0 border-r border-border/60 bg-panel-2/90 sticky left-0 z-30 flex items-center justify-between gap-2 px-2">
                   <span class="text-[10px] font-medium tracking-wide text-text-dim uppercase">{{ t('editor.sections') }}</span>
-                  <button
-                    type="button" class="rounded border border-border px-1.5 text-xs leading-4 text-text-dim hover:text-text hover:border-accent1/60"
-                    :title="t('editor.addSection')" :aria-label="t('editor.addSection')" @click="addSection"
-                  >+</button>
+                  <span class="flex items-center gap-1">
+                    <button
+                      type="button" class="rounded border border-border px-1.5 text-[10px] leading-4 text-text-dim hover:text-text hover:border-accent1/60"
+                      :title="t('editor.chartTitle')" :aria-label="t('editor.chartTitle')" @click="openChart"
+                    >{{ t('editor.chartButton') }}</button>
+                    <button
+                      type="button" class="rounded border border-border px-1.5 text-xs leading-4 text-text-dim hover:text-text hover:border-accent1/60"
+                      :title="t('editor.addSection')" :aria-label="t('editor.addSection')" @click="addSection"
+                    >+</button>
+                  </span>
                 </div>
                 <div class="relative h-7 flex-1 ml-3" :style="{ minWidth: timelineWidthPx + 'px' }">
                   <div
@@ -2467,6 +2511,36 @@ onBeforeRouteLeave((_to, _from, next) => {
               </div>
               <div class="min-h-0 flex-1 overflow-auto">
                 <ScoreEditor v-model="scoreAbc" />
+              </div>
+            </div>
+          </div>
+        </Teleport>
+
+        <!-- A pasted lead-sheet chart -->
+        <Teleport to="body">
+          <div
+            v-if="chartOpen" class="fixed inset-0 z-[80] flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
+            role="dialog" aria-modal="true" :aria-label="t('editor.chartTitle')"
+          >
+            <div class="w-[min(94vw,40rem)] rounded-xl border border-border bg-panel shadow-2xl">
+              <div class="flex items-center justify-between border-b border-border px-4 py-2">
+                <strong class="text-sm font-semibold text-text">{{ t('editor.chartTitle') }}</strong>
+                <button type="button" class="rounded-lg border border-border px-2 py-1 text-xs text-text-dim hover:text-text" @click="chartOpen = false">{{ t('common.cancel') }}</button>
+              </div>
+              <div class="space-y-3 p-4">
+                <p class="text-xs leading-5 text-text-dim">{{ t('editor.chartHint') }}</p>
+                <textarea
+                  v-model="chartText" rows="7" spellcheck="false"
+                  class="w-full rounded-lg border border-border bg-panel-2 p-2 font-mono text-xs text-text outline-none focus:border-accent1"
+                  placeholder="[A] | Fmaj7 Dm7 | Gm7 C7 | % |"
+                />
+                <p v-if="chartError" class="text-xs text-status-failed">{{ chartError }}</p>
+                <div class="flex justify-end">
+                  <button
+                    type="button" class="accent-gradient rounded-lg px-3 py-1 text-xs font-medium text-white disabled:opacity-50"
+                    :disabled="chartBusy" @click="applyChart"
+                  >{{ t('editor.chartCreate') }}</button>
+                </div>
               </div>
             </div>
           </div>
