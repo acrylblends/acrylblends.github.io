@@ -141,6 +141,26 @@
       "caption": "One practitioner's working hours and breaks (Europe/Vienna wall clock)"
     },
     {
+      "file": "admin-treatments-light-1440.png",
+      "caption": "Treatments admin: every treatment with duration, cost note, online booking and order, and the editor behind each one"
+    },
+    {
+      "file": "admin-content-light-1440.png",
+      "caption": "Content admin: every page and text grouped, the hero video source (YouTube link, uploaded file or none), start second and loop"
+    },
+    {
+      "file": "admin-content-editor-light-1440.png",
+      "caption": "The text editor: German and English side by side for every text of a page; saving publishes at once"
+    },
+    {
+      "file": "admin-proposals-light-1440.png",
+      "caption": "Agent proposals: each change waits here with its old and new text until a team member approves or rejects it"
+    },
+    {
+      "file": "admin-settings-light-1440.png",
+      "caption": "Settings: practice and legal facts, booking rules, and team accounts"
+    },
+    {
       "file": "admin-dashboard-light-390.png",
       "caption": "Admin dashboard on a phone"
     },

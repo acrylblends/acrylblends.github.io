@@ -6,6 +6,15 @@ export type ContentLocale = 'de' | 'en'
 
 const LOCALES: readonly ContentLocale[] = ['de', 'en']
 
+export interface CatalogValue {
+  readonly key: string
+  readonly group: string
+  readonly label: string
+  readonly multiline: boolean
+  readonly de: string
+  readonly en: string
+}
+
 export class ContentService {
   private readonly db: Db
 
@@ -49,6 +58,20 @@ export class ContentService {
     for (const entry of CATALOG) values[entry.key] = entry[locale]
     for (const row of rows) values[row.key] = row.value
     return values
+  }
+
+  /** Every catalog text with its current published value in German and English, for the content editor and the agent tools. */
+  async catalog(): Promise<CatalogValue[]> {
+    const rows = await this.db.all<{ key: string; locale: string; value: string }>('SELECT key, locale, value FROM content')
+    const values = new Map(rows.map((row) => [`${row.key}\u0000${row.locale}`, row.value]))
+    return CATALOG.map((entry) => ({
+      key: entry.key,
+      group: entry.group,
+      label: entry.label,
+      multiline: entry.multiline === true || entry.de.length > 100 || entry.en.length > 100,
+      de: values.get(`${entry.key}\u0000de`) ?? entry.de,
+      en: values.get(`${entry.key}\u0000en`) ?? entry.en,
+    }))
   }
 
   /** Sets a published text. The admin content editor and the agent approval flow use this once they are built. */

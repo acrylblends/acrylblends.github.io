@@ -1,5 +1,8 @@
 /** Website: every public page in German (root) and English (/en), the layout, the hero video, SEO and the legal pages. */
+import { existsSync, readFileSync, statSync } from 'node:fs'
+import { join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
+import type {} from '@acryldev/instance'
 import { Acryl, type Context as RouteContext } from '@acryldev/blends'
 import { setCookie } from '@acryldev/blends/cookie'
 import { csrf } from '@acryldev/blends/csrf'
@@ -37,7 +40,7 @@ declare module '@deepseek-ai/cordis' {
 }
 
 export const name = 'website'
-export const inject = ['router', 'content', 'practice', 'booking', 'legal']
+export const inject = ['router', 'content', 'practice', 'booking', 'legal', 'appInstance']
 
 const FAVICON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect width="48" height="48" rx="14" fill="#0e5a51"/><path d="M24 12.5c-3.6-3.8-11.2-3-12.2 4-.8 4.6 1.9 8.3 2.9 12.9.9 3.9 1.8 7.6 3.8 7.6 2 0 1.9-4.8 2.9-7.8.9-2.7 2.5-2.7 3.3 0 1 3 1 7.8 3 7.8s2.8-3.7 3.6-7.6c1-4.6 3.7-8.3 2.9-12.9-1-7-8.6-7.8-12.2-4z" fill="#f7f3ea"/></svg>`
 
@@ -214,6 +217,45 @@ export function apply(ctx: Context): void {
   app.get('/media/hero-poster.svg', (c) =>
     c.body(HERO_POSTER, 200, { 'content-type': 'image/svg+xml', 'cache-control': 'public, max-age=86400' }),
   )
+
+  const MIME: Record<string, string> = {
+    mp4: 'video/mp4',
+    webm: 'video/webm',
+    jpg: 'image/jpeg',
+    jpeg: 'image/jpeg',
+    png: 'image/png',
+    svg: 'image/svg+xml',
+  }
+  // Uploaded media (the hero video from the content editor) lives in <app home>/media; served with byte ranges so the video can play.
+  app.get('/media/:file', (c) => {
+    const file = c.req.param('file') ?? ''
+    const match = /^([a-z0-9][a-z0-9-]{0,80})\.(mp4|webm|jpg|jpeg|png|svg)$/.exec(file)
+    if (match === null) return c.text('Not found', 404)
+    const path = join(ctx.appInstance.home, 'media', file)
+    if (!existsSync(path)) return c.text('Not found', 404)
+    const mime = MIME[match[2] ?? ''] ?? 'application/octet-stream'
+    const size = statSync(path).size
+    const data = readFileSync(path)
+    const range = c.req.header('range')
+    if (range !== undefined) {
+      const parts = /^bytes=(\d*)-(\d*)$/.exec(range.trim())
+      if (parts !== null) {
+        const start = parts[1] === '' ? Math.max(0, size - Number(parts[2])) : Number(parts[1])
+        const end = parts[2] === '' || parts[1] === '' ? size - 1 : Math.min(size - 1, Number(parts[2]))
+        if (Number.isInteger(start) && Number.isInteger(end) && start <= end && start < size) {
+          const chunk = data.subarray(start, end + 1)
+          return c.body(chunk, 206, {
+            'content-type': mime,
+            'content-length': String(chunk.length),
+            'content-range': `bytes ${String(start)}-${String(end)}/${String(size)}`,
+            'accept-ranges': 'bytes',
+            'cache-control': 'public, max-age=3600',
+          })
+        }
+      }
+    }
+    return c.body(data, 200, { 'content-type': mime, 'content-length': String(size), 'accept-ranges': 'bytes', 'cache-control': 'public, max-age=3600' })
+  })
 
   app.notFound(async (c) => {
     const path = new URL(c.req.url).pathname

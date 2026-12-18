@@ -71,6 +71,11 @@ export class AuthService {
     this.db = db
   }
 
+  async listUsers(): Promise<User[]> {
+    const rows = await this.db.all<Omit<UserRow, 'password_hash'>>('SELECT id, email, name, role, created_at FROM users ORDER BY id')
+    return rows.map(toUser)
+  }
+
   async userCount(): Promise<number> {
     const row = await this.db.get<{ count: number }>('SELECT COUNT(*) AS count FROM users')
     return row?.count ?? 0

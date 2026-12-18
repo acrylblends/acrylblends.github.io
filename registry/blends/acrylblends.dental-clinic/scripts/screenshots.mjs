@@ -296,6 +296,16 @@ try {
   await take('admin-hours-light-1440.png', 'Opening hours, closures and holidays, blocked times, and links to each practitioner\'s working hours', { fullPage: true })
   await browser.goto('/admin/zeiten/mitarbeiter/muster')
   await take('admin-staff-schedule-light-1440.png', 'One practitioner\'s working hours and breaks (Europe/Vienna wall clock)', { fullPage: true })
+  await browser.goto('/admin/leistungen')
+  await take('admin-treatments-light-1440.png', 'Treatments admin: every treatment with duration, cost note, online booking and order, and the editor behind each one', { fullPage: true })
+  await browser.goto('/admin/inhalte')
+  await take('admin-content-light-1440.png', 'Content admin: every page and text grouped, the hero video source (YouTube link, uploaded file or none), start second and loop', { fullPage: true })
+  await browser.goto('/admin/inhalte?gruppe=startseite')
+  await take('admin-content-editor-light-1440.png', 'The text editor: German and English side by side for every text of a page; saving publishes at once', { fullPage: true })
+  await browser.goto('/admin/vorschlaege')
+  await take('admin-proposals-light-1440.png', 'Agent proposals: each change waits here with its old and new text until a team member approves or rejects it')
+  await browser.goto('/admin/einstellungen')
+  await take('admin-settings-light-1440.png', 'Settings: practice and legal facts, booking rules, and team accounts', { fullPage: true })
 
   // Admin on a phone and in dark mode.
   await browser.viewport(390, 844, true)

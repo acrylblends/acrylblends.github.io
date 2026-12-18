@@ -38,6 +38,10 @@ const NAV: readonly { readonly href: string; readonly label: string; readonly ke
   { href: '/admin', label: 'Übersicht', key: 'dashboard', icon: '▦' },
   { href: '/admin/termine', label: 'Termine', key: 'termine', icon: '◷' },
   { href: '/admin/zeiten', label: 'Zeiten & Sperren', key: 'zeiten', icon: '▤' },
+  { href: '/admin/leistungen', label: 'Leistungen', key: 'leistungen', icon: '✚' },
+  { href: '/admin/inhalte', label: 'Inhalte & Hero', key: 'inhalte', icon: '✎' },
+  { href: '/admin/vorschlaege', label: 'Vorschläge', key: 'vorschlaege', icon: '✓' },
+  { href: '/admin/einstellungen', label: 'Einstellungen', key: 'einstellungen', icon: '⚙' },
 ]
 
 const THEME_SCRIPT = `<script>try{var t=localStorage.getItem('dc-theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>`

@@ -58,6 +58,18 @@ spec:
     # Schedule admin: opening hours, closures and holidays, staff schedules with breaks, blocked times.
     - id: admin-schedule
       name: admin-schedule
+    # Treatments admin: names, descriptions, durations, prices, bookable online and order.
+    - id: admin-treatments
+      name: admin-treatments
+    # Content admin: every public text in German and English, the hero video source and the agent proposals to approve.
+    - id: admin-content
+      name: admin-content
+    # Settings admin: practice facts, legal fields, booking settings and team accounts.
+    - id: admin-settings
+      name: admin-settings
+    # Agent tools for the frame and box agent: read content and settings, propose changes; a person approves in /admin/vorschlaege.
+    - id: agent-tools
+      name: agent-tools
     # The app's own health route.
     - id: routes
       name: routes
