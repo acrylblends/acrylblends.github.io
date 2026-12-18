@@ -18,6 +18,7 @@ import { CLAVES, clave, depth, euclidean, evenness, oddness, patternString } fro
 import { explore } from './explorer.js'
 import { roadmap } from './roadmap.js'
 import { patternOver, semitone } from './notePatterns.js'
+import { boldness, writeMelody } from './melody.js'
 
 const BASE = window.__BASE__ ?? ''
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
@@ -1027,6 +1028,8 @@ function wire() {
     }
   })
 
+  $('wm-go').addEventListener('click', () => writeOverProgression())
+
   $('focus').addEventListener('click', () => applyFocus(!document.body.classList.contains('focus')))
   try {
     applyFocus(localStorage.getItem('composer.focus') === '1')
@@ -1907,6 +1910,23 @@ function applyFocus(focus) {
   try {
     localStorage.setItem('composer.focus', focus ? '1' : '0')
   } catch {}
+}
+
+/** Write a melody over the progression — no lyric: pick bars, density and the safe→bold dial. */
+async function writeOverProgression() {
+  if (state.progression.length === 0) {
+    $('wm-out').textContent = '· add chords first'
+    return
+  }
+  const scale = state.key?.scale?.numbers ?? [1, 3, 5, 6, 8, 10, 12]
+  const bold = Number($('wm-bold').value) / 100
+  const bars = Number($('wm-bars').value) || 4
+  const density = Number($('wm-density').value) || 4
+  const notes = writeMelody({ progression: state.progression, scale, bars, density, bold, seed: 7 + bars * 31 })
+  state.melody = toMidi(notes, scale)
+  state.progression = state.progression
+  $('wm-out').textContent = `· ${notes.length} notes · ${Math.round(boldness(notes, state.progression, scale) * 100)}% off the chord`
+  renderProgression()
 }
 
 function startTour() {

@@ -240,6 +240,11 @@ function shell(base: string): string {
             <button id="record" type="button" class="rec">● record melody</button>
             <button id="clear-melody" type="button">clear melody</button>
             <span id="melody-count" class="muted small"></span>
+            <button id="wm-go" type="button">Write melody</button>
+            <label class="ctl">bars <select id="wm-bars"><option>2</option><option selected>4</option><option>8</option></select></label>
+            <label class="ctl">notes/bar <select id="wm-density"><option>2</option><option selected>4</option><option>8</option></select></label>
+            <label class="ctl">safe <input id="wm-bold" type="range" min="0" max="100" value="30"> bold</label>
+            <span id="wm-out" class="muted small"></span>
             <button id="surprise" type="button">Surprise me</button>
             <button id="clear-prog" type="button">Clear</button>
             <button id="export-prog" type="button" data-primary>Export MIDI</button>
@@ -438,7 +443,7 @@ export function apply(ctx: Context): void {
     })
     .get(`${PAGE}/:file`, async (c) => {
       const file = c.req.param('file') ?? ''
-      const allowed = new Set(['app.js', 'app.css', 'roll.js', 'moods.js', 'arrange.js', 'patterns.js', 'hooks.js', 'piano.js', 'session.js', 'voicings.js', 'reharmonize.js', 'harmonize.js', 'tour.js', 'tracks.js', 'instruments.js', 'walking.js', 'rhythm.js', 'explorer.js', 'roadmap.js', 'notePatterns.js'])
+      const allowed = new Set(['app.js', 'app.css', 'roll.js', 'moods.js', 'arrange.js', 'patterns.js', 'hooks.js', 'piano.js', 'session.js', 'voicings.js', 'reharmonize.js', 'harmonize.js', 'tour.js', 'tracks.js', 'instruments.js', 'walking.js', 'rhythm.js', 'explorer.js', 'roadmap.js', 'notePatterns.js', 'melody.js'])
       if (!allowed.has(file)) return c.json({ error: 'no such file' }, 404)
       const type = file.endsWith('.css') ? 'text/css' : 'text/javascript'
       return c.body(await asset(file), 200, { 'content-type': `${type}; charset=utf-8`, 'cache-control': 'no-store' })
