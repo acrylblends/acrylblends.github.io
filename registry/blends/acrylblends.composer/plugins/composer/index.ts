@@ -223,6 +223,11 @@ function shell(base: string): string {
             <span id="eu-even" class="muted small"></span>
           </div>
           <div id="eu-grid" class="grid16"></div>
+          <div class="row">
+            <button id="eu-hooks" type="button">make hooks on this groove</button>
+            <span class="muted small">one note per onset, none on a rest</span>
+          </div>
+          <div id="eu-hooks-out" class="results"></div>
           <h3>Mixer</h3>
           <div class="mixer advanced">
             <label class="ctl">chords <input id="mix-chords" type="range" min="0" max="100" value="100"></label>

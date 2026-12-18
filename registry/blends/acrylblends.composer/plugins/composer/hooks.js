@@ -113,3 +113,35 @@ export function variations({ count = 6, bars = 2, scaleSize = 7 } = {}) {
     label: `${contour.label} · ${RHYTHMS[index % RHYTHMS.length].label}`,
   }))
 }
+
+/**
+ * Groove-locked hooks: the notes fall only on the onsets of a rhythm pattern — the Euclid grid, a clave — and follow
+ * the same contours and seeded determinism as the Hook lab. A rest is a rest: no note, no fill.
+ */
+export function hooksOnGroove(pattern, { seed = 1, count = 4, scaleSize = 7, contours = CONTOURS, chordTones = [0, 2, 4, 6] } = {}) {
+  const random = randomFrom(seed)
+  const onsets = pattern.map((value, index) => (value ? index : -1)).filter((index) => index >= 0)
+  if (onsets.length === 0) return []
+  const top = Math.max(2, scaleSize - 1)
+  return contours.slice(0, Math.max(1, Number(count) || 4)).map((contour) => {
+    const notes = []
+    let previous = 0
+    onsets.forEach((onset, index) => {
+      const at = onsets.length === 1 ? 0 : index / (onsets.length - 1)
+      const target = Math.round(contour.shape(at) * top)
+      const strong = onset % 4 === 0
+      let degree
+      if (index === 0) degree = 0
+      else if (strong && chordTones.length > 0) {
+        degree = chordTones.reduce((best, tone) => (Math.abs(tone - target) < Math.abs(best - target) ? tone : best), chordTones[0])
+      } else {
+        degree = previous + (target >= previous ? 1 : -1) * (random() < 0.62 ? 1 : 2)
+      }
+      degree = Math.max(0, Math.min(top, degree))
+      const next = onsets[index + 1] ?? pattern.length
+      notes.push({ degree, onset, steps: next - onset })
+      previous = degree
+    })
+    return { label: `${contour.label} · groove`, notes, pattern }
+  })
+}
