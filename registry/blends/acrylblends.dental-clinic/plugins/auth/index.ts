@@ -15,6 +15,10 @@ export const SESSION_DAYS = 30
 /** Wrong first-run setup tries before the setup form locks for a while. */
 export const SETUP_MAX_ATTEMPTS = 5
 export const SETUP_LOCK_MS = 15 * 60 * 1000
+/** How long an emailed password reset link stays valid. */
+export const PASSWORD_RESET_MINUTES = 30
+/** A second reset mail for the same account is not sent within this window. */
+export const PASSWORD_RESET_COOLDOWN_MS = 60 * 1000
 
 export type Role = 'admin' | 'staff'
 
@@ -59,7 +63,7 @@ export async function verifyPassword(password: string, stored: string): Promise<
 
 const EMAIL = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/
 
-export type AuthErrorCode = 'invalid' | 'duplicate'
+export type AuthErrorCode = 'invalid' | 'duplicate' | 'reset'
 
 export class AuthError extends Error {
   readonly code: AuthErrorCode
@@ -304,6 +308,66 @@ export class AuthService {
   async updatePassword(userId: number, password: unknown): Promise<void> {
     if (typeof password !== 'string' || password.length < 8) throw new AuthError('invalid', 'Das Passwort braucht mindestens 8 Zeichen.')
     await this.db.run('UPDATE users SET password_hash = ? WHERE id = ?', await hashPassword(password), userId)
+  }
+
+  /**
+   * Creates a single-use password reset token valid for 30 minutes and returns the plain token once. Only its SHA-256 hash is stored.
+   * Unknown emails and addresses inside the resend cooldown return undefined (the login page shows the same neutral answer either way).
+   */
+  async requestPasswordReset(email: unknown, now: Date = new Date()): Promise<{ user: User; token: string } | undefined> {
+    const cleanEmail = typeof email === 'string' ? email.trim().toLowerCase() : ''
+    if (cleanEmail === '' || cleanEmail.length > 200) return undefined
+    const row = await this.db.get<UserRow>('SELECT * FROM users WHERE email = ?', cleanEmail)
+    if (row === undefined) return undefined
+    const token = randomBytes(32).toString('base64url')
+    const tokenHash = createHash('sha256').update(token, 'utf8').digest('hex')
+    const nowIso = now.toISOString()
+    const expiresAt = new Date(now.getTime() + PASSWORD_RESET_MINUTES * 60_000).toISOString()
+    const cooldownStart = new Date(now.getTime() - PASSWORD_RESET_COOLDOWN_MS).toISOString()
+    const created = await this.db.transaction(async (tx) => {
+      const recent = await tx.get<{ token_hash: string }>('SELECT token_hash FROM password_resets WHERE user_id = ? AND created_at > ? LIMIT 1', row.id, cooldownStart)
+      if (recent !== undefined) return false
+      await tx.run('DELETE FROM password_resets WHERE user_id = ?', row.id)
+      await tx.run('INSERT INTO password_resets (token_hash, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)', tokenHash, row.id, expiresAt, nowIso)
+      return true
+    })
+    return created ? { user: toUser(row), token } : undefined
+  }
+
+  /** True while a reset token exists, is unused and not expired (used by the reset form before it accepts a new password). */
+  async passwordResetIsValid(token: unknown, now: Date = new Date()): Promise<boolean> {
+    const text = typeof token === 'string' ? token.trim() : ''
+    if (text === '' || text.length > 200) return false
+    const tokenHash = createHash('sha256').update(text, 'utf8').digest('hex')
+    const row = await this.db.get<{ token_hash: string }>('SELECT token_hash FROM password_resets WHERE token_hash = ? AND expires_at > ?', tokenHash, now.toISOString())
+    return row !== undefined
+  }
+
+  /**
+   * Sets a new password from a reset token: single use (the row is deleted), expires after 30 minutes, and signs the account out everywhere.
+   */
+  async resetPassword(token: unknown, password: unknown, now: Date = new Date()): Promise<User> {
+    const invalidLink = new AuthError('reset', 'Der Link zum Zurücksetzen ist ungültig oder abgelaufen. Bitte fordern Sie einen neuen Link an.')
+    if (typeof password !== 'string' || password.length < 8) throw new AuthError('invalid', 'Das Passwort braucht mindestens 8 Zeichen.')
+    if (password.length > 200) throw new AuthError('invalid', 'Das Passwort ist zu lang.')
+    const text = typeof token === 'string' ? token.trim() : ''
+    if (text === '' || text.length > 200) throw invalidLink
+    const tokenHash = createHash('sha256').update(text, 'utf8').digest('hex')
+    const passwordHash = await hashPassword(password)
+    const nowIso = now.toISOString()
+    return this.db.transaction(async (tx) => {
+      const row = await tx.get<UserRow>(
+        `SELECT users.* FROM password_resets JOIN users ON users.id = password_resets.user_id
+         WHERE password_resets.token_hash = ? AND password_resets.expires_at > ?`,
+        tokenHash,
+        nowIso,
+      )
+      if (row === undefined) throw invalidLink
+      await tx.run('UPDATE users SET password_hash = ? WHERE id = ?', passwordHash, row.id)
+      await tx.run('DELETE FROM password_resets WHERE user_id = ?', row.id)
+      await tx.run('DELETE FROM sessions WHERE user_id = ?', row.id)
+      return toUser(row)
+    })
   }
 }
 

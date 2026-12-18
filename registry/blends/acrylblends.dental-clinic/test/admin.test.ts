@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
+import { AuthError } from '../plugins/auth/index.ts'
 import { formatTime } from '../plugins/booking/index.ts'
 import { booted, formPost, readSetupCode, setupAdmin } from './support.ts'
 
@@ -488,4 +490,89 @@ test('on a box the plain setup code is also written to the workspace root for bo
     if (saved.token === undefined) delete process.env.WEBBOXES_BOX_TOKEN
     else process.env.WEBBOXES_BOX_TOKEN = saved.token
   }
+})
+
+
+test('team accounts reset their password with an emailed single-use link that expires after 30 minutes', async () => {
+  const app = await booted()
+  await setupAdmin(app)
+  const user = (await app.root.auth.listUsers())[0]!
+  const sessionBefore = await app.root.auth.startSession(user.id)
+  const oldPassword = 'richtig langes Passwort'
+  const newPassword = 'noch langes Passwort'
+
+  const forgotPage = await get(app, '/admin/passwort-vergessen')
+  assert.equal(forgotPage.status, 200)
+  assert.match(await forgotPage.text(), /Passwort zurücksetzen/)
+  assert.match(await (await get(app, '/admin/anmeldung')).text(), /Passwort vergessen\?/)
+
+  // An unknown address gets the same neutral answer and no mail.
+  const unknown = await app.root.router.request('/admin/passwort-vergessen', formPost({ email: 'niemand@example.com' }))
+  assert.equal(unknown.status, 200)
+  assert.match(await unknown.text(), /Wenn ein Konto mit dieser E-Mail-Adresse existiert/)
+  assert.equal((await app.root.db.all("SELECT id FROM mail_outbox WHERE kind = 'password_reset'")).length, 0)
+
+  const requested = await app.root.router.request('/admin/passwort-vergessen', formPost({ email: user.email }))
+  assert.equal(requested.status, 200)
+  assert.match(await requested.text(), /Wenn ein Konto mit dieser E-Mail-Adresse existiert/)
+  const mails = await app.root.db.all<{ recipient: string; subject: string; text: string }>("SELECT recipient, subject, text FROM mail_outbox WHERE kind = 'password_reset'")
+  assert.equal(mails.length, 1)
+  assert.equal(mails[0]!.recipient, user.email)
+  assert.match(mails[0]!.subject, /Passwort zurücksetzen/)
+  const link = /(http:\/\/localhost\/admin\/passwort-neu\?token=[A-Za-z0-9_-]+)/.exec(mails[0]!.text)?.[1] ?? ''
+  const token = /token=([A-Za-z0-9_-]+)/.exec(link)?.[1] ?? ''
+  assert.ok(token.length >= 40, 'the mail carries a long random token')
+  assert.equal(link.includes(token), true)
+
+  // Only a SHA-256 hash is stored, valid for 30 minutes from creation.
+  const rows = await app.root.db.all<{ token_hash: string; user_id: number; expires_at: string; created_at: string }>('SELECT token_hash, user_id, expires_at, created_at FROM password_resets')
+  assert.equal(rows.length, 1)
+  assert.equal(rows[0]!.user_id, user.id)
+  assert.equal(rows[0]!.token_hash, createHash('sha256').update(token, 'utf8').digest('hex'))
+  assert.notEqual(rows[0]!.token_hash, token)
+  assert.equal(new Date(rows[0]!.expires_at).getTime() - new Date(rows[0]!.created_at).getTime(), 30 * 60_000)
+
+  // A second request inside the cooldown sends no new mail.
+  const again = await app.root.router.request('/admin/passwort-vergessen', formPost({ email: user.email }))
+  assert.equal(again.status, 200)
+  assert.equal((await app.root.db.all("SELECT id FROM mail_outbox WHERE kind = 'password_reset'")).length, 1)
+
+  const form = await get(app, `/admin/passwort-neu?token=${token}`)
+  assert.equal(form.status, 200)
+  assert.match(await form.text(), /Neues Passwort setzen/)
+  const mismatch = await app.root.router.request('/admin/passwort-neu', formPost({ token, password: newPassword, password2: 'anders langes Passwort' }))
+  assert.equal(mismatch.status, 400)
+  assert.match(await mismatch.text(), /stimmen nicht überein/)
+  assert.ok((await app.root.auth.verifyLogin(user.email, oldPassword)) !== undefined, 'the old password still works after a mismatch')
+
+  const reset = await app.root.router.request('/admin/passwort-neu', formPost({ token, password: newPassword, password2: newPassword }))
+  assert.equal(reset.status, 303)
+  assert.match(reset.headers.get('location') ?? '', /^\/admin\/anmeldung\?ok=/)
+  assert.equal(await app.root.auth.verifyLogin(user.email, oldPassword), undefined)
+  assert.ok((await app.root.auth.verifyLogin(user.email, newPassword)) !== undefined)
+  assert.equal(await app.root.auth.userFor(sessionBefore), undefined, 'existing sessions are signed out')
+  assert.equal((await app.root.db.all('SELECT token_hash FROM password_resets')).length, 0)
+
+  // Single use: the same link cannot set another password and shows as invalid.
+  assert.equal((await get(app, `/admin/passwort-neu?token=${token}`)).status, 400)
+  const reused = await app.root.router.request('/admin/passwort-neu', formPost({ token, password: 'drittes langes Passwort', password2: 'drittes langes Passwort' }))
+  assert.equal(reused.status, 400)
+  assert.match(await reused.text(), /ungültig oder abgelaufen/)
+  assert.ok((await app.root.auth.verifyLogin(user.email, newPassword)) !== undefined)
+
+  // Expiry and invalidation by a newer link (service-level with explicit times).
+  const start = Date.now()
+  const first = await app.root.auth.requestPasswordReset(user.email, new Date(start))
+  assert.ok(first !== undefined)
+  const insideCooldown = await app.root.auth.requestPasswordReset(user.email, new Date(start + 30_000))
+  assert.equal(insideCooldown, undefined)
+  const second = await app.root.auth.requestPasswordReset(user.email, new Date(start + 61_000))
+  assert.ok(second !== undefined)
+  assert.equal(await app.root.auth.passwordResetIsValid(first.token, new Date(start + 61_000)), false, 'a newer link invalidates the older one')
+  assert.equal(await app.root.auth.passwordResetIsValid(second.token, new Date(start + 61_000 + 29 * 60_000)), true)
+  assert.equal(await app.root.auth.passwordResetIsValid(second.token, new Date(start + 61_000 + 30 * 60_000 + 1)), false)
+  await assert.rejects(
+    () => app.root.auth.resetPassword(second.token, 'viertes langes Passwort', new Date(start + 61_000 + 30 * 60_000 + 1)),
+    (error: unknown) => error instanceof AuthError && error.code === 'reset',
+  )
 })

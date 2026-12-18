@@ -7,9 +7,9 @@ import { Acryl, type Context as RouteContext, type Env, type MiddlewareHandler }
 import { deleteCookie, getCookie, setCookie } from '@acryldev/blends/cookie'
 import { csrf } from '@acryldev/blends/csrf'
 import { trimTrailingSlash } from '@acryldev/blends/trailing-slash'
-import { SESSION_COOKIE, SESSION_DAYS, SetupError, type AuthService, type User  } from '../auth/index.ts'
+import { AuthError, PASSWORD_RESET_MINUTES, SESSION_COOKIE, SESSION_DAYS, SetupError, type AuthService, type User } from '../auth/index.ts'
 import type {} from '../booking/index.ts'
-import type {} from '../mail/index.ts'
+import { renderPasswordResetMail } from '../mail/index.ts'
 import type {} from '../practice/index.ts'
 import { ADMIN_CSS } from './styles.ts'
 
@@ -190,12 +190,12 @@ ${THEME_SCRIPT}
 <body>
 <div class="ad-shell">
   <aside class="ad-side">
-    <a class="ad-brand" href="/admin">${BRAND}<span>Praxisverwaltung<small>Dr. Muster · Wien</small></span></a>
+    <a class="ad-brand" href="/admin">${BRAND}<span>Praxisverwaltung<small>Praxisteam</small></span></a>
     <nav class="ad-nav" aria-label="Verwaltung">${this.navHtml(active, false)}</nav>
     <div class="ad-side-foot">
       <span>${esc(user.name !== '' ? user.name : user.email)}</span>
       <form method="post" action="/admin/abmelden"><button type="submit">Abmelden</button></form>
-      <span>© ${String(year)} · Demo-Praxis</span>
+      <span>© ${String(year)} · Praxisverwaltung</span>
     </div>
   </aside>
   <div class="ad-main">
@@ -235,7 +235,7 @@ ${THEME_SCRIPT}
 <body>
 <div class="ad-center">
   <div class="ad-login-card">
-    <span class="ad-brand">${BRAND}<span>Praxisverwaltung<small>Dr. Muster · Wien</small></span></span>
+    <span class="ad-brand">${BRAND}<span>Praxisverwaltung<small>Praxisteam</small></span></span>
     ${body}
   </div>
 </div>
@@ -271,16 +271,18 @@ export function apply(ctx: Context): void {
     if ((await ctx.auth.userCount()) === 0) return shell.redirect(c, '/admin/einrichten')
     if ((await shell.userOf(c)) !== undefined) return shell.redirect(c, '/admin')
     const error = c.req.query('error')
+    const ok = c.req.query('ok')
     const body = `
     <h1>Anmeldung</h1>
     <p style="color:var(--muted)">Für das Praxisteam. Bitte melden Sie sich mit Ihrer E-Mail-Adresse an.</p>
     ${error !== undefined && error !== '' ? `<div class="ad-notice ad-notice-error" role="alert">${esc(error)}</div>` : ''}
+    ${ok !== undefined && ok !== '' ? `<div class="ad-notice ad-notice-ok" role="status">${esc(ok)}</div>` : ''}
     <form method="post" action="/admin/anmeldung">
       <div class="ad-field"><label for="login-email">E-Mail</label><input id="login-email" name="email" type="email" autocomplete="username" required autofocus></div>
       <div class="ad-field"><label for="login-password">Passwort</label><input id="login-password" name="password" type="password" autocomplete="current-password" required></div>
       <button class="ad-btn ad-btn-primary ad-btn-block" type="submit">Anmelden</button>
     </form>
-    <p style="margin:1rem 0 0;font-size:.85rem"><a href="/">← Zur Website</a></p>`
+    <p style="margin:1rem 0 0;font-size:.85rem"><a href="/admin/passwort-vergessen">Passwort vergessen?</a> · <a href="/">← Zur Website</a></p>`
     return c.html(shell.publicLayout(c.req.raw, 'Anmeldung', body))
   })
 
@@ -295,11 +297,89 @@ export function apply(ctx: Context): void {
         <div class="ad-field"><label for="login-email">E-Mail</label><input id="login-email" name="email" type="email" autocomplete="username" required value="${esc(formText(form, 'email'))}"></div>
         <div class="ad-field"><label for="login-password">Passwort</label><input id="login-password" name="password" type="password" autocomplete="current-password" required></div>
         <button class="ad-btn ad-btn-primary ad-btn-block" type="submit">Anmelden</button>
-      </form>`
+      </form>
+      <p style="margin:1rem 0 0;font-size:.85rem"><a href="/admin/passwort-vergessen">Passwort vergessen?</a></p>`
       return c.html(shell.publicLayout(c.req.raw, 'Anmeldung', body), 401)
     }
     shell.setSession(c, await ctx.auth.startSession(user.id))
     return shell.redirect(c, '/admin', 303)
+  })
+
+  const forgotPage = (): string => `
+    <h1>Passwort zurücksetzen</h1>
+    <p style="color:var(--muted)">Geben Sie die E-Mail-Adresse Ihres Team-Kontos ein. Wir senden einen Link, mit dem Sie ein neues Passwort setzen können.</p>
+    <form method="post" action="/admin/passwort-vergessen">
+      <div class="ad-field"><label for="forgot-email">E-Mail</label><input id="forgot-email" name="email" type="email" autocomplete="username" required autofocus></div>
+      <button class="ad-btn ad-btn-primary ad-btn-block" type="submit">Link anfordern</button>
+    </form>
+    <p style="margin:1rem 0 0;font-size:.85rem"><a href="/admin/anmeldung">← Zur Anmeldung</a></p>`
+
+  app.get('/passwort-vergessen', async (c) => {
+    if ((await ctx.auth.userCount()) === 0) return shell.redirect(c, '/admin/einrichten')
+    return c.html(shell.publicLayout(c.req.raw, 'Passwort zurücksetzen', forgotPage()))
+  })
+
+  app.post('/passwort-vergessen', async (c) => {
+    if ((await ctx.auth.userCount()) === 0) return shell.redirect(c, '/admin/einrichten')
+    const form = await c.req.parseBody()
+    const request = await ctx.auth.requestPasswordReset(formText(form, 'email'))
+    if (request !== undefined) {
+      try {
+        const info = await ctx.practice.info()
+        const resetUrl = `${shell.baseUrl(c.req.raw)}/admin/passwort-neu?token=${encodeURIComponent(request.token)}`
+        const rendered = renderPasswordResetMail({ resetUrl, name: request.user.name, practice: info, minutes: PASSWORD_RESET_MINUTES })
+        await ctx.mail.send({ to: request.user.email, subject: rendered.subject, text: rendered.text, kind: 'password_reset' })
+      } catch (error) {
+        console.error(error)
+      }
+    }
+    const body = `
+      <h1>E-Mail unterwegs</h1>
+      <div class="ad-notice ad-notice-ok" role="status">Wenn ein Konto mit dieser E-Mail-Adresse existiert, haben wir einen Link zum Zurücksetzen geschickt. Der Link ist ${String(PASSWORD_RESET_MINUTES)} Minuten gültig und kann nur einmal verwendet werden.</div>
+      <p style="margin:1rem 0 0;font-size:.85rem"><a href="/admin/anmeldung">← Zur Anmeldung</a></p>`
+    return c.html(shell.publicLayout(c.req.raw, 'Passwort zurücksetzen', body))
+  })
+
+  const resetFormPage = (token: string, message = ''): string => `
+    <h1>Neues Passwort setzen</h1>
+    <p style="color:var(--muted)">Wählen Sie ein neues Passwort für Ihr Team-Konto (mindestens 8 Zeichen). Der Link gilt nur einmal.</p>
+    ${message === '' ? '' : `<div class="ad-notice ad-notice-error" role="alert">${esc(message)}</div>`}
+    <form method="post" action="/admin/passwort-neu">
+      <input type="hidden" name="token" value="${esc(token)}">
+      <div class="ad-field"><label for="reset-password">Neues Passwort (mindestens 8 Zeichen)</label><input id="reset-password" name="password" type="password" autocomplete="new-password" required minlength="8"></div>
+      <div class="ad-field"><label for="reset-password2">Passwort wiederholen</label><input id="reset-password2" name="password2" type="password" autocomplete="new-password" required minlength="8"></div>
+      <button class="ad-btn ad-btn-primary ad-btn-block" type="submit">Passwort speichern</button>
+    </form>`
+
+  const invalidResetPage = (): string => `
+    <h1>Link ungültig</h1>
+    <div class="ad-notice ad-notice-error" role="alert">Der Link zum Zurücksetzen ist ungültig oder abgelaufen. Bitte fordern Sie einen neuen Link an.</div>
+    <p style="margin:1rem 0 0;font-size:.85rem"><a href="/admin/passwort-vergessen">Neuen Link anfordern</a> · <a href="/admin/anmeldung">Zur Anmeldung</a></p>`
+
+  app.get('/passwort-neu', async (c) => {
+    const token = c.req.query('token') ?? ''
+    if (!(await ctx.auth.passwordResetIsValid(token))) return c.html(shell.publicLayout(c.req.raw, 'Neues Passwort', invalidResetPage()), 400)
+    return c.html(shell.publicLayout(c.req.raw, 'Neues Passwort', resetFormPage(token)))
+  })
+
+  app.post('/passwort-neu', async (c) => {
+    const form = await c.req.parseBody()
+    const token = formText(form, 'token')
+    const password = formText(form, 'password')
+    const password2 = formText(form, 'password2')
+    if (password !== password2) {
+      return c.html(shell.publicLayout(c.req.raw, 'Neues Passwort', resetFormPage(token, 'Die beiden Passwörter stimmen nicht überein.')), 400)
+    }
+    try {
+      await ctx.auth.resetPassword(token, password)
+      return shell.redirect(c, shell.urlWithNotice('/admin/anmeldung', 'ok', 'Passwort gespeichert. Bitte melden Sie sich mit dem neuen Passwort an.'))
+    } catch (error) {
+      if (error instanceof AuthError) {
+        if (error.code === 'reset') return c.html(shell.publicLayout(c.req.raw, 'Neues Passwort', invalidResetPage()), 400)
+        return c.html(shell.publicLayout(c.req.raw, 'Neues Passwort', resetFormPage(token, error.message)), 400)
+      }
+      throw error
+    }
   })
 
   app.post('/abmelden', async (c) => {

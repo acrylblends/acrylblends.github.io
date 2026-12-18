@@ -1,6 +1,10 @@
 {
   "screens": [
     {
+      "file": "admin-setup-light-1440.png",
+      "caption": "First-run setup: the one-time setup code is read from the box files or logs; the first admin account is created here"
+    },
+    {
       "file": "home-first-visit-1440.png",
       "caption": "Home on a first visit: the hero, the practice promise and the cookie banner (essential storage only; external media is off until agreed)"
     },
@@ -106,7 +110,15 @@
     },
     {
       "file": "admin-login-light-1440.png",
-      "caption": "Practice admin sign-in; the first visit creates the first admin account at /admin/einrichten"
+      "caption": "Practice admin sign-in; the first visit creates the first admin account at /admin/einrichten; \"Passwort vergessen?\" starts an emailed reset"
+    },
+    {
+      "file": "admin-forgot-light-1440.png",
+      "caption": "Password reset: the team member enters their email address and gets a single-use link valid for 30 minutes (the answer is the same for unknown addresses)"
+    },
+    {
+      "file": "admin-reset-light-1440.png",
+      "caption": "The reset link opens the form for a new password; the link works once and expires after 30 minutes"
     },
     {
       "file": "admin-dashboard-light-1440.png",
@@ -145,6 +157,14 @@
       "caption": "Treatments admin: every treatment with duration, cost note, online booking and order, and the editor behind each one"
     },
     {
+      "file": "admin-practitioners-light-1440.png",
+      "caption": "A practitioner profile: name, role and biography in German and English, allowed treatments, order, active switch and the link to working hours"
+    },
+    {
+      "file": "admin-practitioner-new-light-1440.png",
+      "caption": "Adding a fourth practitioner profile: the form creates the profile, then working hours are set under Zeiten & Sperren"
+    },
+    {
       "file": "admin-content-light-1440.png",
       "caption": "Content admin: every page and text grouped, the hero video source (YouTube link, uploaded file or none), start second and loop"
     },
@@ -158,7 +178,7 @@
     },
     {
       "file": "admin-settings-light-1440.png",
-      "caption": "Settings: practice and legal facts, booking rules, and team accounts"
+      "caption": "Settings: practice and legal facts, practitioner profiles, booking rules, and team accounts"
     },
     {
       "file": "admin-dashboard-light-390.png",

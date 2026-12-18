@@ -459,6 +459,21 @@ export class BookingService {
     return booking
   }
 
+  /** Removes the seeded fictional demo bookings and their events and reminders; no emails are sent. Real bookings are untouched. */
+  async deleteDemoBookings(): Promise<number> {
+    return this.db.transaction(async (tx) => {
+      const rows = await tx.all<{ id: string }>(
+        "SELECT b.id FROM bookings b WHERE EXISTS (SELECT 1 FROM booking_events e WHERE e.booking_id = b.id AND e.actor = 'seed')",
+      )
+      for (const row of rows) {
+        await tx.run('DELETE FROM reminders WHERE booking_id = ?', row.id)
+        await tx.run('DELETE FROM booking_events WHERE booking_id = ?', row.id)
+        await tx.run('DELETE FROM bookings WHERE id = ?', row.id)
+      }
+      return rows.length
+    })
+  }
+
   async accept(id: string, actor: string, options: { readonly now?: Date; readonly baseUrl?: string } = {}): Promise<Booking> {
     const now = options.now ?? new Date()
     const booking = await this.get(id)

@@ -42,6 +42,30 @@ export interface RenderedMail {
   readonly ics: string
 }
 
+export interface PasswordResetMailInput {
+  readonly resetUrl: string
+  readonly name: string
+  readonly practice: PracticeMailInfo
+  readonly minutes: number
+}
+
+/** The team account password reset mail (the admin interface is German). */
+export function renderPasswordResetMail(input: PasswordResetMailInput): { readonly subject: string; readonly text: string } {
+  const greeting = input.name.trim() === '' ? 'Guten Tag,' : `Guten Tag ${input.name.trim()},`
+  const text = [
+    greeting,
+    '',
+    `für Ihr Konto in der Praxisverwaltung von ${input.practice.name} wurde ein neues Passwort angefordert.`,
+    `Mit diesem Link setzen Sie ein neues Passwort (${String(input.minutes)} Minuten gültig, nur einmal verwendbar):`,
+    input.resetUrl,
+    '',
+    'Wenn Sie diesen Link nicht angefordert haben, können Sie diese E-Mail ignorieren. Ihr Passwort bleibt unverändert.',
+    '',
+    input.practice.name,
+  ].join('\n')
+  return { subject: `Passwort zurücksetzen - ${input.practice.name}`, text }
+}
+
 export function renderBookingMail(input: BookingMailInput): RenderedMail {
   const de = input.locale === 'de'
   const name = input.patientName

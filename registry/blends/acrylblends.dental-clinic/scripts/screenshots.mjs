@@ -5,6 +5,7 @@ import { spawn } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { DatabaseSync } from 'node:sqlite'
 import { setTimeout as sleep } from 'node:timers/promises'
 
 const BASE = (process.env.BASE_URL ?? 'http://127.0.0.1:3345').replace(/\/+$/, '')
@@ -128,6 +129,27 @@ async function loginOrSetup() {
   return (setup.headers.get('set-cookie') ?? '').split(';')[0] ?? ''
 }
 
+/** Requests a password reset for the admin account and reads the emailed link from the outbox SQLite file (DENTAL_DB); returns the path with token. */
+async function requestResetLink() {
+  await fetch(`${BASE}/admin/passwort-vergessen`, {
+    method: 'POST',
+    headers: { origin: BASE, 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ email: ADMIN_EMAIL }),
+    redirect: 'manual',
+  })
+  if (!process.env.DENTAL_DB) return undefined
+  const db = new DatabaseSync(process.env.DENTAL_DB, { readOnly: true })
+  try {
+    const row = db.prepare("SELECT text FROM mail_outbox WHERE kind = 'password_reset' ORDER BY id DESC LIMIT 1").get()
+    const match = row === undefined ? null : /(https?:\/\/[^\s]+\/admin\/passwort-neu\?token=[A-Za-z0-9_-]+)/.exec(String(row.text))
+    if (match === null) return undefined
+    const url = new URL(match[1])
+    return `${url.pathname}${url.search}`
+  } finally {
+    db.close()
+  }
+}
+
 /** Finds the first free date for a treatment that has slots, from the booking page HTML, and the slots of that day. */
 async function findFreeDay(treatment, practitioner, startOffset = 1) {
   const today = new Date()
@@ -147,46 +169,6 @@ function parseDateLabelToIso(text, pattern) {
 }
 
 // ---------- run ----------
-const adminCookie = await loginOrSetup()
-const adminSid = adminCookie.replace(/^sid=/, '')
-
-// A demo request and its manage link, created through the public booking form.
-const freeDay = await findFreeDay('prophylaxe', 'any', 2)
-const freeSlot = freeDay.slots.find((slot) => slot >= '09:00') ?? freeDay.slots[0]
-const bookingResponse = await fetch(`${BASE}/termin/buchen`, {
-  method: 'POST',
-  headers: { origin: BASE, 'content-type': 'application/x-www-form-urlencoded' },
-  body: new URLSearchParams({
-    treatmentId: 'prophylaxe',
-    practitionerId: 'any',
-    date: freeDay.date,
-    start: freeSlot,
-    locale: 'de',
-    patientName: 'Clara Berger',
-    patientPhone: '+43 660 555 0199',
-    patientEmail: 'clara.berger@example.com',
-    patientType: 'new',
-    note: 'Bitte am Nachmittag, falls möglich.',
-    consent: 'on',
-  }),
-  redirect: 'manual',
-})
-if (bookingResponse.status !== 303) throw new Error(`demo booking failed: ${String(bookingResponse.status)}`)
-const confirmationPath = bookingResponse.headers.get('location') ?? ''
-const tokenMatch = /t=([A-Za-z0-9]+)/.exec(confirmationPath)
-const managePath = tokenMatch === null ? '' : `/termin/verwalten/${tokenMatch[1]}`
-const rescheduleDay = await findFreeDay('prophylaxe', 'muster', 4)
-const manageQueryPath = `${managePath}?date=${rescheduleDay.date}&practitioner=muster`
-
-// Admin: a date with seeded appointments and a pending request.
-const { text: listHtml } = await fetchText('/admin/termine?view=list&status=all', adminCookie)
-const detailIds = [...listHtml.matchAll(/\/admin\/termine\/([0-9a-f-]{36})/g)].map((match) => match[1])
-const seededId = detailIds.find((id) => !/^$/.test(id)) ?? ''
-const { text: seededDetail } = seededId === '' ? { text: '' } : await fetchText(`/admin/termine/${seededId}`, adminCookie)
-const seededDate = parseDateLabelToIso(seededDetail, /\/admin\/termine\?view=day&amp;date=(\d{4}-\d{2}-\d{2})/) ?? parseDateLabelToIso(seededDetail, /view=day&date=(\d{4}-\d{2}-\d{2})/) ?? freeDay.date
-const { text: pendingList } = await fetchText('/admin/termine?view=list&status=requested', adminCookie)
-const pendingId = [...pendingList.matchAll(/\/admin\/termine\/([0-9a-f-]{36})/g)].map((match) => match[1])[0] ?? seededId
-
 const browser = await launchChrome(Number(process.env.CDP_PORT ?? 9377))
 const screens = []
 const take = async (file, label, options = {}) => {
@@ -199,6 +181,50 @@ try {
   await browser.viewport(1440, 900, false)
   await browser.colorScheme('light')
   await browser.clearCookies()
+
+  // First-run setup page, before any admin account exists.
+  await browser.goto('/admin/einrichten')
+  await take('admin-setup-light-1440.png', 'First-run setup: the one-time setup code is read from the box files or logs; the first admin account is created here', { fullPage: true })
+
+  const adminCookie = await loginOrSetup()
+  const adminSid = adminCookie.replace(/^sid=/, '')
+
+  // A demo request and its manage link, created through the public booking form.
+  const freeDay = await findFreeDay('prophylaxe', 'any', 2)
+  const freeSlot = freeDay.slots.find((slot) => slot >= '09:00') ?? freeDay.slots[0]
+  const bookingResponse = await fetch(`${BASE}/termin/buchen`, {
+    method: 'POST',
+    headers: { origin: BASE, 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      treatmentId: 'prophylaxe',
+      practitionerId: 'any',
+      date: freeDay.date,
+      start: freeSlot,
+      locale: 'de',
+      patientName: 'Clara Berger',
+      patientPhone: '+43 660 555 0199',
+      patientEmail: 'clara.berger@example.com',
+      patientType: 'new',
+      note: 'Bitte am Nachmittag, falls möglich.',
+      consent: 'on',
+    }),
+    redirect: 'manual',
+  })
+  if (bookingResponse.status !== 303) throw new Error(`demo booking failed: ${String(bookingResponse.status)}`)
+  const confirmationPath = bookingResponse.headers.get('location') ?? ''
+  const tokenMatch = /t=([A-Za-z0-9]+)/.exec(confirmationPath)
+  const managePath = tokenMatch === null ? '' : `/termin/verwalten/${tokenMatch[1]}`
+  const rescheduleDay = await findFreeDay('prophylaxe', 'muster', 4)
+  const manageQueryPath = `${managePath}?date=${rescheduleDay.date}&practitioner=muster`
+
+  // Admin: a date with seeded appointments and a pending request.
+  const { text: listHtml } = await fetchText('/admin/termine?view=list&status=all', adminCookie)
+  const detailIds = [...listHtml.matchAll(/\/admin\/termine\/([0-9a-f-]{36})/g)].map((match) => match[1])
+  const seededId = detailIds.find((id) => !/^$/.test(id)) ?? ''
+  const { text: seededDetail } = seededId === '' ? { text: '' } : await fetchText(`/admin/termine/${seededId}`, adminCookie)
+  const seededDate = parseDateLabelToIso(seededDetail, /\/admin\/termine\?view=day&amp;date=(\d{4}-\d{2}-\d{2})/) ?? parseDateLabelToIso(seededDetail, /view=day&date=(\d{4}-\d{2}-\d{2})/) ?? freeDay.date
+  const { text: pendingList } = await fetchText('/admin/termine?view=list&status=requested', adminCookie)
+  const pendingId = [...pendingList.matchAll(/\/admin\/termine\/([0-9a-f-]{36})/g)].map((match) => match[1])[0] ?? seededId
 
   // Home with the cookie banner (first visit), then without it.
   await browser.goto('/')
@@ -278,7 +304,16 @@ try {
   await browser.clearCookies()
   await browser.colorScheme('light')
   await browser.goto('/admin/anmeldung')
-  await take('admin-login-light-1440.png', 'Practice admin sign-in; the first visit creates the first admin account at /admin/einrichten')
+  await take('admin-login-light-1440.png', 'Practice admin sign-in; the first visit creates the first admin account at /admin/einrichten; "Passwort vergessen?" starts an emailed reset')
+  await browser.goto('/admin/passwort-vergessen')
+  await take('admin-forgot-light-1440.png', 'Password reset: the team member enters their email address and gets a single-use link valid for 30 minutes (the answer is the same for unknown addresses)')
+  const resetPath = await requestResetLink()
+  if (resetPath === undefined) {
+    console.log('skip admin-reset-light-1440.png: start the app with DENTAL_DB set to its SQLite file so the script can read the emailed link from the outbox')
+  } else {
+    await browser.goto(resetPath)
+    await take('admin-reset-light-1440.png', 'The reset link opens the form for a new password; the link works once and expires after 30 minutes')
+  }
 
   await browser.setCookie('sid', adminSid)
   await browser.goto('/admin')
@@ -299,6 +334,10 @@ try {
   await take('admin-staff-schedule-light-1440.png', 'One practitioner\'s working hours and breaks (Europe/Vienna wall clock)', { fullPage: true })
   await browser.goto('/admin/leistungen')
   await take('admin-treatments-light-1440.png', 'Treatments admin: every treatment with duration, cost note, online booking and order, and the editor behind each one', { fullPage: true })
+  await browser.goto('/admin/einstellungen/behandler/muster')
+  await take('admin-practitioners-light-1440.png', 'A practitioner profile: name, role and biography in German and English, allowed treatments, order, active switch and the link to working hours', { fullPage: true })
+  await browser.goto('/admin/einstellungen/behandler/neu')
+  await take('admin-practitioner-new-light-1440.png', 'Adding a fourth practitioner profile: the form creates the profile, then working hours are set under Zeiten & Sperren', { fullPage: true })
   await browser.goto('/admin/inhalte')
   await take('admin-content-light-1440.png', 'Content admin: every page and text grouped, the hero video source (YouTube link, uploaded file or none), start second and loop', { fullPage: true })
   await browser.goto('/admin/inhalte?gruppe=startseite')
@@ -306,7 +345,7 @@ try {
   await browser.goto('/admin/vorschlaege')
   await take('admin-proposals-light-1440.png', 'Agent proposals: each change waits here with its old and new text until a team member approves or rejects it')
   await browser.goto('/admin/einstellungen')
-  await take('admin-settings-light-1440.png', 'Settings: practice and legal facts, booking rules, and team accounts', { fullPage: true })
+  await take('admin-settings-light-1440.png', 'Settings: practice and legal facts, practitioner profiles, booking rules, and team accounts', { fullPage: true })
 
   // Admin on a phone and in dark mode.
   await browser.viewport(390, 844, true)

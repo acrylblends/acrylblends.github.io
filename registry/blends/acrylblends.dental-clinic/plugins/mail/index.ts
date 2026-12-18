@@ -10,6 +10,7 @@ import type { Db } from '@acryldev/blends/db'
 import { sendSmtp, type SmtpConfig, type SmtpMessage } from './smtp.ts'
 import { renderBookingMail, type BookingMailInput, type RenderedMail } from './templates.ts'
 
+
 export * from './ics.ts'
 export * from './templates.ts'
 
