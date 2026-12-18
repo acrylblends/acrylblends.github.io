@@ -84,7 +84,7 @@ A GPU is strongly recommended (CUDA or Apple Metal); the header shows what is fr
 * **Warp cache** — a stretched clip is computed once and kept in IndexedDB, so reopening a project plays warped audio at once.
 * **Long audio** — a long recording is decoded only for the range its clips use: a WAV by range requests with a fresh header, any other format by the engine's ffmpeg `/excerpt` endpoint (5.1 MB instead of the whole file for a 180 s MP3 with a 10 s clip); a clip using many minutes decodes that range whole.
 * **Diagnostics** — a drawer with the audio context state, sample rate, base latency, lanes, clips, notes, sections, the last render time, the decoded audio memory (MB · seconds · buffers) and the JS heap; warns past 512 MB decoded; an unchanged project's repeat export reuses the last render (shown as *reused*).
-* **Theory** — the editor reads the notes: the key, and the chord and Roman numeral of each bar (the harmony engine ACRYL Composer uses: scales, chords, keys, circle of fifths, `/api/harmony`).
+* **Theory** — three tabs: the project's key and a chord with its Roman numeral per bar; the **circle of fifths** (pick a key, read its scale, triads, sevenths, modes); **Identify** (click notes or type a chord symbol → the chord, the keys it fits, the scales that contain it). The harmony engine comes from ACRYL Composer (scales, chords, keys, circle of fifths, `/api/harmony`).
 * **Models and settings** — what is installed, what is downloading, downloads and deletions, the assistant's model, the interface language, and the theme (System, Dark, Light).
 
 ## The agent

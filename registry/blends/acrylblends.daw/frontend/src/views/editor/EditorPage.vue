@@ -41,6 +41,7 @@ import TimelineLane from '../../components/editor/TimelineLane.vue'
 import MidiNoteEditor from '../../components/editor/MidiNoteEditor.vue'
 import { loadPianoSamples } from '../../audio/sampledPiano'
 import ScoreEditor from '../../components/score/ScoreEditor.vue'
+import TheoryDrawer from '../../components/editor/TheoryDrawer.vue'
 import { scoreToAbc } from '../../audio/score/write'
 import { abcToScore } from '../../audio/score/parse'
 import { clipNotesFromScore, scoreFromClipNotes } from '../../audio/score/bridge'
@@ -775,9 +776,7 @@ const theory = ref<{ key: TheoryKey | null; bars: TheoryBar[]; notes: number; bp
 const theoryLoading = ref(false)
 const theoryError = ref('')
 
-async function toggleTheory(): Promise<void> {
-  theoryOpen.value = !theoryOpen.value
-  if (!theoryOpen.value) return
+async function refreshTheory(): Promise<void> {
   theoryLoading.value = true
   theoryError.value = ''
   try {
@@ -793,6 +792,10 @@ async function toggleTheory(): Promise<void> {
   } finally {
     theoryLoading.value = false
   }
+}
+function toggleTheory(): void {
+  theoryOpen.value = !theoryOpen.value
+  if (theoryOpen.value) void refreshTheory()
 }
 
 const sections = computed(() => store.project.sections ?? [])
@@ -2687,36 +2690,17 @@ onBeforeRouteLeave((_to, _from, next) => {
         <p v-if="diag.decodedMb > 512" class="mt-2 rounded-md border border-status-queued/50 bg-status-queued/10 px-2 py-1.5 text-[11px] leading-4 text-text">{{ t('editor.diagDecodedWarn', { mb: diag.decodedMb }) }}</p>
       </dl>
     </aside>
-    <!-- The theory drawer: the key and the chord of each bar, from the project's own notes -->
-    <aside
+    <!-- The theory drawer: the project's analysis, the circle of fifths and Identify -->
+    <TheoryDrawer
       v-if="theoryOpen"
-      class="fixed bottom-4 right-4 top-24 z-40 flex w-80 flex-col overflow-hidden rounded-lg border border-border bg-panel shadow-xl"
-      role="dialog" :aria-label="t('editor.theory')"
-    >
-      <div class="flex items-center justify-between border-b border-border px-3 py-2">
-        <span class="text-xs font-semibold uppercase tracking-wide text-text-dim">{{ t('editor.theory') }}</span>
-        <button type="button" class="rounded px-1.5 text-sm text-text-dim hover:text-text" :aria-label="t('common.close')" @click="theoryOpen = false">✕</button>
-      </div>
-      <div class="min-h-0 flex-1 overflow-y-auto px-3 py-2">
-        <p v-if="theoryLoading" class="text-xs text-text-dim">{{ t('common.loading') }}</p>
-        <p v-else-if="theoryError" class="text-xs text-status-failed">{{ theoryError }}</p>
-        <template v-else-if="theory">
-          <p v-if="theory.key" class="text-sm font-semibold text-text">
-            {{ theory.key.name }} {{ theory.key.mode }}
-            <span class="ms-1 text-[11px] font-normal text-text-dim">fit {{ Math.round(theory.key.score * 100) }}%</span>
-          </p>
-          <p v-else class="text-xs text-text-dim">{{ t('editor.theoryNoKey') }}</p>
-          <p class="mt-1 text-[11px] text-text-dim">{{ theory.notes }} notes · {{ theory.bpm }} BPM</p>
-          <ol class="mt-3 space-y-1">
-            <li v-for="bar in theory.bars" :key="bar.bar" class="flex items-center justify-between gap-2 rounded-md border border-border/60 bg-panel-2/60 px-2 py-1.5 text-xs">
-              <span class="text-text-dim">{{ bar.bar }}</span>
-              <span class="font-medium text-text">{{ bar.symbol ?? '—' }}</span>
-              <span class="text-accent1-text">{{ bar.roman ?? '' }}</span>
-            </li>
-          </ol>
-        </template>
-      </div>
-    </aside>
+      :project="store.project"
+      :analysis="theory"
+      :loading="theoryLoading"
+      :error="theoryError"
+      @close="theoryOpen = false"
+      @refresh="refreshTheory"
+    />
+
     <!-- The library drawer: a rack on the right, one click to place a track on a lane -->
     <aside
       v-if="libraryOpen"

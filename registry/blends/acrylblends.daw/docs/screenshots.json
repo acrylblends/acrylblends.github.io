@@ -10,6 +10,10 @@
       "caption": "The studio on a real project: a pad and a drum loop on two lanes, the transport, the tempo, the loop and the mixer a key away"
     },
     {
+      "file": "theory-identify.png",
+      "caption": "Theory · Identify: C E G reads as C with the keys it fits and the scales that contain it"
+    },
+    {
       "file": "piano.png",
       "caption": "The piano roll's Instrument menu with the sampled Piano selected"
     },
@@ -63,7 +67,7 @@
     },
     {
       "file": "theory.png",
-      "caption": "Theory: the project's key and a chord with its Roman numeral for every bar, read from the notes"
+      "caption": "Theory · Circle: the circle of fifths with A minor selected — its scale, triads, sevenths and modes"
     },
     {
       "file": "empty-editor.png",
