@@ -266,6 +266,18 @@
       "origin": "official"
     },
     {
+      "id": "acrylblends.dental-clinic",
+      "name": "Dental Clinic",
+      "kind": "Blueprint",
+      "version": "0.1.0",
+      "path": "blends/acrylblends.dental-clinic",
+      "license": "MIT",
+      "category": "healthcare",
+      "description": "A dental practice website, online booking and practice admin: treatments, team, opening hours and legal pages in German and English, a booking flow with free slots worked out from staff schedules, breaks and blocks, and a team admin for requests, schedules and closures. Demo practice: Zahnarztpraxis Dr. Muster, Wien.",
+      "runtime": "acrylblends",
+      "origin": "official"
+    },
+    {
       "id": "acrylblends.deploy-board",
       "name": "Deploy Board",
       "kind": "Blueprint",

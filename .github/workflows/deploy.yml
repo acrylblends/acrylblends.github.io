@@ -30,7 +30,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: acryldev/acryl
-          ref: f5e3b76409b06bc43f2ae5a8f462e6ed78711c10
+          ref: c6eba16e30c5290205285ae00c569e1975947d8c
           path: .acryl
           sparse-checkout: runtime/blends-core
       - run: bun install --production
