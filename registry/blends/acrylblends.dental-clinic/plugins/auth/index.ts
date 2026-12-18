@@ -1,14 +1,20 @@
 /** Auth: team accounts with scrypt password hashes and database-backed session tokens (the httpOnly cookie itself is the admin plugin's). */
-import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
+import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { promisify } from 'node:util'
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@acryldev/blends/cordis/db'
+import type {} from '@acryldev/instance'
 import type { Db } from '@acryldev/blends/db'
 
 const scryptAsync = promisify(scrypt) as (password: string, salt: Buffer, length: number) => Promise<Buffer>
 
 export const SESSION_COOKIE = 'sid'
 export const SESSION_DAYS = 30
+/** Wrong first-run setup tries before the setup form locks for a while. */
+export const SETUP_MAX_ATTEMPTS = 5
+export const SETUP_LOCK_MS = 15 * 60 * 1000
 
 export type Role = 'admin' | 'staff'
 
@@ -64,11 +70,144 @@ export class AuthError extends Error {
   }
 }
 
+export type SetupErrorCode = 'already' | 'locked' | 'wrong' | 'unavailable'
+
+export class SetupError extends Error {
+  readonly code: SetupErrorCode
+  readonly retryAfterSeconds: number | undefined
+  constructor(code: SetupErrorCode, message: string, retryAfterSeconds?: number) {
+    super(message)
+    this.name = 'SetupError'
+    this.code = code
+    this.retryAfterSeconds = retryAfterSeconds
+  }
+}
+
+const sha256 = (text: string): string => createHash('sha256').update(text, 'utf8').digest('hex')
+
+interface SetupState {
+  readonly hash: string
+  readonly source: 'generated' | 'env'
+  readonly createdAt: string
+}
+
 export class AuthService {
   private readonly db: Db
+  private readonly home: string | undefined
+  private setupAttempts = 0
+  private setupLockedUntil = 0
+  private setupBusy = false
 
-  constructor(db: Db) {
+  constructor(db: Db, home?: string) {
     this.db = db
+    this.home = home
+  }
+
+  private setupHashFile(): string | undefined {
+    return this.home === undefined ? undefined : join(this.home, 'setup-code.json')
+  }
+
+  private setupPlainFile(): string | undefined {
+    return this.home === undefined ? undefined : join(this.home, 'SETUP-CODE.txt')
+  }
+
+  private storedSetupHash(): string | undefined {
+    const file = this.setupHashFile()
+    if (file === undefined || !existsSync(file)) return undefined
+    try {
+      const parsed = JSON.parse(readFileSync(file, 'utf8')) as Partial<SetupState>
+      return typeof parsed.hash === 'string' && /^[0-9a-f]{64}$/.test(parsed.hash) ? parsed.hash : undefined
+    } catch {
+      return undefined
+    }
+  }
+
+  private clearSetupFiles(): void {
+    for (const file of [this.setupHashFile(), this.setupPlainFile()]) {
+      if (file !== undefined && existsSync(file)) rmSync(file, { force: true })
+    }
+  }
+
+  /**
+   * Generates the one-time first-run setup code on first boot while no account exists, keeps only its SHA-256 hash in the app home,
+   * writes the code to SETUP-CODE.txt for the owner and prints it to the console (the box log). DENTAL_SETUP_CODE replaces it.
+   */
+  async initSetupCode(log: (line: string) => void = (line) => console.log(line)): Promise<void> {
+    if (this.home === undefined) return
+    if ((await this.userCount()) > 0) {
+      this.clearSetupFiles()
+      return
+    }
+    const hashFile = this.setupHashFile()!
+    const plainFile = this.setupPlainFile()!
+    mkdirSync(this.home, { recursive: true })
+    const envCode = (process.env.DENTAL_SETUP_CODE ?? '').trim()
+    if (envCode !== '') {
+      const state: SetupState = { hash: sha256(envCode), source: 'env', createdAt: new Date().toISOString() }
+      writeFileSync(hashFile, `${JSON.stringify(state)}\n`, { mode: 0o600 })
+      if (existsSync(plainFile)) rmSync(plainFile, { force: true })
+      log('dental-clinic: first-run setup code comes from DENTAL_SETUP_CODE; open /admin/einrichten and enter it.')
+      return
+    }
+    const stored = this.storedSetupHash()
+    const plain = existsSync(plainFile) ? readFileSync(plainFile, 'utf8').trim() : ''
+    if (stored !== undefined && plain !== '' && sha256(plain) === stored) {
+      log(`dental-clinic: first-run setup code: ${plain} (also in ${plainFile}; single use at /admin/einrichten)`)
+      return
+    }
+    const code = randomBytes(16).toString('base64url')
+    writeFileSync(plainFile, `${code}\n`, { mode: 0o600 })
+    const state: SetupState = { hash: sha256(code), source: 'generated', createdAt: new Date().toISOString() }
+    writeFileSync(hashFile, `${JSON.stringify(state)}\n`, { mode: 0o600 })
+    this.setupAttempts = 0
+    this.setupLockedUntil = 0
+    log(`dental-clinic: first-run setup code: ${code} (also in ${plainFile}; single use at /admin/einrichten)`)
+  }
+
+  private wrongSetupCode(now: Date): SetupError {
+    this.setupAttempts += 1
+    if (this.setupAttempts >= SETUP_MAX_ATTEMPTS) {
+      this.setupAttempts = 0
+      this.setupLockedUntil = now.getTime() + SETUP_LOCK_MS
+      return new SetupError('locked', `Zu viele falsche Einrichtungs-Codes. Bitte in ${String(Math.ceil(SETUP_LOCK_MS / 60_000))} Minuten erneut versuchen.`, Math.ceil(SETUP_LOCK_MS / 1000))
+    }
+    return new SetupError('wrong', 'Der Einrichtungs-Code fehlt oder ist falsch. Er steht in den Protokollen der Box (Konsole) und in der Datei SETUP-CODE.txt im App-Verzeichnis.')
+  }
+
+  /**
+   * Creates the first admin account after checking the one-time setup code in constant time. The code is single use (removed on
+   * success), repeated wrong tries lock the form for a while, and once any account exists setup refuses.
+   */
+  async completeSetup(input: { code?: unknown; email: unknown; password: unknown; name?: unknown }, now: Date = new Date()): Promise<User> {
+    if (this.setupBusy) throw new SetupError('already', 'Die Einrichtung ist bereits abgeschlossen.')
+    if ((await this.userCount()) > 0) throw new SetupError('already', 'Die Praxisverwaltung ist bereits eingerichtet. Bitte anmelden.')
+    if (this.setupLockedUntil > now.getTime()) {
+      const seconds = Math.ceil((this.setupLockedUntil - now.getTime()) / 1000)
+      throw new SetupError('locked', `Zu viele falsche Einrichtungs-Codes. Bitte in ${String(Math.ceil(seconds / 60))} Minuten erneut versuchen.`, seconds)
+    }
+    if (this.setupLockedUntil !== 0) {
+      this.setupLockedUntil = 0
+      this.setupAttempts = 0
+    }
+    const stored = this.storedSetupHash()
+    if (stored === undefined) {
+      throw new SetupError('unavailable', 'Kein Einrichtungs-Code vorhanden. Bitte die App neu starten oder DENTAL_SETUP_CODE setzen.')
+    }
+    const code = typeof input.code === 'string' ? input.code.trim() : ''
+    const expected = Buffer.from(stored, 'hex')
+    const actual = createHash('sha256').update(code, 'utf8').digest()
+    const valid = code !== '' && code.length <= 512 && actual.length === expected.length && timingSafeEqual(actual, expected)
+    if (!valid) throw this.wrongSetupCode(now)
+    this.setupBusy = true
+    try {
+      const user = await this.createUser({ email: input.email, password: input.password, name: input.name, role: 'admin' })
+      this.clearSetupFiles()
+      this.setupAttempts = 0
+      this.setupLockedUntil = 0
+      return user
+    } finally {
+      this.setupBusy = false
+    }
   }
 
   async listUsers(): Promise<User[]> {
@@ -148,8 +287,10 @@ declare module '@deepseek-ai/cordis' {
 }
 
 export const name = 'auth'
-export const inject = ['db']
+export const inject = ['db', 'appInstance']
 
-export function apply(ctx: Context): void {
-  ctx.provide('auth', new AuthService(ctx.db))
+export async function apply(ctx: Context): Promise<void> {
+  const auth = new AuthService(ctx.db, ctx.appInstance.home)
+  await auth.initSetupCode()
+  ctx.provide('auth', auth)
 }

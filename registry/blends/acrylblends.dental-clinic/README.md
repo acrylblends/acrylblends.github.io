@@ -58,13 +58,16 @@ npm run check    # type-check and dependency check
 npm run dev      # inside the ACRYL frame (npm run desktop for an Electron window)
 ```
 
-Open the printed address. The first visit to `/admin/anmeldung` sends you to `/admin/einrichten` to create the first admin account. Data lives in the app home (`.acrylblends/` in the app folder) and the SQLite file `data/dental-clinic.sqlite`. Settings:
+Open the printed address. The first visit to `/admin/anmeldung` sends you to `/admin/einrichten` to create the first admin account. That page asks for the one-time setup code. The code is generated on first boot (128 random bits, kept only as a SHA-256 hash in `setup-code.json` in the app home) and shown where the owner can read it: in the console and box log as `dental-clinic: first-run setup code: ...`, and in the file `SETUP-CODE.txt` in the app home (on WebBoxes.ai read it with the box files, `box_file_read`). Set `DENTAL_SETUP_CODE` before the first start to choose the code instead. The code is single use and removed after the first account (setup is closed from then on); five wrong tries lock the form for 15 minutes, and the comparison is constant time.
+
+Data lives in the app home (`.acrylblends/` in the app folder) and the SQLite file `data/dental-clinic.sqlite`. Settings:
 
 | Variable | Meaning |
 | --- | --- |
 | `ACRYLBLENDS_PORT` | Port to listen on (default: a stable port for the folder) |
 | `ACRYLBLENDS_HOME` | Pin the app home (isolated runs, tests) |
 | `DENTAL_DB` | The SQLite file (default `data/dental-clinic.sqlite`) |
+| `DENTAL_SETUP_CODE` | Use this value as the one-time first-run setup code instead of a generated one (before the first account exists) |
 | `PUBLIC_ORIGIN` | Public address such as `https://praxis.example` for canonical links, sitemap and links in emails |
 | `TRUST_PROXY=1` | Behind an HTTPS reverse proxy: secure cookies and forwarded origin |
 | `REMINDER_INTERVAL_MS` | Interval of the reminder and hold-expiry pass (default 60000) |
@@ -90,7 +93,7 @@ In `/admin/inhalte` the hero source can be switched to an uploaded mp4 or webm f
 
 ## Tests and screenshots
 
-`npm test` boots the whole app in process on a fresh SQLite file and covers: the availability engine (durations, window edges, breaks, practice-wide breaks, blocks, closures, weekends, lead time, hold rules, "any" and qualifications, DST spring-forward and fall-back in Europe/Vienna, independent of the process time zone), booking lifecycle and emails, simultaneous requests for one slot (service and HTTP), hold expiry, the day-before reminder, validation, the manage token and calendar file, team accounts, every public page in both languages, cookie consent and consent-gated media, sitemap and robots, the admin first-run setup and sign-in, all booking actions, staff booking, schedule/closure/block edits the hero video link, the content editor, the hero upload and media byte ranges, treatments editing, practice and booking settings, team accounts, the agent tools and the proposals approval flow. `test/server.test.ts` starts the real server on a port and stops it with SIGTERM and SIGINT.
+`npm test` boots the whole app in process on a fresh SQLite file and covers: the availability engine (durations, window edges, breaks, practice-wide breaks, blocks, closures, weekends, lead time, hold rules, "any" and qualifications, DST spring-forward and fall-back in Europe/Vienna, independent of the process time zone), booking lifecycle and emails, simultaneous requests for one slot (service and HTTP), hold expiry, the day-before reminder, validation, the manage token and calendar file, team accounts, every public page in both languages, cookie consent and consent-gated media, sitemap and robots, the admin first-run setup and sign-in, all booking actions, staff booking, schedule/closure/block edits, the hero video link, the content editor, the hero upload and streamed media byte ranges, treatments editing, practice and booking settings, team accounts, the setup code (missing, wrong, lockout, accepted, single use, env override), the agent tools and the proposals approval flow. `test/server.test.ts` starts the real server on a port and stops it with SIGTERM and SIGINT.
 
 Screenshots are taken from a running app with headless Chrome over the DevTools protocol (`scripts/screenshots.mjs`): `docs/screenshot.png` is the card image and `docs/screenshots.json` lists the gallery (home in light and dark, the video after consent, every public page, the booking steps and manage pages, the admin views, phone 390 px and desktop 1440 px).
 

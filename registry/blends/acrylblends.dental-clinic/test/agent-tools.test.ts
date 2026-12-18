@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { buildAgentTools } from '../plugins/agent-tools/index.ts'
-import { booted, formPost } from './support.ts'
+import { booted, formPost, setupAdmin } from './support.ts'
 
 type App = Awaited<ReturnType<typeof booted>>
 
@@ -17,12 +17,6 @@ function agentTools(app: App): (name: string) => CallableTool {
     assert.ok(tool !== undefined, `tool ${name} exists`)
     return tool
   }
-}
-
-async function setupAdmin(app: App): Promise<string> {
-  const res = await app.root.router.request('/admin/einrichten', formPost({ name: 'Team', email: 'team@praxis-muster.example', password: 'richtig langes Passwort', password2: 'richtig langes Passwort' }))
-  assert.equal(res.status, 303)
-  return (res.headers.get('set-cookie') ?? '').split(';')[0] ?? ''
 }
 
 test('the agent tools read the site and propose content and settings changes that wait for approval', async () => {

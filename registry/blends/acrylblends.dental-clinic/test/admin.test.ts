@@ -1,18 +1,11 @@
 import assert from 'node:assert/strict'
+import { existsSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { test } from 'node:test'
 import { formatTime } from '../plugins/booking/index.ts'
-import { booted, formPost } from './support.ts'
+import { booted, formPost, readSetupCode, setupAdmin } from './support.ts'
 
 type App = Awaited<ReturnType<typeof booted>>
-
-async function setupAdmin(app: App, email = 'team@praxis-muster.example', password = 'richtig langes Passwort'): Promise<string> {
-  const res = await app.root.router.request(
-    '/admin/einrichten',
-    formPost({ name: 'Team Muster', email, password, password2: password }),
-  )
-  assert.equal(res.status, 303)
-  return (res.headers.get('set-cookie') ?? '').split(';')[0] ?? ''
-}
 
 async function get(app: App, path: string, cookie?: string): Promise<Response> {
   return app.root.router.request(path, cookie === undefined ? {} : { headers: { cookie } })
@@ -35,28 +28,73 @@ async function openDay(app: App, weekday = 2, startOffset = 7): Promise<string> 
   throw new Error('no open day')
 }
 
-test('first-run setup creates the admin only while no account exists, and sign-in issues a session cookie', async () => {
+test('first-run setup refuses a missing or wrong code and locks after repeated wrong tries', async () => {
   const app = await booted()
-  const notLoggedIn = await get(app, '/admin')
-  assert.ok([302, 303].includes(notLoggedIn.status))
-  assert.equal(notLoggedIn.headers.get('location'), '/admin/einrichten')
+  assert.equal(await app.root.auth.userCount(), 0)
+  const code = readSetupCode(app)
+  const page = await get(app, '/admin/einrichten')
+  assert.equal(page.status, 200)
+  const pageHtml = await page.text()
+  assert.match(pageHtml, /Praxisverwaltung einrichten/)
+  assert.match(pageHtml, /Einrichtungs-Code/)
+  assert.match(pageHtml, /SETUP-CODE\.txt/)
+  assert.match(pageHtml, /DENTAL_SETUP_CODE/)
+  assert.equal((await get(app, '/admin')).headers.get('location'), '/admin/einrichten')
   assert.equal((await get(app, '/admin/anmeldung')).headers.get('location'), '/admin/einrichten')
 
-  const setupPage = await get(app, '/admin/einrichten')
-  assert.equal(setupPage.status, 200)
-  assert.match(await setupPage.text(), /Praxisverwaltung einrichten/)
+  const form = (overrides: Record<string, string>) => formPost({ name: 'Team', email: 'team@praxis-muster.example', password: 'richtig langes Passwort', password2: 'richtig langes Passwort', ...overrides })
+  const missing = await app.root.router.request('/admin/einrichten', form({}))
+  assert.equal(missing.status, 403)
+  assert.match(await missing.text(), /fehlt oder ist falsch/)
+  assert.equal(await app.root.auth.userCount(), 0)
 
-  const mismatch = await app.root.router.request('/admin/einrichten', formPost({ name: 'Team', email: 'team@praxis-muster.example', password: 'eins zwei drei', password2: 'anders vier' }))
+  const wrong = await app.root.router.request('/admin/einrichten', form({ code: 'falscher-code' }))
+  assert.equal(wrong.status, 403)
+  assert.match(await wrong.text(), /fehlt oder ist falsch/)
+
+  // Three more wrong tries reach the limit of five and lock the form.
+  assert.equal((await app.root.router.request('/admin/einrichten', form({ code: 'falsch-3' }))).status, 403)
+  assert.equal((await app.root.router.request('/admin/einrichten', form({ code: 'falsch-4' }))).status, 403)
+  const locked = await app.root.router.request('/admin/einrichten', form({ code: 'falsch-5' }))
+  assert.equal(locked.status, 429)
+  assert.match(await locked.text(), /Zu viele falsche Einrichtungs-Codes/)
+  // Even the right code is refused while locked.
+  const rightDuringLock = await app.root.router.request('/admin/einrichten', form({ code }))
+  assert.equal(rightDuringLock.status, 429)
+  assert.equal(await app.root.auth.userCount(), 0)
+})
+
+test('first-run setup accepts the right code once; the code is hashed at rest, removed, and setup is gone after the first account', async () => {
+  const app = await booted()
+  const code = readSetupCode(app)
+  const plainFile = join(app.home, 'SETUP-CODE.txt')
+  const hashFile = join(app.home, 'setup-code.json')
+  assert.equal(existsSync(plainFile), true)
+  const state = JSON.parse(readFileSync(hashFile, 'utf8')) as { hash: string }
+  assert.match(state.hash, /^[0-9a-f]{64}$/)
+  assert.equal(JSON.stringify(state).includes(code), false, 'the hash file does not hold the code itself')
+
+  const mismatch = await app.root.router.request('/admin/einrichten', formPost({ code, name: 'Team', email: 'team@praxis-muster.example', password: 'eins zwei drei', password2: 'anders vier' }))
   assert.equal(mismatch.status, 400)
   assert.match(await mismatch.text(), /stimmen nicht überein/)
+  assert.equal(await app.root.auth.userCount(), 0)
+  assert.equal(existsSync(plainFile), true, 'a failed form does not consume the code')
 
   const cookie = await setupAdmin(app)
   assert.match(cookie, /^sid=[0-9a-f]{64}$/)
   assert.equal(await app.root.auth.userCount(), 1)
+  assert.equal(existsSync(plainFile), false)
+  assert.equal(existsSync(hashFile), false)
 
-  const secondSetup = await app.root.router.request('/admin/einrichten', formPost({ name: 'X', email: 'second@example.com', password: 'whatever long', password2: 'whatever long' }))
+  const secondSetup = await app.root.router.request('/admin/einrichten', formPost({ code, name: 'X', email: 'second@example.com', password: 'whatever long', password2: 'whatever long' }))
+  assert.ok([302, 303].includes(secondSetup.status))
   assert.equal(secondSetup.headers.get('location'), '/admin/anmeldung')
   assert.equal(await app.root.auth.userCount(), 1)
+  assert.equal((await get(app, '/admin/einrichten')).headers.get('location'), '/admin/anmeldung', 'no setup page after the first account')
+
+  const notLoggedIn = await get(app, '/admin')
+  assert.ok([302, 303].includes(notLoggedIn.status))
+  assert.equal(notLoggedIn.headers.get('location'), '/admin/anmeldung')
 
   const dashboard = await get(app, '/admin', cookie)
   assert.equal(dashboard.status, 200)
@@ -78,6 +116,24 @@ test('first-run setup creates the admin only while no account exists, and sign-i
   assert.equal(right.headers.get('location'), '/admin')
   const freshCookie = (right.headers.get('set-cookie') ?? '').split(';')[0] ?? ''
   assert.equal((await get(app, '/admin', freshCookie)).status, 200)
+})
+
+test('DENTAL_SETUP_CODE sets the setup code instead of a generated one', async () => {
+  const previous = process.env.DENTAL_SETUP_CODE
+  process.env.DENTAL_SETUP_CODE = 'env-code-12345'
+  try {
+    const app = await booted()
+    assert.equal(existsSync(join(app.home, 'SETUP-CODE.txt')), false)
+    assert.equal(existsSync(join(app.home, 'setup-code.json')), true)
+    const refused = await app.root.router.request('/admin/einrichten', formPost({ code: 'falsch', name: 'Team', email: 'team@praxis-muster.example', password: 'richtig langes Passwort', password2: 'richtig langes Passwort' }))
+    assert.equal(refused.status, 403)
+    const res = await app.root.router.request('/admin/einrichten', formPost({ code: 'env-code-12345', name: 'Team', email: 'team@praxis-muster.example', password: 'richtig langes Passwort', password2: 'richtig langes Passwort' }))
+    assert.equal(res.status, 303)
+    assert.equal(await app.root.auth.userCount(), 1)
+  } finally {
+    if (previous === undefined) delete process.env.DENTAL_SETUP_CODE
+    else process.env.DENTAL_SETUP_CODE = previous
+  }
 })
 
 test('the bookings admin shows day, week and list views and handles accept, move, cancel, complete and no-show', async () => {

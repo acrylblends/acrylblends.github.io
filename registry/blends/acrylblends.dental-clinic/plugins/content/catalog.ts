@@ -492,6 +492,14 @@ export const CATALOG: readonly TextEntry[] = [
     de: 'Im Link Ihrer Terminbestätigung finden Sie die Schaltflächen zum Absagen und Verschieben. Alternativ erreichen Sie uns telefonisch.',
     en: 'The link in your appointment email has buttons to cancel or reschedule. You can also reach us by phone.',
   },
+  { key: 'faq.item7.question', group: 'Fragen & Antworten', label: 'Frage 7', de: 'Gibt es Parkmöglichkeiten in der Nähe?', en: 'Is there parking nearby?' },
+  {
+    key: 'faq.item7.answer',
+    group: 'Fragen & Antworten',
+    label: 'Antwort 7',
+    de: 'Die Praxis liegt in der Kurzparkzone. Die nächstgelegene gebührenpflichtige Tiefgarage befindet sich in der Musterstraße 10, wenige Gehminuten entfernt.',
+    en: 'The practice is in a short-stay parking zone. The nearest paid underground car park is at Musterstraße 10, a few minutes on foot.',
+  },
   { key: 'faq.contactTitle', group: 'Fragen & Antworten', label: 'Abschluss: Überschrift', de: 'Ihre Frage ist nicht dabei?', en: 'Your question is not listed?' },
   {
     key: 'faq.contactText',

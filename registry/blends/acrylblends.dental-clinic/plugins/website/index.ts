@@ -1,6 +1,7 @@
 /** Website: every public page in German (root) and English (/en), the layout, the hero video, SEO and the legal pages. */
-import { existsSync, readFileSync, statSync } from 'node:fs'
+import { createReadStream, existsSync, statSync } from 'node:fs'
 import { join } from 'node:path'
+import { Readable } from 'node:stream'
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@acryldev/instance'
 import { Acryl, type Context as RouteContext } from '@acryldev/blends'
@@ -235,7 +236,10 @@ export function apply(ctx: Context): void {
     if (!existsSync(path)) return c.text('Not found', 404)
     const mime = MIME[match[2] ?? ''] ?? 'application/octet-stream'
     const size = statSync(path).size
-    const data = readFileSync(path)
+    const stream = (start: number, end: number): ReadableStream<Uint8Array> =>
+      Readable.toWeb(createReadStream(path, { start, end })) as ReadableStream<Uint8Array>
+    const headers = { 'content-type': mime, 'accept-ranges': 'bytes', 'cache-control': 'public, max-age=3600' }
+    if (size === 0) return c.body(new Uint8Array(0), 200, { ...headers, 'content-length': '0' })
     const range = c.req.header('range')
     if (range !== undefined) {
       const parts = /^bytes=(\d*)-(\d*)$/.exec(range.trim())
@@ -243,18 +247,15 @@ export function apply(ctx: Context): void {
         const start = parts[1] === '' ? Math.max(0, size - Number(parts[2])) : Number(parts[1])
         const end = parts[2] === '' || parts[1] === '' ? size - 1 : Math.min(size - 1, Number(parts[2]))
         if (Number.isInteger(start) && Number.isInteger(end) && start <= end && start < size) {
-          const chunk = data.subarray(start, end + 1)
-          return c.body(chunk, 206, {
-            'content-type': mime,
-            'content-length': String(chunk.length),
+          return c.body(stream(start, end), 206, {
+            ...headers,
+            'content-length': String(end - start + 1),
             'content-range': `bytes ${String(start)}-${String(end)}/${String(size)}`,
-            'accept-ranges': 'bytes',
-            'cache-control': 'public, max-age=3600',
           })
         }
       }
     }
-    return c.body(data, 200, { 'content-type': mime, 'content-length': String(size), 'accept-ranges': 'bytes', 'cache-control': 'public, max-age=3600' })
+    return c.body(stream(0, size - 1), 200, { ...headers, 'content-length': String(size) })
   })
 
   app.notFound(async (c) => {

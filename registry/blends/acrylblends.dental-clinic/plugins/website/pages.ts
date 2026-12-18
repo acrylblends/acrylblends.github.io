@@ -103,7 +103,7 @@ function hoursCard(ctx: Ctx, withNote = true): string {
 
 function faqItems(ctx: Ctx, limit: number): string {
   const items: string[] = []
-  for (let index = 1; index <= 6 && index <= limit; index += 1) {
+  for (let index = 1; index <= 7 && index <= limit; index += 1) {
     const question = ctx.texts[`faq.item${String(index)}.question`]
     const answer = ctx.texts[`faq.item${String(index)}.answer`]
     if (question === undefined || answer === undefined) continue
@@ -289,7 +289,7 @@ ${ctaBand(ctx, 'insurance.ctaTitle', 'insurance.ctaText')}
 export function faqRender(ctx: Ctx): PageRender {
   const body = `
 ${pageHead(ctx, 'faq.title', 'faq.intro')}
-<section class="dc-section" style="padding-top:0"><div class="dc-wrap" style="max-width:860px">${faqItems(ctx, 6)}</div></section>
+<section class="dc-section" style="padding-top:0"><div class="dc-wrap" style="max-width:860px">${faqItems(ctx, 7)}</div></section>
 ${ctaBand(ctx, 'faq.contactTitle', 'faq.contactText')}
 `
   return { title: t(ctx, 'faq.title'), description: t(ctx, 'faq.intro'), body, jsonLd: [ctx.site.faqJsonLd(ctx.texts)] }

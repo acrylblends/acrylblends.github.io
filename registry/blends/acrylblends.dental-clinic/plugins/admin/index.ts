@@ -7,7 +7,7 @@ import { Acryl, type Context as RouteContext, type Env, type MiddlewareHandler }
 import { deleteCookie, getCookie, setCookie } from '@acryldev/blends/cookie'
 import { csrf } from '@acryldev/blends/csrf'
 import { trimTrailingSlash } from '@acryldev/blends/trailing-slash'
-import { SESSION_COOKIE, SESSION_DAYS, type AuthService, type User } from '../auth/index.ts'
+import { SESSION_COOKIE, SESSION_DAYS, SetupError, type AuthService, type User  } from '../auth/index.ts'
 import type {} from '../booking/index.ts'
 import type {} from '../mail/index.ts'
 import type {} from '../practice/index.ts'
@@ -309,19 +309,24 @@ export function apply(ctx: Context): void {
     return shell.redirect(c, '/admin/anmeldung', 303)
   })
 
-  app.get('/einrichten', async (c) => {
-    if ((await ctx.auth.userCount()) > 0) return shell.redirect(c, '/admin/anmeldung')
-    const body = `
+  const setupHint = 'Den Einrichtungs-Code finden Sie in den Protokollen der Box (Konsole) und in der Datei SETUP-CODE.txt im App-Verzeichnis (über webboxes.ai: Dateien der Box, box_file_read). Alternativ gilt der Wert von DENTAL_SETUP_CODE, wenn er beim Start gesetzt ist.'
+  const setupForm = (message = '', values: { name?: string; email?: string } = {}): string => `
     <h1>Praxisverwaltung einrichten</h1>
     <p style="color:var(--muted)">Legen Sie das erste Team-Konto an. Es ist der Administrator und kann später weitere Konten verwalten.</p>
+    ${message === '' ? '' : `<div class="ad-notice ad-notice-error" role="alert">${esc(message)}</div>`}
+    <div class="ad-notice ad-notice-info">${esc(setupHint)}</div>
     <form method="post" action="/admin/einrichten">
-      <div class="ad-field"><label for="setup-name">Name</label><input id="setup-name" name="name" type="text" autocomplete="name" maxlength="100"></div>
-      <div class="ad-field"><label for="setup-email">E-Mail</label><input id="setup-email" name="email" type="email" autocomplete="username" required></div>
+      <div class="ad-field"><label for="setup-code">Einrichtungs-Code</label><input id="setup-code" name="code" type="text" autocomplete="off" required maxlength="512" placeholder="Code aus Protokoll oder SETUP-CODE.txt"></div>
+      <div class="ad-field"><label for="setup-name">Name</label><input id="setup-name" name="name" type="text" autocomplete="name" maxlength="100" value="${esc(values.name ?? '')}"></div>
+      <div class="ad-field"><label for="setup-email">E-Mail</label><input id="setup-email" name="email" type="email" autocomplete="username" required value="${esc(values.email ?? '')}"></div>
       <div class="ad-field"><label for="setup-password">Passwort (mindestens 8 Zeichen)</label><input id="setup-password" name="password" type="password" autocomplete="new-password" required minlength="8"></div>
       <div class="ad-field"><label for="setup-password2">Passwort wiederholen</label><input id="setup-password2" name="password2" type="password" autocomplete="new-password" required minlength="8"></div>
       <button class="ad-btn ad-btn-primary ad-btn-block" type="submit">Konto anlegen und anmelden</button>
     </form>`
-    return c.html(shell.publicLayout(c.req.raw, 'Einrichten', body))
+
+  app.get('/einrichten', async (c) => {
+    if ((await ctx.auth.userCount()) > 0) return shell.redirect(c, '/admin/anmeldung')
+    return c.html(shell.publicLayout(c.req.raw, 'Einrichten', setupForm()))
   })
 
   app.post('/einrichten', async (c) => {
@@ -329,26 +334,19 @@ export function apply(ctx: Context): void {
     const form = await c.req.parseBody()
     const password = formText(form, 'password')
     const password2 = formText(form, 'password2')
-    const failure = (message: string) => {
-      const body = `
-      <h1>Praxisverwaltung einrichten</h1>
-      <div class="ad-notice ad-notice-error" role="alert">${esc(message)}</div>
-      <form method="post" action="/admin/einrichten">
-        <div class="ad-field"><label for="setup-name">Name</label><input id="setup-name" name="name" type="text" maxlength="100" value="${esc(formText(form, 'name'))}"></div>
-        <div class="ad-field"><label for="setup-email">E-Mail</label><input id="setup-email" name="email" type="email" required value="${esc(formText(form, 'email'))}"></div>
-        <div class="ad-field"><label for="setup-password">Passwort (mindestens 8 Zeichen)</label><input id="setup-password" name="password" type="password" required minlength="8"></div>
-        <div class="ad-field"><label for="setup-password2">Passwort wiederholen</label><input id="setup-password2" name="password2" type="password" required minlength="8"></div>
-        <button class="ad-btn ad-btn-primary ad-btn-block" type="submit">Konto anlegen und anmelden</button>
-      </form>`
-      return c.html(shell.publicLayout(c.req.raw, 'Einrichten', body), 400)
-    }
-    if (password !== password2) return failure('Die beiden Passwörter stimmen nicht überein.')
+    const values = { name: formText(form, 'name'), email: formText(form, 'email') }
+    if (password !== password2) return c.html(shell.publicLayout(c.req.raw, 'Einrichten', setupForm('Die beiden Passwörter stimmen nicht überein.', values)), 400)
     try {
-      const user = await ctx.auth.createUser({ email: formText(form, 'email'), password, name: formText(form, 'name'), role: 'admin' })
+      const user = await ctx.auth.completeSetup({ code: formText(form, 'code'), email: values.email, password, name: values.name })
       shell.setSession(c, await ctx.auth.startSession(user.id))
       return shell.redirect(c, '/admin', 303)
     } catch (error) {
-      if (error instanceof Error) return failure(error.message)
+      if (error instanceof SetupError) {
+        if (error.code === 'already') return shell.redirect(c, '/admin/anmeldung')
+        const status = error.code === 'locked' ? 429 : 403
+        return c.html(shell.publicLayout(c.req.raw, 'Einrichten', setupForm(error.message, values)), status)
+      }
+      if (error instanceof Error) return c.html(shell.publicLayout(c.req.raw, 'Einrichten', setupForm(error.message, values)), 400)
       throw error
     }
   })

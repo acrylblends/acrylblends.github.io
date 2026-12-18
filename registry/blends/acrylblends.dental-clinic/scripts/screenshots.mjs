@@ -14,6 +14,7 @@ const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/M
 const CHROME_DIR = process.env.CHROME_DIR ?? join(ROOT, '.acrylblends', 'screenshots-chrome')
 const ADMIN_EMAIL = process.env.ADMIN_EMAIL ?? 'team@praxis-muster.example'
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD ?? 'demo-praxis-2026'
+const ADMIN_SETUP_CODE = process.env.SETUP_CODE ?? process.env.DENTAL_SETUP_CODE ?? ADMIN_PASSWORD
 
 mkdirSync(OUT, { recursive: true })
 
@@ -120,7 +121,7 @@ async function loginOrSetup() {
   const setup = await fetch(`${BASE}/admin/einrichten`, {
     method: 'POST',
     headers: { origin: BASE, 'content-type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({ name: 'Dr. Muster', email: ADMIN_EMAIL, password: ADMIN_PASSWORD, password2: ADMIN_PASSWORD }),
+    body: new URLSearchParams({ code: ADMIN_SETUP_CODE, name: 'Dr. Muster', email: ADMIN_EMAIL, password: ADMIN_PASSWORD, password2: ADMIN_PASSWORD }),
     redirect: 'manual',
   })
   if (setup.status !== 303) throw new Error(`could not create the admin account (${String(setup.status)})`)

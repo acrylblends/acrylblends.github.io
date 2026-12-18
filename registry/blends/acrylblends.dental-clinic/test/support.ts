@@ -1,4 +1,4 @@
-import { mkdirSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { after } from 'node:test'
@@ -25,7 +25,26 @@ export async function booted() {
     await app.stop()
     await rm(home, { recursive: true, force: true })
   })
-  return app
+  return { ...app, home }
+}
+
+/** The first-run setup code for a fresh app home: from SETUP-CODE.txt, or DENTAL_SETUP_CODE when that is set. */
+export function readSetupCode(app: { home: string }): string {
+  const env = (process.env.DENTAL_SETUP_CODE ?? '').trim()
+  if (env !== '') return env
+  const file = join(app.home, 'SETUP-CODE.txt')
+  if (!existsSync(file)) throw new Error('the setup code file is missing')
+  return readFileSync(file, 'utf8').trim()
+}
+
+/** Creates the first admin account with the setup code and returns the session cookie. */
+export async function setupAdmin(app: Awaited<ReturnType<typeof booted>>, email = 'team@praxis-muster.example', password = 'richtig langes Passwort'): Promise<string> {
+  const res = await app.root.router.request(
+    '/admin/einrichten',
+    formPost({ code: readSetupCode(app), name: 'Team Muster', email, password, password2: password }),
+  )
+  if (res.status !== 303) throw new Error(`setup failed with ${String(res.status)}: ${await res.text()}`)
+  return (res.headers.get('set-cookie') ?? '').split(';')[0] ?? ''
 }
 
 /** A form POST with the Origin header csrf requires. */

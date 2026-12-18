@@ -4,15 +4,9 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { formatTime } from '../plugins/booking/index.ts'
-import { booted, formPost } from './support.ts'
+import { booted, formPost, setupAdmin } from './support.ts'
 
 type App = Awaited<ReturnType<typeof booted>>
-
-async function setupAdmin(app: App, email = 'team@praxis-muster.example', password = 'richtig langes Passwort'): Promise<string> {
-  const res = await app.root.router.request('/admin/einrichten', formPost({ name: 'Team Muster', email, password, password2: password }))
-  assert.equal(res.status, 303)
-  return (res.headers.get('set-cookie') ?? '').split(';')[0] ?? ''
-}
 
 async function get(app: App, path: string, cookie?: string): Promise<Response> {
   return app.root.router.request(path, cookie === undefined ? {} : { headers: { cookie } })

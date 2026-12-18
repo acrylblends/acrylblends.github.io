@@ -209,7 +209,7 @@ export class SiteService {
 
   faqJsonLd(texts: Record<string, string>): Record<string, unknown> {
     const items: Array<Record<string, unknown>> = []
-    for (let index = 1; index <= 6; index += 1) {
+    for (let index = 1; index <= 7; index += 1) {
       const question = texts[`faq.item${String(index)}.question`]
       const answer = texts[`faq.item${String(index)}.answer`]
       if (question !== undefined && answer !== undefined)
