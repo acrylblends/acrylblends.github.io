@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
 import { test } from 'node:test'
-import { buildAgentTools, MAX_PENDING_PROPOSALS, operationsCallerAllowed } from '../plugins/agent-tools/index.ts'
+import { callChecksFromEnv, buildAgentTools, MAX_PENDING_PROPOSALS, operationsCallerAllowed } from '../plugins/agent-tools/index.ts'
+import { signCall } from '../plugins/agent-tools/call-signature.ts'
 import { booted, formPost, setupAdmin } from './support.ts'
 
 type App = Awaited<ReturnType<typeof booted>>
@@ -138,63 +140,158 @@ test('the HTTP operations give a WebBoxes box agent the same tools, and a person
   }
 })
 
-test('on a WebBoxes box the operations accept only the broker envelope or the box agent loopback call, and cap pending proposals', async () => {
-  const saved = { broker: process.env.WEBBOXES_BROKER_URL, token: process.env.WEBBOXES_BOX_TOKEN, ops: process.env.DENTAL_OPERATIONS_TOKEN }
+test('on a WebBoxes box the operations accept only signed broker calls or the box agent loopback call, and cap pending proposals', async () => {
+  const saved = {
+    broker: process.env.WEBBOXES_BROKER_URL,
+    token: process.env.WEBBOXES_BOX_TOKEN,
+    ops: process.env.DENTAL_OPERATIONS_TOKEN,
+    secret: process.env.WEBBOXES_WEBHOOK_SECRET,
+    unsigned: process.env.WEBBOXES_ALLOW_UNSIGNED_CALLS,
+  }
   delete process.env.WEBBOXES_BROKER_URL
   delete process.env.WEBBOXES_BOX_TOKEN
   delete process.env.DENTAL_OPERATIONS_TOKEN
+  delete process.env.WEBBOXES_WEBHOOK_SECRET
+  delete process.env.WEBBOXES_ALLOW_UNSIGNED_CALLS
   const app = await booted()
-  const call = (headers: Record<string, string>, body: Record<string, unknown> = {}) =>
-    app.root.router.request('/operations/site.propose_content_change', { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) })
+  const SECRET = 'MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY='
+  const secretBytes = Buffer.from(SECRET, 'base64')
+  const envelope = { org: 'org-1', callerBox: 'box-1', person: 'user-1', rule: 'rule-1' }
+  const envelopeHeaders = { 'webboxes-org': envelope.org, 'webboxes-caller-box': envelope.callerBox, 'webboxes-person': envelope.person, 'webboxes-rule': envelope.rule }
+  const opPath = 'site.propose_content_change'
+  const signHeaders = (body: string, options: { path?: string; timestamp?: number; callId?: string; env?: typeof envelope } = {}): Record<string, string> => {
+    const env = options.env ?? envelope
+    const signed = signCall({
+      secret: secretBytes,
+      callId: options.callId ?? randomUUID(),
+      timestamp: options.timestamp ?? Math.floor(Date.now() / 1000),
+      method: 'POST',
+      path: options.path ?? `/operations/${opPath}`,
+      body,
+      envelope: env,
+    })
+    return {
+      ...signed,
+      'webboxes-org': env.org,
+      ...(env.callerBox === undefined ? {} : { 'webboxes-caller-box': env.callerBox }),
+      ...(env.person === undefined ? {} : { 'webboxes-person': env.person }),
+      ...(env.rule === undefined ? {} : { 'webboxes-rule': env.rule }),
+    }
+  }
+  const rawCall = (name: string, headers: Record<string, string>, rawBody: string) =>
+    app.root.router.request(`/operations/${name}`, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: rawBody })
+  const signedCall = (name: string, body: Record<string, unknown>, options: { path?: string; timestamp?: number; callId?: string; env?: typeof envelope } = {}) => {
+    const raw = JSON.stringify(body)
+    return rawCall(name, signHeaders(raw, { ...options, path: options.path ?? `/operations/${name}` }), raw)
+  }
+  const h = (entries: Record<string, string>) => new Headers(entries)
   try {
-    // Outside WebBoxes even a forged broker header is refused.
-    const forged = await call({ 'webboxes-org': 'some-org' }, { key: 'home.hero.title', locale: 'de', value: 'Forged' })
-    assert.equal(forged.status, 401)
+    const body = { key: 'home.hero.title', locale: 'de', value: 'Vom Broker' }
+
+    // Outside WebBoxes even a forged envelope or a correctly signed call (no box credentials) is refused.
+    const forgedOutside = await rawCall(opPath, { 'webboxes-org': 'some-org' }, JSON.stringify(body))
+    assert.equal(forgedOutside.status, 401)
 
     process.env.WEBBOXES_BOX_TOKEN = 'wbx_box_00000000-0000-0000-0000-000000000000_test'
-    // On a box: no broker envelope and no loopback peer (a request through the public gate) is refused.
-    const throughGate = await call({}, { key: 'home.hero.title', locale: 'de', value: 'Through gate' })
-    assert.equal(throughGate.status, 401)
-    const emptyOrg = await call({ 'webboxes-org': '  ' }, { key: 'home.hero.title', locale: 'de', value: 'Empty org' })
-    assert.equal(emptyOrg.status, 401)
-    // The broker envelope is accepted.
-    const broker = await call({ 'webboxes-org': 'c4ad5724-2821-4164-8689-ecbf49c386c7' }, { key: 'home.hero.title', locale: 'de', value: 'Vom Broker' })
-    assert.equal(broker.status, 200)
-    // The caller checks: broker header only in a box, loopback only in a box and only with a loopback Host, token only when it matches.
-    const env = { WEBBOXES_BOX_TOKEN: 'wbx_box_test' }
-    const h = (entries: Record<string, string>) => new Headers(entries)
-    assert.equal(operationsCallerAllowed({ headers: h({ 'webboxes-org': 'org' }), env }), true)
-    assert.equal(operationsCallerAllowed({ headers: h({ 'webboxes-org': 'org' }), env: {} }), false)
+    process.env.WEBBOXES_WEBHOOK_SECRET = SECRET
+
+    // On a box without the secret? The token is set here, and the secret was just set; a forged envelope without signature is refused.
+    const forged = await rawCall(opPath, { ...envelopeHeaders }, JSON.stringify(body))
+    assert.equal(forged.status, 401)
+    const forgedBody = await forged.text()
+
+    // A signature made for a different envelope or body is refused; an old timestamp is refused.
+    const raw = JSON.stringify(body)
+    const signedForOtherOrg = signHeaders(raw, { env: { ...envelope, org: 'other-org' } })
+    const forgedEnvelope = await rawCall(opPath, { ...signedForOtherOrg, 'webboxes-org': envelope.org }, raw)
+    assert.equal(forgedEnvelope.status, 401)
+    assert.equal(await forgedEnvelope.text(), forgedBody)
+    const oldTimestamp = Math.floor(Date.now() / 1000) - 301
+    const oldCall = await signedCall(opPath, body, { timestamp: oldTimestamp })
+    assert.equal(oldCall.status, 401)
+    assert.equal(await oldCall.text(), forgedBody)
+    const tooNew = await signedCall(opPath, body, { timestamp: Math.floor(Date.now() / 1000) + 301 })
+    assert.equal(tooNew.status, 401)
+    const wrongBody = await rawCall(opPath, signHeaders(raw), JSON.stringify({ ...body, value: 'Andere' }))
+    assert.equal(wrongBody.status, 401)
+
+    // A valid signed broker call is accepted; replaying the same call id is refused.
+    const callId = randomUUID()
+    const validHeaders = signHeaders(raw, { callId })
+    const valid = await rawCall(opPath, validHeaders, raw)
+    assert.equal(valid.status, 200)
+    const replay = await rawCall(opPath, validHeaders, raw)
+    assert.equal(replay.status, 401)
+    assert.equal(await replay.text(), forgedBody)
+
+    // The transitional flag accepts an unsigned call only when all signature headers are absent and the envelope has an org.
+    process.env.WEBBOXES_ALLOW_UNSIGNED_CALLS = '1'
+    try {
+      const unsigned = await rawCall(opPath, { ...envelopeHeaders }, JSON.stringify(body))
+      assert.equal(unsigned.status, 200)
+      const unsignedNoOrg = await rawCall(opPath, {}, JSON.stringify(body))
+      assert.equal(unsignedNoOrg.status, 401)
+      const partial = await rawCall(opPath, { ...envelopeHeaders, 'webboxes-timestamp': '1' }, JSON.stringify(body))
+      assert.equal(partial.status, 401)
+      const badSignature = await rawCall(opPath, { ...envelopeHeaders, 'webboxes-signature': 'v1,bad', 'webboxes-timestamp': String(Math.floor(Date.now() / 1000)), 'webboxes-call-id': randomUUID() }, JSON.stringify(body))
+      assert.equal(badSignature.status, 401)
+      // A signed call still verifies with the flag on.
+      assert.equal((await signedCall(opPath, body)).status, 200)
+    } finally {
+      delete process.env.WEBBOXES_ALLOW_UNSIGNED_CALLS
+    }
+
+    // Without the secret on the box nothing verifies (only loopback and token remain).
+    delete process.env.WEBBOXES_WEBHOOK_SECRET
+    assert.equal((await signedCall(opPath, body)).status, 401)
+    assert.equal((await rawCall(opPath, { ...envelopeHeaders }, JSON.stringify(body))).status, 401)
+    process.env.WEBBOXES_WEBHOOK_SECRET = SECRET
+
+    // The caller checks: loopback only in a box and only with a loopback Host, token only when it matches, signature needs the exact path.
+    const env = { WEBBOXES_BOX_TOKEN: 'wbx_box_test', WEBBOXES_WEBHOOK_SECRET: SECRET }
+    const signedDirect = (path: string, options: { env?: typeof envelope; timestamp?: number } = {}) => {
+      const directEnvelope = options.env ?? envelope
+      const headers = signCall({ secret: secretBytes, callId: randomUUID(), timestamp: options.timestamp ?? Math.floor(Date.now() / 1000), method: 'POST', path, body: raw, envelope: directEnvelope })
+      return h({ ...headers, 'webboxes-org': directEnvelope.org, ...(directEnvelope.callerBox === undefined ? {} : { 'webboxes-caller-box': directEnvelope.callerBox }), ...(directEnvelope.person === undefined ? {} : { 'webboxes-person': directEnvelope.person }), ...(directEnvelope.rule === undefined ? {} : { 'webboxes-rule': directEnvelope.rule }) })
+    }
+    const now = Math.floor(Date.now() / 1000)
+    assert.equal(operationsCallerAllowed({ headers: h({ ...envelopeHeaders }), env, method: 'POST', path: '/operations/site.overview', body: raw, now }), false)
+    assert.equal(operationsCallerAllowed({ headers: signedDirect('/app/operations/site.overview'), env, method: 'POST', path: '/app/operations/site.overview', body: raw, now }), true)
+    assert.equal(operationsCallerAllowed({ headers: signedDirect('/app/operations/site.overview'), env, method: 'POST', path: '/app/operations/other', body: raw, now }), false)
+    assert.equal(operationsCallerAllowed({ headers: signedDirect('/app/operations/site.overview'), env: { WEBBOXES_BOX_TOKEN: 'wbx_box_test' }, method: 'POST', path: '/app/operations/site.overview', body: raw, now }), false)
+    assert.equal(operationsCallerAllowed({ headers: signedDirect('/app/operations/site.overview'), env, method: 'POST', path: '/app/operations/site.overview', body: raw, now: now - 301 }), false)
     assert.equal(operationsCallerAllowed({ headers: h({ host: '127.0.0.1:8000' }), remoteAddress: '127.0.0.1', env }), true)
     assert.equal(operationsCallerAllowed({ headers: h({ host: 'dental-clinic-proof.webboxes.ai' }), remoteAddress: '127.0.0.1', env }), false)
     assert.equal(operationsCallerAllowed({ headers: h({ host: '127.0.0.1:8000' }), remoteAddress: '172.18.0.1', env }), false)
     assert.equal(operationsCallerAllowed({ headers: h({ host: '127.0.0.1:8000' }), remoteAddress: '127.0.0.1', env: {} }), false)
     assert.equal(operationsCallerAllowed({ headers: h({ authorization: 'Bearer abc' }), env: { DENTAL_OPERATIONS_TOKEN: 'abc' } }), true)
     assert.equal(operationsCallerAllowed({ headers: h({ authorization: 'Bearer abd' }), env: { DENTAL_OPERATIONS_TOKEN: 'abc' } }), false)
+    assert.deepEqual(callChecksFromEnv({ WEBBOXES_WEBHOOK_SECRET: SECRET, WEBBOXES_ALLOW_UNSIGNED_CALLS: '1' }), { secret: SECRET, allowUnsigned: true })
+    assert.equal(callChecksFromEnv({ WEBBOXES_WEBHOOK_SECRET: '' }), undefined)
 
     // Pending proposals are capped; a rejected or approved one frees a place.
     await app.root.db.run(`DELETE FROM proposals`)
-    const brokerHeaders = { 'webboxes-org': 'org-1' }
-    const body = { key: 'home.hero.title', locale: 'de', value: 'Kurz', reason: 'viele' }
+    const capBody = { key: 'home.hero.title', locale: 'de', value: 'Kurz', reason: 'viele' }
     for (let index = 0; index < MAX_PENDING_PROPOSALS; index += 1) {
-      const res = await call(brokerHeaders, body)
+      const res = await signedCall(opPath, capBody)
       assert.equal(res.status, 200, `proposal ${String(index + 1)} is accepted`)
     }
-    const over = await call(brokerHeaders, body)
+    const over = await signedCall(opPath, capBody)
     assert.equal(over.status, 400)
     assert.match(((await over.json()) as { error: string }).error, /already 50 pending proposals/)
     const pending = await app.root.db.get<{ count: number }>(`SELECT COUNT(*) AS count FROM proposals WHERE status = 'pending'`)
     assert.equal(pending?.count, MAX_PENDING_PROPOSALS)
     await app.root.db.run(`UPDATE proposals SET status = 'rejected' WHERE id = (SELECT id FROM proposals LIMIT 1)`)
-    assert.equal((await call(brokerHeaders, body)).status, 200)
+    assert.equal((await signedCall(opPath, capBody)).status, 200)
 
     // Size limits: a content value over 20000 characters, a setting value over 300, and an oversized body are refused.
-    const tooLong = await call(brokerHeaders, { key: 'home.hero.subtitle', locale: 'de', value: 'x'.repeat(20_001) })
+    const tooLong = await signedCall(opPath, { key: 'home.hero.subtitle', locale: 'de', value: 'x'.repeat(20_001) })
     assert.equal(tooLong.status, 400)
     assert.match(((await tooLong.json()) as { error: string }).error, /longer than 20000/)
-    const settingLong = await app.root.router.request('/operations/site.propose_settings_change', { method: 'POST', headers: { 'content-type': 'application/json', ...brokerHeaders }, body: JSON.stringify({ target: 'practice.phone', value: 'x'.repeat(301) }) })
+    const settingLong = await signedCall('site.propose_settings_change', { target: 'practice.phone', value: 'x'.repeat(301) })
     assert.equal(settingLong.status, 400)
-    const huge = await app.root.router.request('/operations/site.propose_content_change', { method: 'POST', headers: { 'content-type': 'application/json', ...brokerHeaders }, body: JSON.stringify({ key: 'home.hero.title', locale: 'de', value: 'x'.repeat(65_000) }) })
+    const hugeBody = JSON.stringify({ key: 'home.hero.title', locale: 'de', value: 'x'.repeat(65_000) })
+    const huge = await rawCall(opPath, signHeaders(hugeBody), hugeBody)
     assert.equal(huge.status, 400)
   } finally {
     if (saved.broker === undefined) delete process.env.WEBBOXES_BROKER_URL
@@ -203,5 +300,9 @@ test('on a WebBoxes box the operations accept only the broker envelope or the bo
     else process.env.WEBBOXES_BOX_TOKEN = saved.token
     if (saved.ops === undefined) delete process.env.DENTAL_OPERATIONS_TOKEN
     else process.env.DENTAL_OPERATIONS_TOKEN = saved.ops
+    if (saved.secret === undefined) delete process.env.WEBBOXES_WEBHOOK_SECRET
+    else process.env.WEBBOXES_WEBHOOK_SECRET = saved.secret
+    if (saved.unsigned === undefined) delete process.env.WEBBOXES_ALLOW_UNSIGNED_CALLS
+    else process.env.WEBBOXES_ALLOW_UNSIGNED_CALLS = saved.unsigned
   }
 })
