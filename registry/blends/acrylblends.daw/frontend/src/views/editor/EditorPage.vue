@@ -42,6 +42,7 @@ import MidiNoteEditor from '../../components/editor/MidiNoteEditor.vue'
 import { loadPianoSamples } from '../../audio/sampledPiano'
 import ScoreEditor from '../../components/score/ScoreEditor.vue'
 import TheoryDrawer from '../../components/editor/TheoryDrawer.vue'
+import RollView from '../../components/editor/RollView.vue'
 import { scoreToAbc } from '../../audio/score/write'
 import { abcToScore } from '../../audio/score/parse'
 import { clipNotesFromScore, scoreFromClipNotes } from '../../audio/score/bridge'
@@ -602,6 +603,7 @@ async function addLibraryTrack(track: { id: number; title: string; audio_url: st
 interface TheoryBar { bar: number; startSec: number; endSec: number; numbers: number[]; symbol: string | null; roman: string | null }
 interface TheoryKey { root: number; name: string; mode: string; score: number }
 const theoryOpen = ref(false)
+const rollOpen = ref(false)
 
 // ---- diagnostics: what the project holds and what the audio thread is doing ----
 const diagOpen = ref(false)
@@ -2219,6 +2221,7 @@ onBeforeRouteLeave((_to, _from, next) => {
           @click="toggleTheory"
         >{{ t('editor.theory') }}</button>
         <button v-if="moreOpen" type="button" class="tg" :aria-pressed="diagOpen" @click="diagOpen = !diagOpen">{{ t('editor.diagnostics') }}</button>
+        <button v-if="moreOpen" type="button" class="tg" :aria-pressed="rollOpen" :title="t('editor.rollTitle')" @click="rollOpen = !rollOpen">{{ t('editor.roll') }}</button>
         <!-- one More per area: everything that is not one of the seven controls at rest -->
         <button
           type="button" class="tg" :aria-expanded="moreOpen" :aria-pressed="moreOpen" :title="t('editor.moreTitle')"
@@ -2704,6 +2707,7 @@ onBeforeRouteLeave((_to, _from, next) => {
         <p v-if="diag.decodedMb > 512" class="mt-2 rounded-md border border-status-queued/50 bg-status-queued/10 px-2 py-1.5 text-[11px] leading-4 text-text">{{ t('editor.diagDecodedWarn', { mb: diag.decodedMb }) }}</p>
       </dl>
     </aside>
+    <RollView v-if="rollOpen" @close="rollOpen = false" />
     <!-- The theory drawer: the project's analysis, the circle of fifths and Identify -->
     <TheoryDrawer
       v-if="theoryOpen"
