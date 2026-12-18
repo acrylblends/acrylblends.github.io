@@ -7,9 +7,10 @@
  *   agent calls through app_actions and app_do.
  * - DSH tools registered in the frame chat's `tools` registry when it exists (ctx.inject, so the app runs fine without it).
  */
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID, timingSafeEqual } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
 import { Acryl, type Context as RouteContext } from '@acryldev/blends'
+import { getConnInfo } from '@acryldev/blends/conninfo'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import type {} from '@acryldev/blends/cordis/db'
 import type { Db } from '@acryldev/blends/db'
@@ -23,6 +24,11 @@ const PRACTICE_FIELDS = [
   'email', 'website', 'uid', 'professionalTitle', 'chamber', 'professionalLaw', 'supervisoryAuthority', 'mapLat', 'mapLng',
 ] as const
 const BOOKING_FIELDS = ['leadTimeMinutes', 'maxDaysAhead', 'slotStepMinutes', 'autoAccept', 'holdHours', 'reminderDaysBefore'] as const
+/** How many proposals may wait for review at once; a full queue refuses new proposals until someone approves or rejects. */
+export const MAX_PENDING_PROPOSALS = 50
+/** The largest value a content proposal may carry (characters). */
+export const MAX_CONTENT_VALUE = 20_000
+const MAX_BODY_BYTES = 64_000
 
 export interface AgentToolsDeps {
   readonly content: ContentService
@@ -65,6 +71,25 @@ export interface SiteOperations {
 export function buildOperations(deps: AgentToolsDeps): SiteOperations {
   const { content, practice, db } = deps
   const now = (): string => new Date().toISOString()
+
+  const insertProposal = async (row: { id: string; kind: string; target: string; locale: string; oldValue: string; value: string; reason: string }): Promise<void> => {
+    await db.transaction(async (tx) => {
+      const pending = await tx.get<{ count: number }>(`SELECT COUNT(*) AS count FROM proposals WHERE status = 'pending'`)
+      if ((pending?.count ?? 0) >= MAX_PENDING_PROPOSALS)
+        throw new ToolInputError(`There are already ${String(MAX_PENDING_PROPOSALS)} pending proposals waiting for review; approve or reject some before proposing more.`)
+      await tx.run(
+        `INSERT INTO proposals (id, kind, target, locale, old_value, new_value, reason, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?)`,
+        row.id,
+        row.kind,
+        row.target,
+        row.locale,
+        row.oldValue,
+        row.value,
+        row.reason,
+        now(),
+      )
+    })
+  }
 
   return {
     async overview() {
@@ -131,22 +156,13 @@ export function buildOperations(deps: AgentToolsDeps): SiteOperations {
       if (key === '') throw new ToolInputError('key is required.')
       if (locale === undefined) throw new ToolInputError('locale must be de or en.')
       if (value === undefined) throw new ToolInputError('value must be a string.')
-      if (value.length > 20_000) throw new ToolInputError('value is longer than 20000 characters.')
+      if (value.length > MAX_CONTENT_VALUE) throw new ToolInputError(`value is longer than ${String(MAX_CONTENT_VALUE)} characters.`)
       const catalog = await content.catalog()
       const entry = catalog.find((item) => item.key === key)
       if (entry === undefined) throw new ToolInputError(`Unknown content key "${key}". Call site.get_content to list valid keys.`)
       const oldValue = locale === 'de' ? entry.de : entry.en
       const id = randomUUID()
-      await db.run(
-        `INSERT INTO proposals (id, kind, target, locale, old_value, new_value, reason, status, created_at) VALUES (?, 'content', ?, ?, ?, ?, ?, 'pending', ?)`,
-        id,
-        key,
-        locale,
-        oldValue,
-        value,
-        reason,
-        now(),
-      )
+      await insertProposal({ id, kind: 'content', target: key, locale, oldValue, value, reason })
       return { ok: true, id, status: 'pending', note: 'A person must approve this proposal in /admin/vorschlaege before it is public.' }
     },
 
@@ -172,15 +188,7 @@ export function buildOperations(deps: AgentToolsDeps): SiteOperations {
         throw new ToolInputError('target must start with practice. or booking.')
       }
       const id = randomUUID()
-      await db.run(
-        `INSERT INTO proposals (id, kind, target, locale, old_value, new_value, reason, status, created_at) VALUES (?, 'setting', ?, '', ?, ?, ?, 'pending', ?)`,
-        id,
-        target,
-        oldValue,
-        value,
-        reason,
-        now(),
-      )
+      await insertProposal({ id, kind: 'setting', target, locale: '', oldValue, value, reason })
       return { ok: true, id, status: 'pending', note: 'A person must approve this proposal in /admin/vorschlaege before it takes effect.' }
     },
 
@@ -265,7 +273,49 @@ export function buildAgentTools(deps: AgentToolsDeps) {
   ]
 }
 
-/** The JSON body of an operation call: {} for an empty body, undefined for invalid JSON or a value that is not an object. */
+/** Constant-time comparison of two strings, whatever their lengths. */
+function safeEqual(left: string, right: string): boolean {
+  const a = createHash('sha256').update(left, 'utf8').digest()
+  const b = createHash('sha256').update(right, 'utf8').digest()
+  return timingSafeEqual(a, b)
+}
+
+export interface OperationsCaller {
+  readonly headers: Headers
+  readonly remoteAddress?: string
+  readonly env?: Readonly<Record<string, string | undefined>>
+}
+
+const isLoopbackAddress = (address: string | undefined): boolean =>
+  address === '127.0.0.1' || address === '::1' || address === '::ffff:127.0.0.1' || (address !== undefined && address.startsWith('127.'))
+const isLoopbackHost = (host: string): boolean => /^(127\.|localhost(\b|:)|\[::1\](:|$)|::1(:|$))/i.test(host.trim())
+
+/**
+ * Who may call the operations.
+ * - On a WebBoxes box: the broker's envelope (`webboxes-org`, which the public gate never lets a visitor send; only the broker and the local
+ *   provider set it) or a direct loopback call to the app's own port inside the box (the box agent's app_do, which carries no header; the public
+ *   gate reaches the app with the public Host and a non-loopback peer).
+ * - With DENTAL_OPERATIONS_TOKEN set: a matching bearer token (constant time), on a box or outside it.
+ * - Everything else is refused with 401.
+ */
+export function operationsCallerAllowed(input: OperationsCaller): boolean {
+  const env = input.env ?? process.env
+  const expectedToken = (env.DENTAL_OPERATIONS_TOKEN ?? '').trim()
+  if (expectedToken !== '') {
+    const authorization = input.headers.get('authorization') ?? ''
+    const presented = authorization.toLowerCase().startsWith('bearer ')
+      ? authorization.slice(7).trim()
+      : (input.headers.get('x-dental-operations-token') ?? '').trim()
+    if (presented !== '' && safeEqual(presented, expectedToken)) return true
+  }
+  const inBox = (env.WEBBOXES_BROKER_URL ?? '').trim() !== '' || (env.WEBBOXES_BOX_TOKEN ?? '').trim() !== ''
+  if (!inBox) return false
+  const org = (input.headers.get('webboxes-org') ?? '').trim()
+  if (org !== '') return true
+  return isLoopbackAddress(input.remoteAddress) && isLoopbackHost(input.headers.get('host') ?? '')
+}
+
+/** The JSON body of an operation call: {} for an empty body, undefined for invalid JSON, a non-object or a body over the size limit. */
 async function bodyOf(c: RouteContext): Promise<Record<string, unknown> | undefined> {
   let raw: string
   try {
@@ -273,6 +323,7 @@ async function bodyOf(c: RouteContext): Promise<Record<string, unknown> | undefi
   } catch {
     return undefined
   }
+  if (raw.length > MAX_BODY_BYTES) return undefined
   if (raw.trim() === '') return {}
   try {
     const parsed: unknown = JSON.parse(raw)
@@ -282,11 +333,17 @@ async function bodyOf(c: RouteContext): Promise<Record<string, unknown> | undefi
   }
 }
 
-/** The HTTP operations a WebBoxes box agent calls with app_do (declared in blend.yaml under spec.offers.operations). */
+/** The HTTP operations a WebBoxes box agent or the broker calls (declared in blend.yaml under spec.offers.operations). */
 function operationsApp(ops: SiteOperations): Acryl {
+  const app = new Acryl()
+  app.use(async (c, next) => {
+    if (!operationsCallerAllowed({ headers: c.req.raw.headers, remoteAddress: getConnInfo(c).remote.address }))
+      return c.json({ error: 'Operations are not available to this caller.' }, 401)
+    await next()
+  })
   const handle = async (c: RouteContext, run: (body: Record<string, unknown>) => Promise<unknown>): Promise<Response> => {
     const body = await bodyOf(c)
-    if (body === undefined) return c.json({ error: 'Send a JSON object body.' }, 400)
+    if (body === undefined) return c.json({ error: 'Send a JSON object body (at most 64000 characters).' }, 400)
     try {
       return c.json(await run(body), 200)
     } catch (error) {
@@ -295,12 +352,13 @@ function operationsApp(ops: SiteOperations): Acryl {
       return c.json({ error: 'Internal error.' }, 500)
     }
   }
-  return new Acryl()
+  app
     .post('/site.overview', (c) => handle(c, () => ops.overview()))
     .post('/site.get_content', (c) => handle(c, (body) => ops.getContent(body)))
     .post('/site.propose_content_change', (c) => handle(c, (body) => ops.proposeContentChange(body)))
     .post('/site.propose_settings_change', (c) => handle(c, (body) => ops.proposeSettingsChange(body)))
     .post('/site.list_proposals', (c) => handle(c, (body) => ops.listProposals(body)))
+  return app
 }
 
 export const name = 'agent-tools'

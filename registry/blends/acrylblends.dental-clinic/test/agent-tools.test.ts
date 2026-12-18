@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { buildAgentTools } from '../plugins/agent-tools/index.ts'
+import { buildAgentTools, MAX_PENDING_PROPOSALS, operationsCallerAllowed } from '../plugins/agent-tools/index.ts'
 import { booted, formPost, setupAdmin } from './support.ts'
 
 type App = Awaited<ReturnType<typeof booted>>
@@ -86,7 +86,19 @@ test('the agent tools read the site and propose content and settings changes tha
 test('the HTTP operations give a WebBoxes box agent the same tools, and a person approves the proposals in the admin', async () => {
   const app = await booted()
   const op = (name: string, body: Record<string, unknown> = {}) =>
-    app.root.router.request(`/operations/${name}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+    app.root.router.request(`/operations/${name}`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer test-operations-token' }, body: JSON.stringify(body) })
+
+  // Outside WebBoxes the operations are off unless DENTAL_OPERATIONS_TOKEN is set and presented.
+  const refused = await app.root.router.request('/operations/site.overview', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })
+  assert.equal(refused.status, 401)
+  process.env.DENTAL_OPERATIONS_TOKEN = 'test-operations-token'
+  try {
+    const wrong = await app.root.router.request('/operations/site.overview', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer wrong-token' }, body: '{}' })
+    assert.equal(wrong.status, 401)
+    const noHeader = await app.root.router.request('/operations/site.get_content', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"key":"home.hero.title"}' })
+    assert.equal(noHeader.status, 401)
+    const byHeader = await app.root.router.request('/operations/site.get_content', { method: 'POST', headers: { 'content-type': 'application/json', 'x-dental-operations-token': 'test-operations-token' }, body: '{"key":"home.hero.title"}' })
+    assert.equal(byHeader.status, 200)
 
   const overview = await op('site.overview')
   assert.equal(overview.status, 200)
@@ -98,7 +110,7 @@ test('the HTTP operations give a WebBoxes box agent the same tools, and a person
   const bad = await op('site.get_content', { key: 'nope' })
   assert.equal(bad.status, 400)
   assert.match(((await bad.json()) as { error: string }).error, /Unknown content key/)
-  const badJson = await app.root.router.request('/operations/site.get_content', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{' })
+  const badJson = await app.root.router.request('/operations/site.get_content', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer test-operations-token' }, body: '{' })
   assert.equal(badJson.status, 400)
 
   const question = (await (await op('site.propose_content_change', { key: 'faq.item7.question', locale: 'de', value: 'Bietet die Praxis Hausbesuche an?', reason: 'Neue FAQ-Frage' })).json()) as { ok: boolean; id: string; status: string }
@@ -121,4 +133,75 @@ test('the HTTP operations give a WebBoxes box agent the same tools, and a person
   const approveSetting = await app.root.router.request(`/admin/vorschlaege/${setting.id}/genehmigen`, formPost({}, cookie))
   assert.equal(approveSetting.status, 303)
   assert.equal((await app.root.practice.info()).phone, '+43 1 555 0188')
+  } finally {
+    delete process.env.DENTAL_OPERATIONS_TOKEN
+  }
+})
+
+test('on a WebBoxes box the operations accept only the broker envelope or the box agent loopback call, and cap pending proposals', async () => {
+  const saved = { broker: process.env.WEBBOXES_BROKER_URL, token: process.env.WEBBOXES_BOX_TOKEN, ops: process.env.DENTAL_OPERATIONS_TOKEN }
+  delete process.env.WEBBOXES_BROKER_URL
+  delete process.env.WEBBOXES_BOX_TOKEN
+  delete process.env.DENTAL_OPERATIONS_TOKEN
+  const app = await booted()
+  const call = (headers: Record<string, string>, body: Record<string, unknown> = {}) =>
+    app.root.router.request('/operations/site.propose_content_change', { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) })
+  try {
+    // Outside WebBoxes even a forged broker header is refused.
+    const forged = await call({ 'webboxes-org': 'some-org' }, { key: 'home.hero.title', locale: 'de', value: 'Forged' })
+    assert.equal(forged.status, 401)
+
+    process.env.WEBBOXES_BOX_TOKEN = 'wbx_box_00000000-0000-0000-0000-000000000000_test'
+    // On a box: no broker envelope and no loopback peer (a request through the public gate) is refused.
+    const throughGate = await call({}, { key: 'home.hero.title', locale: 'de', value: 'Through gate' })
+    assert.equal(throughGate.status, 401)
+    const emptyOrg = await call({ 'webboxes-org': '  ' }, { key: 'home.hero.title', locale: 'de', value: 'Empty org' })
+    assert.equal(emptyOrg.status, 401)
+    // The broker envelope is accepted.
+    const broker = await call({ 'webboxes-org': 'c4ad5724-2821-4164-8689-ecbf49c386c7' }, { key: 'home.hero.title', locale: 'de', value: 'Vom Broker' })
+    assert.equal(broker.status, 200)
+    // The caller checks: broker header only in a box, loopback only in a box and only with a loopback Host, token only when it matches.
+    const env = { WEBBOXES_BOX_TOKEN: 'wbx_box_test' }
+    const h = (entries: Record<string, string>) => new Headers(entries)
+    assert.equal(operationsCallerAllowed({ headers: h({ 'webboxes-org': 'org' }), env }), true)
+    assert.equal(operationsCallerAllowed({ headers: h({ 'webboxes-org': 'org' }), env: {} }), false)
+    assert.equal(operationsCallerAllowed({ headers: h({ host: '127.0.0.1:8000' }), remoteAddress: '127.0.0.1', env }), true)
+    assert.equal(operationsCallerAllowed({ headers: h({ host: 'dental-clinic-proof.webboxes.ai' }), remoteAddress: '127.0.0.1', env }), false)
+    assert.equal(operationsCallerAllowed({ headers: h({ host: '127.0.0.1:8000' }), remoteAddress: '172.18.0.1', env }), false)
+    assert.equal(operationsCallerAllowed({ headers: h({ host: '127.0.0.1:8000' }), remoteAddress: '127.0.0.1', env: {} }), false)
+    assert.equal(operationsCallerAllowed({ headers: h({ authorization: 'Bearer abc' }), env: { DENTAL_OPERATIONS_TOKEN: 'abc' } }), true)
+    assert.equal(operationsCallerAllowed({ headers: h({ authorization: 'Bearer abd' }), env: { DENTAL_OPERATIONS_TOKEN: 'abc' } }), false)
+
+    // Pending proposals are capped; a rejected or approved one frees a place.
+    await app.root.db.run(`DELETE FROM proposals`)
+    const brokerHeaders = { 'webboxes-org': 'org-1' }
+    const body = { key: 'home.hero.title', locale: 'de', value: 'Kurz', reason: 'viele' }
+    for (let index = 0; index < MAX_PENDING_PROPOSALS; index += 1) {
+      const res = await call(brokerHeaders, body)
+      assert.equal(res.status, 200, `proposal ${String(index + 1)} is accepted`)
+    }
+    const over = await call(brokerHeaders, body)
+    assert.equal(over.status, 400)
+    assert.match(((await over.json()) as { error: string }).error, /already 50 pending proposals/)
+    const pending = await app.root.db.get<{ count: number }>(`SELECT COUNT(*) AS count FROM proposals WHERE status = 'pending'`)
+    assert.equal(pending?.count, MAX_PENDING_PROPOSALS)
+    await app.root.db.run(`UPDATE proposals SET status = 'rejected' WHERE id = (SELECT id FROM proposals LIMIT 1)`)
+    assert.equal((await call(brokerHeaders, body)).status, 200)
+
+    // Size limits: a content value over 20000 characters, a setting value over 300, and an oversized body are refused.
+    const tooLong = await call(brokerHeaders, { key: 'home.hero.subtitle', locale: 'de', value: 'x'.repeat(20_001) })
+    assert.equal(tooLong.status, 400)
+    assert.match(((await tooLong.json()) as { error: string }).error, /longer than 20000/)
+    const settingLong = await app.root.router.request('/operations/site.propose_settings_change', { method: 'POST', headers: { 'content-type': 'application/json', ...brokerHeaders }, body: JSON.stringify({ target: 'practice.phone', value: 'x'.repeat(301) }) })
+    assert.equal(settingLong.status, 400)
+    const huge = await app.root.router.request('/operations/site.propose_content_change', { method: 'POST', headers: { 'content-type': 'application/json', ...brokerHeaders }, body: JSON.stringify({ key: 'home.hero.title', locale: 'de', value: 'x'.repeat(65_000) }) })
+    assert.equal(huge.status, 400)
+  } finally {
+    if (saved.broker === undefined) delete process.env.WEBBOXES_BROKER_URL
+    else process.env.WEBBOXES_BROKER_URL = saved.broker
+    if (saved.token === undefined) delete process.env.WEBBOXES_BOX_TOKEN
+    else process.env.WEBBOXES_BOX_TOKEN = saved.token
+    if (saved.ops === undefined) delete process.env.DENTAL_OPERATIONS_TOKEN
+    else process.env.DENTAL_OPERATIONS_TOKEN = saved.ops
+  }
 })
