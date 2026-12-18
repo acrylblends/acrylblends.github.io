@@ -78,5 +78,6 @@ export const registryPlacement: Record<string, Placement> = {
   "acrylblends.flight-logbook": { category: "Aerospace / Aviation", subcategory: "Navigation" },
   "acrylblends.places-map": { category: "Geographic", subcategory: "GIS" },
   "acrylblends.flashcards": { category: "Education", subcategory: "Assessment tools" },
+  "acrylblends.dental-clinic": { category: "Healthcare", subcategory: "Dental Clinic" },
   "acrylblends.clinic-booking": { category: "Healthcare", subcategory: "Clinical" },
 };

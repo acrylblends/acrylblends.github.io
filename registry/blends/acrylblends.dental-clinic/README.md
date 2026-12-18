@@ -1,0 +1,97 @@
+# Dental Clinic
+
+A dental practice as one ACRYL Blend: a public website in German (at `/`) and English (at `/en`), online booking for patients, and a practice admin behind sign-in for the team.
+
+The demo content is the fictional "Zahnarztpraxis Dr. Muster, Wien": every person, address, phone number, price and appointment is invented. No real patient data is used anywhere. The Blend is the template a real practice is built from: facts, texts, treatments and media are changed for the practice without editing code.
+
+Built on the ACRYL framework (create-blends 1.7.55; the Blend carries the library plugins of @acryldev/blends 1.7.55), one Cordis plugin per feature, SQLite through the `db` port.
+
+## What is in this first slice
+
+- **Public website** (`website`, `legal`): home with the editable hero video, the practice promise, treatments, team, opening hours and emergency box, FAQ and contact; treatments list and detail pages (checks-ups, hygiene, fillings, root canal, implants, aesthetics, children, anxious patients, emergencies); team, practice and equipment, new patients, insurance (Kassen, Wahlarzt, private), contact with map and directions, FAQ; Imprint (ECG and MedienG fields), privacy policy (DSGVO including booking data) and cookie settings. German is the default, English the second language. Light and dark theme, WCAG AA styling, sitemap, robots, `Dentist` and `FAQPage` structured data. The emergency treatment shows the phone number instead of the booking form.
+- **Online booking** (`book-online` + `booking`): `/termin` in German, `/en/booking` in English. Treatment (with its own duration), practitioner or "any", a free slot computed from opening hours, practitioner schedules, breaks, blocked times, closures and existing bookings, then name, phone, email, new or returning patient, an optional note and a GDPR consent checkbox. No medical history is asked. A confirmation page and an email with a calendar file (`.ics` for Europe/Vienna) and a manage link follow; the manage page cancels or reschedules the appointment. Online requests hold their slot until the team accepts, for 48 hours by default; an unanswered request is released automatically with an email to the patient. Confirmed appointments get a reminder the day before. Two simultaneous requests for one slot cannot both succeed.
+- **Practice admin** (`admin`, `admin-bookings`, `admin-schedule`): first-run setup at `/admin/einrichten` creates the first team account only while no account exists; sign-in at `/admin/anmeldung`; dashboard with today's appointments, open requests and the hero video's YouTube link; bookings day view (practitioner columns with time-positioned appointments, breaks and blocks), week view and list with filters; booking detail with accept, cancel (with a reason), move (date, time, practitioner, treatment), complete and no-show; a new booking entered by the practice; opening hours per weekday, closures and holidays, blocked times, and each practitioner's working hours with breaks. Changes apply to online booking at once.
+- **Mail** (`mail`): patient emails in German and English with the calendar file. Providers, in order: the WebBoxes mail connector when the box has a broker credential (`WEBBOXES_BROKER_URL` and `WEBBOXES_BOX_TOKEN`, with Gmail connected for the organization and allowed for the box including "may send"), SMTP from the environment (`EMAIL_HOST`/`EMAIL_PORT`/`EMAIL_USER`/`EMAIL_PASSWORD`/`EMAIL_SENDER`, or `SMTP_*`), otherwise the local outbox. In the outbox nothing leaves the server; every mail is stored in `mail_outbox` and the admin dashboard says so. Incoming mail (a box's own address through `box_mail_set`, which goes to its agent) is not part of this slice.
+- **Reminders** (`reminders`): a timer runs the time-driven work (`ctx.booking.tick`) on start and every minute: release expired holds, send the day-before reminder once per confirmed booking.
+
+Coming in the next slice: the content editor in the admin (every public text in German and English, the hero video source including an upload, media), the treatments editor, practice settings and team accounts, the agent tools that propose content and settings changes for a person to approve, and the WebBoxes.ai box proof.
+
+## Plugins
+
+Every feature is a folder `plugins/<name>/` with a row in `blend.yaml`:
+
+| Plugin | Owns |
+| --- | --- |
+| `practice` | Service: settings, opening hours, closures, practitioners, schedules, breaks, blocks, treatments; validation; Vienna time helpers |
+| `content` | Service: every public text in German and English (`catalog.ts`), seeded from the catalog, editable later in the admin |
+| `booking` | Service: the pure free-slot engine (`domain.ts`), booking lifecycle, hold expiry, day-before reminders, conflict-safe transaction, calendar file |
+| `mail` | Service: patient email templates, `.ics`, outbox, WebBoxes connector and SMTP providers |
+| `reminders` | The timer that calls `booking.tick` |
+| `auth` | Team accounts (scrypt hashes) and cookie sessions |
+| `legal` | Cookie consent state (essential only by default; external media off until agreed) |
+| `website` | Every public page, the layout, hero video, SEO, sitemap, robots and the consent endpoint |
+| `book-online` | The patient booking flow, confirmation, cancel and reschedule pages, calendar download |
+| `admin` | Admin shell (layout, navigation, session guard, csrf), sign-in and first-run setup, dashboard with the hero video link |
+| `admin-bookings` | Day, week and list views, booking detail and actions, new booking |
+| `admin-schedule` | Opening hours, closures, blocks, practitioner schedules and breaks |
+
+The library plugins (`db`, `db-sqlite`, `router`, `node-server`, `door`, `extensions`, `manifest`, `node-server`, `page`, `plugin-share`, `sandbox`, `save`, `web-server`) come from the create-blends template.
+
+## Run it
+
+Node.js 22.19 or newer (no build step).
+
+```sh
+npm install
+npm start        # prints its address, normally http://127.0.0.1:3100
+npm test         # all tests, no port or credentials needed
+npm run test:tz  # the same tests under TZ=UTC, America/Los_Angeles and Asia/Tokyo
+npm run check    # type-check and dependency check
+npm run dev      # inside the ACRYL frame (npm run desktop for an Electron window)
+```
+
+Open the printed address. The first visit to `/admin/anmeldung` sends you to `/admin/einrichten` to create the first admin account. Data lives in the app home (`.acrylblends/` in the app folder) and the SQLite file `data/dental-clinic.sqlite`. Settings:
+
+| Variable | Meaning |
+| --- | --- |
+| `ACRYLBLENDS_PORT` | Port to listen on (default: a stable port for the folder) |
+| `ACRYLBLENDS_HOME` | Pin the app home (isolated runs, tests) |
+| `DENTAL_DB` | The SQLite file (default `data/dental-clinic.sqlite`) |
+| `PUBLIC_ORIGIN` | Public address such as `https://praxis.example` for canonical links, sitemap and links in emails |
+| `TRUST_PROXY=1` | Behind an HTTPS reverse proxy: secure cookies and forwarded origin |
+| `REMINDER_INTERVAL_MS` | Interval of the reminder and hold-expiry pass (default 60000) |
+| `WEBBOXES_BROKER_URL`, `WEBBOXES_BOX_TOKEN` | Set by a WebBoxes box; selects the WebBoxes mail connector |
+| `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_SECURE`, `EMAIL_USER`, `EMAIL_PASSWORD`, `EMAIL_SENDER` (or `SMTP_*`) | SMTP fallback when no box credential is present |
+
+The demo database seeds itself on first start: the demo practice, three practitioners, nine treatments, opening hours, schedules with lunch breaks, Austrian holidays and closures, a demo block, the content catalog and a set of fictional demo bookings on the next open days. To start over, stop the app and delete the SQLite file.
+
+## The hero video
+
+The home page hero plays a background video from a YouTube link. The link is a setting (`site.hero`); the demo starts with the owner-supplied royalty-free video <https://youtu.be/jCv3VOH2HHE> ("Dental Clinic Dubai | Promo Video | Cinegenic"). In the admin dashboard the field "YouTube-Link" replaces it and the hero uses the new video at once; saving an empty link removes the video and shows the designed gradient artwork.
+
+For privacy the video is embedded from `youtube-nocookie.com`, muted and looped, and only loads after the visitor agrees to external media in the cookie banner or on the cookie page. Before that, and when the system asks for reduced motion, the visitor sees the designed hero artwork and a "Video laden" button. The same gate applies to the OpenStreetMap map on the contact page. An uploaded video file as an alternative source is planned for the content editor slice.
+
+## Legal and content notes
+
+- The imprint carries the ECG section 5 and MedienG section 25 fields (owner, address, contact, professional title, chamber, professional law, supervisory authority, UID when set, purpose) from the practice settings. The privacy policy covers the DSGVO duties including the booking data; the cookie banner defaults to essential storage only.
+- Seed copy is factual: no superlatives and no promises of treatment results. Keep it that way when adapting it for a practice; Austrian dental advertising rules are strict about both.
+- Demo prices, opening hours, holidays and the practice address are invented and marked as demo in the footer and on the legal pages. No text, photo or design was copied from any real practice website.
+- Replace the demo facts with the practice's own before making the site public.
+
+## Tests and screenshots
+
+`npm test` boots the whole app in process on a fresh SQLite file and covers: the availability engine (durations, window edges, breaks, practice-wide breaks, blocks, closures, weekends, lead time, hold rules, "any" and qualifications, DST spring-forward and fall-back in Europe/Vienna, independent of the process time zone), booking lifecycle and emails, simultaneous requests for one slot (service and HTTP), hold expiry, the day-before reminder, validation, the manage token and calendar file, team accounts, every public page in both languages, cookie consent and consent-gated media, sitemap and robots, the admin first-run setup and sign-in, all booking actions, staff booking, schedule/closure/block edits and the hero video link. `test/server.test.ts` starts the real server on a port and stops it with SIGTERM and SIGINT.
+
+Screenshots are taken from a running app with headless Chrome over the DevTools protocol (`scripts/screenshots.mjs`): `docs/screenshot.png` is the card image and `docs/screenshots.json` lists the gallery (home in light and dark, the video after consent, every public page, the booking steps and manage pages, the admin views, phone 390 px and desktop 1440 px).
+
+## Credits
+
+See [docs/CREDITS.md](docs/CREDITS.md). All artwork in the site (tooth mark, hero poster, icons) is generated SVG in this repository; the hero video is an embedded YouTube link, never downloaded.
+
+## How the boundaries were decided
+
+The five engineering books listed in the repository instructions decided the boundaries: Clean Architecture (domain rules in `plugins/practice`, `plugins/content` and `plugins/booking/domain.ts`; HTTP, HTML, SQL and mail at the edges through services and ports; dependencies point inward), DDD (one vocabulary across code and admin; Termin/booking, Leistung/treatment, Ordinationszeit/opening hours), APOSD (one deep availability module `computeSlots` hiding all slot rules behind a small input), Clean Code (small pure functions, one validation place per rule), Pragmatic Programmer (no duplication, a tracer-bullet slice per feature, tests first for the slot rules).
+
+## License
+
+MIT, as in `blend.yaml`.

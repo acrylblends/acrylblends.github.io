@@ -74,8 +74,23 @@ const CONTENT_CREATION: SubcategoryDetail = {
   ],
 };
 
+const DENTAL_CLINIC: SubcategoryDetail = {
+  name: "Dental Clinic",
+  slug: "dental-clinic",
+  summary: "A dental practice as one Blend: a modern website in German and English, online booking with free slots from the practice's schedules, breaks and closures, and a practice admin for requests, hours and holidays.",
+  paragraphs: [
+    "A dental practice website has to do three things at once: show treatments, team, hours and the practice clearly; let patients request a real free time without any chance of double-booking; and let the team keep hours, closures and appointments current without calling anyone. The Dental Clinic Blend does all three in one app.",
+    "ACRYL Dental Clinic is that Blend: a public website in German and English with treatments, team, practice, new patients, insurance, FAQ, contact and an editable YouTube hero video; online booking where a request holds its slot for 48 hours, confirmed with an email and calendar file and a cancel or reschedule link, with a day-before reminder; and a practice admin for bookings, day and week schedules, opening hours, closures, staff schedules, blocked times and a first-run team account. Demo content is the fictional practice Dr. Muster in Vienna; a real practice's facts and texts are changed without editing code.",
+  ],
+  gallery: [
+    { src: "/img/blends/healthcare/dental-clinic-home.jpg", caption: "Home: the editable hero video, the practice promise, treatments and team." },
+    { src: "/img/blends/healthcare/dental-clinic-booking.jpg", caption: "Online booking: treatment, practitioner or any, and the free slots worked out from hours, breaks and blocks." },
+    { src: "/img/blends/healthcare/dental-clinic-admin.jpg", caption: "Practice admin: the day schedule per practitioner with breaks and blocks, open requests, opening hours and closures." },
+  ],
+};
+
 /** The subcategories that have a page of their own, by the name the taxonomy lists them under. */
-const DETAILS: readonly SubcategoryDetail[] = [ADE, SDE, AGENTIC_APPS, CONTENT_CREATION];
+const DETAILS: readonly SubcategoryDetail[] = [ADE, SDE, AGENTIC_APPS, CONTENT_CREATION, DENTAL_CLINIC];
 
 const categoriesRaw: { name: string; subs: string[] }[] = [
   { name: "System", subs: ["Operating systems", "Agentic operating systems", "Kernels", "Device drivers", "Firmware", "Boot software", "System utilities"] },
@@ -100,7 +115,7 @@ const categoriesRaw: { name: string; subs: string[] }[] = [
   { name: "Aerospace / Aviation", subs: ["Flight control", "Avionics", "Navigation", "Air traffic control", "Mission control"] },
   { name: "Geographic", subs: ["GIS", "Navigation", "Remote sensing"] },
   { name: "Education", subs: ["Learning management systems", "Course platforms", "Virtual classrooms", "Assessment tools"] },
-  { name: "Healthcare", subs: ["Clinical", "Patient software", "Medical devices"] },
+  { name: "Healthcare", subs: [DENTAL_CLINIC.name, "Clinical", "Patient software", "Medical devices"] },
   { name: "Finance & Fintech", subs: ["Banking", "Trading", "Fintech", "Crypto"] },
   { name: "Legal", subs: ["Legal research", "Case management", "Contract lifecycle management", "Compliance"] },
   { name: "Government / Public Sector", subs: ["Tax administration", "Identity systems", "E-government portals", "Public records"] },

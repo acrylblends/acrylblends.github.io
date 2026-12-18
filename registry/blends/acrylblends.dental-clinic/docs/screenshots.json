@@ -1,0 +1,156 @@
+{
+  "screens": [
+    {
+      "file": "home-first-visit-1440.png",
+      "caption": "Home on a first visit: the hero, the practice promise and the cookie banner (essential storage only; external media is off until agreed)"
+    },
+    {
+      "file": "home-light-1440.png",
+      "caption": "Home in light mode on a desktop screen: hero with the editable video space, the promise, treatments and team"
+    },
+    {
+      "file": "home-dark-1440.png",
+      "caption": "Home in dark mode (follows the system, or the toggle on the page)"
+    },
+    {
+      "file": "home-video-1440.png",
+      "caption": "Home after agreeing to external media: the YouTube link set in the admin plays as a muted, looping background video in the hero"
+    },
+    {
+      "file": "treatments-light-1440.png",
+      "caption": "Treatments: every service with its duration and cost note, the emergency card showing the phone number instead of a booking button"
+    },
+    {
+      "file": "treatment-detail-light-1440.png",
+      "caption": "A treatment page: description, duration, cost and the booking button that preselects the treatment"
+    },
+    {
+      "file": "team-light-1440.png",
+      "caption": "The team: Dr. Muster, Dr. Berger and Andrea Huber, BSc with their focus areas"
+    },
+    {
+      "file": "practice-light-1440.png",
+      "caption": "The practice: rooms, equipment and accessibility"
+    },
+    {
+      "file": "new-patients-light-1440.png",
+      "caption": "New patients: the first visit in three steps and what to bring"
+    },
+    {
+      "file": "insurance-light-1440.png",
+      "caption": "Insurance: all public insurers, Wahlarzt and private insurance"
+    },
+    {
+      "file": "faq-light-1440.png",
+      "caption": "Frequently asked questions, also published as FAQ structured data"
+    },
+    {
+      "file": "contact-light-1440.png",
+      "caption": "Contact and directions: address, opening hours, click-to-call, transit and the map (loads OpenStreetMap only after consent)"
+    },
+    {
+      "file": "imprint-light-1440.png",
+      "caption": "Imprint with the ECG and MedienG fields, filled from the practice settings"
+    },
+    {
+      "file": "privacy-light-1440.png",
+      "caption": "Privacy policy (DSGVO), including the booking data"
+    },
+    {
+      "file": "cookie-settings-light-1440.png",
+      "caption": "Cookie settings: essential storage always on, external media off by default"
+    },
+    {
+      "file": "home-en-light-1440.png",
+      "caption": "The English home page under /en (German is the root, English the second language)"
+    },
+    {
+      "file": "contact-map-dark-1440.png",
+      "caption": "Contact in dark mode after external media consent: the OpenStreetMap map and the link to plan a route"
+    },
+    {
+      "file": "booking-step1-light-1440.png",
+      "caption": "Booking, step 1: choose a treatment (each with its own duration); the emergency notice sits below the choices"
+    },
+    {
+      "file": "booking-step2-light-1440.png",
+      "caption": "Booking, step 2: practitioner or \"any\", the date, and the free slots worked out from schedules, breaks and blocks"
+    },
+    {
+      "file": "booking-step3-light-1440.png",
+      "caption": "Booking, step 3: name, phone, email, new or returning patient, an optional note and the GDPR consent checkbox, with no health data asked"
+    },
+    {
+      "file": "booking-confirmation-light-1440.png",
+      "caption": "The confirmation page: reference, details, the manage link and the calendar file download"
+    },
+    {
+      "file": "booking-manage-light-1440.png",
+      "caption": "The manage page from the email: cancel or move the appointment to another free time"
+    },
+    {
+      "file": "booking-reschedule-light-1440.png",
+      "caption": "Moving an appointment: available times for the chosen day"
+    },
+    {
+      "file": "home-light-390.png",
+      "caption": "Home on a phone (390 px): mobile first, the menu collapses behind the menu button"
+    },
+    {
+      "file": "booking-step2-light-390.png",
+      "caption": "Booking, step 2 on a phone"
+    },
+    {
+      "file": "booking-step3-light-390.png",
+      "caption": "Booking, step 3 on a phone"
+    },
+    {
+      "file": "admin-login-light-1440.png",
+      "caption": "Practice admin sign-in; the first visit creates the first admin account at /admin/einrichten"
+    },
+    {
+      "file": "admin-dashboard-light-1440.png",
+      "caption": "Practice admin dashboard: today, open requests, confirmed appointments in the next seven days and the mail status"
+    },
+    {
+      "file": "admin-bookings-day-light-1440.png",
+      "caption": "Admin bookings, day view: practitioner columns with the time-positioned appointments, breaks and blocks"
+    },
+    {
+      "file": "admin-bookings-week-light-1440.png",
+      "caption": "Admin bookings, week view with every day of the week"
+    },
+    {
+      "file": "admin-bookings-list-light-1440.png",
+      "caption": "Admin bookings, list view with status, practitioner and search filters"
+    },
+    {
+      "file": "admin-booking-detail-light-1440.png",
+      "caption": "An open request: details, history, and the actions accept, move, cancel, complete and no-show"
+    },
+    {
+      "file": "admin-new-booking-light-1440.png",
+      "caption": "A new booking entered by the practice: confirmed at once and emailed to the patient"
+    },
+    {
+      "file": "admin-hours-light-1440.png",
+      "caption": "Opening hours, closures and holidays, blocked times, and links to each practitioner's working hours"
+    },
+    {
+      "file": "admin-staff-schedule-light-1440.png",
+      "caption": "One practitioner's working hours and breaks (Europe/Vienna wall clock)"
+    },
+    {
+      "file": "admin-dashboard-light-390.png",
+      "caption": "Admin dashboard on a phone"
+    },
+    {
+      "file": "admin-bookings-day-light-390.png",
+      "caption": "Admin bookings day view on a phone (the columns scroll sideways)"
+    },
+    {
+      "file": "admin-bookings-day-dark-1440.png",
+      "caption": "Admin bookings day view in dark mode"
+    }
+  ]
+}
