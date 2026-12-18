@@ -19,6 +19,7 @@
  * no engine and no model. The chord bed and the bass stay underneath it in the same project format.
  */
 import { chordsOf, scaleById, scaleNumbers, type DiatonicChord } from '../harmony/engine.ts'
+import { HOOK_LAB_CONTOURS, HOOK_LAB_RHYTHMS, HOOK_TAKES, hookMidis, makeLyricHook, syllablesOf } from './hooks.ts'
 
 export interface SketchInput {
   /** What the sketch is for, in words: “dark 8-bar intro”, “bright chorus at 128”. */
@@ -39,6 +40,12 @@ export interface SketchInput {
   readonly motif?: HookMotif
   /** The one-bar rhythm cell every bar locks to. Default `syncopated`. */
   readonly rhythm?: HookRhythm
+  /** A lyric line for the Hook lab: its syllables become the hook's rhythm, one note each, following the contour. */
+  readonly lyric?: string
+  /** The hook lab's seed (default 1); the same seed, lyric and take write the same notes. */
+  readonly seed?: number
+  /** Which hook lab take (1–4) to use: each is a contour, a rhythm skeleton and a seed. */
+  readonly take?: number
 }
 
 /** The shape of the hook across a 4-bar phrase. */
@@ -48,14 +55,25 @@ export type HookContour = (typeof HOOK_CONTOURS)[number]
 export const HOOK_MOTIFS = ['aaaa', 'aaab', 'abab', 'aabb', 'abcd'] as const
 export type HookMotif = (typeof HOOK_MOTIFS)[number]
 /** The one-bar rhythm cell a hook locks to. */
-export const HOOK_RHYTHMS = ['straight', 'syncopated', 'dotted'] as const
+export const HOOK_RHYTHMS = ['straight', 'syncopated', 'dotted', 'quarters', 'long-short'] as const
 export type HookRhythm = (typeof HOOK_RHYTHMS)[number]
 /** Each cell's note onsets in beats of a 4/4 bar; every bar of the hook uses the same cell. */
 export const HOOK_RHYTHM_CELLS: Record<HookRhythm, readonly number[]> = {
   straight: [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5],
   syncopated: [0, 0.5, 1.5, 2, 2.5, 3.5],
   dotted: [0, 0.75, 1.5, 2, 2.75, 3.5],
+  quarters: [0, 1, 2, 3],
+  'long-short': [0, 1.5, 2, 3, 3.5],
 }
+/** The Hook lab's own contours (from the Composer): a lyric's notes follow these, not the motif's register path. */
+const LYRIC_CONTOUR: Record<HookContour, { id: string; shape: (at: number) => number }> = {
+  rising: HOOK_LAB_CONTOURS.find((c) => c.id === 'rise')!,
+  falling: HOOK_LAB_CONTOURS.find((c) => c.id === 'fall')!,
+  arch: HOOK_LAB_CONTOURS.find((c) => c.id === 'arch')!,
+  wave: HOOK_LAB_CONTOURS.find((c) => c.id === 'wave')!,
+  flat: { id: 'flat', shape: () => 0.4 },
+}
+const LYRIC_TAKE_CONTOUR: Record<string, HookContour> = { arch: 'arch', rise: 'rising', fall: 'falling', wave: 'wave' }
 /** How a contour maps a 4-bar phrase's position (0..1 across the phrase's bars) to a 0..1 register. */
 const CONTOUR_SHAPES: Record<HookContour, (t: number) => number> = {
   rising: (t) => t,
@@ -110,6 +128,15 @@ export interface Sketch {
   readonly rhythm?: HookRhythm
   /** The motif letter of every bar, e.g. `A A A B A A A B` (only with `hook: true`). */
   readonly motifPlan?: readonly string[]
+  /** The lyric line the Hook lab wrote the rhythm from (only with `lyric`). */
+  readonly lyric?: string
+  /** The syllable count of the lyric (only with `lyric`). */
+  readonly syllables?: number
+  /** The Hook lab take used (1–4) and how many there are (only with `lyric` and `take`). */
+  readonly take?: number
+  readonly takes?: number
+  /** The seed the Hook lab used (only with `lyric`). */
+  readonly seed?: number
   /** The timeline project, ready for `POST /api/projects`. */
   readonly project: Record<string, unknown>
 }
@@ -222,9 +249,18 @@ export function sketch(input: SketchInput = {}): Sketch {
   const chordNames = perBar.map((degree) => engineChords[(degree - 1) % 7]?.symbol ?? '?')
 
   const hookMode = input.hook === true
-  const contour: HookContour = HOOK_CONTOURS.includes(input.contour as HookContour) ? (input.contour as HookContour) : 'arch'
+  const lyric = hookMode && typeof input.lyric === 'string' && input.lyric.trim() !== '' ? input.lyric.trim() : ''
+  const lyricMode = lyric !== ''
+  const takeChoice = Math.max(0, Math.min(HOOK_TAKES.length, Math.round(Number(input.take ?? 0) || 0)))
+  const takeInfo = lyricMode && takeChoice > 0 ? HOOK_TAKES[takeChoice - 1] : undefined
+  let contour: HookContour = HOOK_CONTOURS.includes(input.contour as HookContour) ? (input.contour as HookContour) : 'arch'
   const motif: HookMotif = HOOK_MOTIFS.includes(input.motif as HookMotif) ? (input.motif as HookMotif) : 'aaab'
-  const rhythm: HookRhythm = HOOK_RHYTHMS.includes(input.rhythm as HookRhythm) ? (input.rhythm as HookRhythm) : 'syncopated'
+  let rhythm: HookRhythm = HOOK_RHYTHMS.includes(input.rhythm as HookRhythm) ? (input.rhythm as HookRhythm) : lyric ? 'straight' : 'syncopated'
+  if (takeInfo) {
+    contour = LYRIC_TAKE_CONTOUR[takeInfo.contour] ?? contour
+    rhythm = HOOK_RHYTHMS.includes(takeInfo.rhythm as HookRhythm) ? (takeInfo.rhythm as HookRhythm) : rhythm
+  }
+  const seed = takeInfo ? takeInfo.seed : Math.round(Number.isFinite(input.seed) ? Number(input.seed) : 1)
   const motifLetters = Array.from({ length: bars }, (_, bar) => motif[bar % 4]!.toUpperCase())
   const beatSec = 60 / bpm
 
@@ -245,6 +281,7 @@ export function sketch(input: SketchInput = {}): Sketch {
     bass.push({ note: bassNote, startSec: start + barSec * 0.75, durationSec: barSec * 0.2, velocity: 64, channel: 1 })
 
     if (hookMode) {
+      if (lyricMode) return // a lyric hook is one phrase, built after the bar loop
       // The hook: one bar's chord tones as a ladder, a register that follows the contour across the 4-bar phrase,
       // and the motif letter's shape for the bar. Every bar uses the same rhythm cell; the motif repeats or varies
       // by the letter, so A A A B is three statements of one shape and a changed fourth.
@@ -287,6 +324,37 @@ export function sketch(input: SketchInput = {}): Sketch {
       })
     })
   })
+
+  if (lyricMode) {
+    // The Hook lab: one note per syllable, on the skeleton, following the contour across the phrase, leaning on
+    // each bar's chord tones at the strong beats; deterministic from the seed.
+    const scaleNumbersArr = scaleNumbers(root, scaleId)
+    const offsets = scaleNumbersArr.map((n) => (((n - root) % 12) + 12) % 12)
+    const labRhythm = HOOK_LAB_RHYTHMS.find((r) => r.id === rhythm) ?? HOOK_LAB_RHYTHMS[0]!
+    const lab = makeLyricHook({
+      seed,
+      count: syllablesOf(lyric),
+      bars,
+      scaleSize: 7,
+      rhythm: labRhythm,
+      contour: LYRIC_CONTOUR[contour],
+      chordTonesForBar: (bar) => {
+        const d = perBar[bar] ?? 1
+        return [0, 1, 2, 3].map((i) => (d - 1 + i * 2) % 7)
+      },
+    })
+    const midis = hookMidis(lab.notes, offsets, root, 5)
+    lab.notes.forEach((note, index) => {
+      const strong = Math.abs(note.start % 1) < 0.01
+      melody.push({
+        note: midis[index]!,
+        startSec: note.start * beatSec,
+        durationSec: Math.max(0.08, note.duration * beatSec * 0.92),
+        velocity: strong ? 76 : 66,
+        channel: 1,
+      })
+    })
+  }
 
   const lanes: SketchLane[] = [
     { id: 'chords', name: 'Chords', colorId: 'purple', instrument: 'triangle', notes: chords },
@@ -339,7 +407,8 @@ export function sketch(input: SketchInput = {}): Sketch {
     lanes,
     seconds,
     hook: hookMode,
-    ...(hookMode ? { contour, motif, rhythm, motifPlan: motifLetters } : {}),
+    ...(hookMode ? { contour, motif, rhythm, ...(lyricMode ? {} : { motifPlan: motifLetters }) } : {}),
+    ...(lyricMode ? { lyric, syllables: syllablesOf(lyric), takes: HOOK_TAKES.length, ...(takeInfo ? { take: takeInfo.take } : {}), seed } : {}),
     project,
   }
 }

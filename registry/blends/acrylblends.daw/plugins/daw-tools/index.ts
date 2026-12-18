@@ -311,7 +311,10 @@ export function dawTools(ctx: Context): Array<ReturnType<typeof defineTool>> {
         hook: { type: 'boolean', description: 'Write a monophonic hook (rhythm-locked motifs, repeated and varied) in place of the generic melody. The chord pad and the bass stay underneath.' },
         contour: { type: 'string', enum: ['rising', 'falling', 'arch', 'wave', 'flat'], description: 'The hook\'s shape across each 4-bar phrase (default arch).' },
         motif: { type: 'string', enum: ['aaaa', 'aaab', 'abab', 'aabb', 'abcd'], description: 'How the one-bar motifs repeat or vary across each 4-bar phrase, e.g. aaab is three statements and a changed fourth (default aaab).' },
-        rhythm: { type: 'string', enum: ['straight', 'syncopated', 'dotted'], description: 'The one-bar rhythm cell every bar of the hook locks to (default syncopated).' },
+        rhythm: { type: 'string', enum: ['straight', 'syncopated', 'dotted', 'quarters', 'long-short'], description: 'The one-bar rhythm cell every bar of the hook locks to (default syncopated; straight when a lyric is given).' },
+        lyric: { type: 'string', description: 'A lyric line for the Hook lab: its syllables become the rhythm — one note per syllable, on the skeleton, following the contour and leaning on chord tones at the strong beats.' },
+        seed: { type: 'integer', description: 'The Hook lab seed (default 1): the same seed, lyric and take write the same notes.' },
+        take: { type: 'integer', description: 'Which of the four Hook lab takes to use (1-4): each is a contour, a rhythm skeleton and a seed.' },
       },
       output,
       execute: (args, exec) => {
@@ -338,6 +341,9 @@ export function dawTools(ctx: Context): Array<ReturnType<typeof defineTool>> {
             hook: built.hook,
             ...(built.hook
               ? { contour: built.contour, motif: built.motif, rhythm: built.rhythm, motifPlan: (built.motifPlan ?? []).join('') }
+              : {}),
+            ...(built.lyric !== undefined
+              ? { lyric: built.lyric, syllables: built.syllables, takes: built.takes, ...(built.take !== undefined ? { take: built.take } : {}), seed: built.seed }
               : {}),
             note: 'It is a saved project: daw_open_editor opens it, or ask the door to navigate to the path.',
           }
