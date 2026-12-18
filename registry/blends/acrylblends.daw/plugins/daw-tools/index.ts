@@ -674,6 +674,45 @@ export function dawTools(ctx: Context): Array<ReturnType<typeof defineTool>> {
         }, exec.signal),
     }),
     defineTool({
+      name: 'daw_transpose',
+      description:
+        'Transpose the MIDI notes of a project — or of one lane, by id or name — by whole semitones (negative down, positive up), clamped to 0-127. Audio clips are not shifted. Returns the lane names and how many notes changed.',
+      parameters: {
+        project: { type: 'integer', required: true, description: 'The project id.' },
+        semitones: { type: 'integer', required: true, description: 'Semitones to add: negative down, positive up, e.g. -2 or 3.' },
+        lane: { type: 'string', description: 'Optional lane id or name; all lanes with MIDI notes when absent.' },
+      },
+      output,
+      execute: (args, exec) =>
+        withEngine(async (url) => {
+          const current = await dawJson<{ id: number; name: string; data?: Record<string, unknown> }>(url, `/api/projects/${String(args.project)}`, { signal: exec.signal })
+          const data = { ...(current.data ?? {}) }
+          const lanes = Array.isArray(data.lanes) ? (data.lanes as Array<Record<string, unknown>>) : []
+          const shift = Math.round(Number(args.semitones) || 0)
+          if (shift === 0) throw new Error('semitones must be a non-zero integer')
+          const wanted = args.lane === undefined ? undefined : String(args.lane).trim().toLowerCase()
+          const target = wanted === undefined
+            ? lanes
+            : lanes.filter((lane) => String(lane.id) === String(args.lane) || String(lane.name ?? '').trim().toLowerCase() === wanted)
+          if (wanted !== undefined && target.length === 0) throw new Error(`no lane named ${String(args.lane)}; daw_project lists the lanes`)
+          let notes = 0
+          for (const lane of target) {
+            const clips = Array.isArray(lane.clips) ? (lane.clips as Array<Record<string, unknown>>) : []
+            for (const clip of clips) {
+              if (clip.type !== 'midi' || !Array.isArray(clip.notes)) continue
+              clip.notes = (clip.notes as Array<Record<string, unknown>>).map((note) => ({
+                ...note,
+                note: Math.max(0, Math.min(127, Math.round(Number(note.note) || 0) + shift)),
+              }))
+              notes += (clip.notes as unknown[]).length
+            }
+          }
+          if (notes === 0) throw new Error('the project has no MIDI notes to transpose')
+          const saved = await dawJson(url, `/api/projects/${String(args.project)}`, { method: 'PUT', body: { data }, signal: exec.signal })
+          return { id: (saved as { id: number }).id, semitones: shift, notes, lanes: target.map((lane) => String(lane.name ?? '')) }
+        }, exec.signal),
+    }),
+    defineTool({
       name: 'daw_harmony',
       description:
         'The harmony of a project: the key its notes are in (tonic, mode, fit score) and, bar by bar, the pitch classes, the chord symbol and its Roman numeral in that key. Numbers are the studio\'s number system inside the answer (1 = C … 12 = B); symbols are for people.',

@@ -700,6 +700,12 @@ function applyScore(): void {
   }
 }
 
+function transposeSelectedMidi(semitones: number): void {
+  const clip = selectedMidiClip.value
+  if (!clip) return
+  store.transposeMidi(semitones, clip.id)
+}
+
 function applyMidiInstrument(value: string): void {
   const clip = selectedMidiClip.value
   if (!clip) return
@@ -2569,7 +2575,7 @@ onBeforeRouteLeave((_to, _from, next) => {
 
         <!-- The piano roll of the selected MIDI clip -->
         <div v-if="pianoRollOpen && selectedMidiClip" class="fixed bottom-4 left-1/2 z-40 w-[min(62rem,92vw)] -translate-x-1/2 shadow-2xl">
-          <MidiNoteEditor :clip="selectedMidiClip" :bpm="store.project.bpm || 120" @close="pianoRollOpen = false" @apply="applyMidiNotes" @instrument="applyMidiInstrument" />
+          <MidiNoteEditor :clip="selectedMidiClip" :bpm="store.project.bpm || 120" @close="pianoRollOpen = false" @apply="applyMidiNotes" @instrument="applyMidiInstrument" @transpose="transposeSelectedMidi" />
         </div>
 
         <!-- Drop zones while a panel is dragged by its grip -->

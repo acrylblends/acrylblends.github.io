@@ -8,8 +8,9 @@ import { addNote, moveNote, noteAtPoint, removeNote, resizeNote } from '../../au
 import type { MidiNote } from '../../audio/miniMidiPlayer'
 
 const props = defineProps<{ clip: { sourceLabel?: string; trimStart?: number; trimEnd?: number; notes?: MidiNote[]; instrument?: string }; bpm: number }>()
-const emit = defineEmits<{ close: []; apply: [notes: MidiNote[]]; instrument: [value: string] }>()
+const emit = defineEmits<{ close: []; apply: [notes: MidiNote[]]; instrument: [value: string]; transpose: [semitones: number] }>()
 const INSTRUMENTS = ['triangle', 'sine', 'square', 'sawtooth', 'piano'] as const
+const TRANSPOSE_STEPS = [-12, -1, 1, 12] as const
 const { t } = useI18n()
 
 const PX_PER_SEC = 96
@@ -116,6 +117,15 @@ function onNoteDoubleClick(index: number): void {
             <option v-for="option in INSTRUMENTS" :key="option" :value="option">{{ t(`editor.instruments.${option}`) }}</option>
           </select>
         </label>
+        <span class="flex items-center gap-1" role="group" :aria-label="t('editor.transpose')">
+          <button
+            v-for="shift in TRANSPOSE_STEPS" :key="shift" type="button"
+            class="rounded border border-border px-1 text-[11px] leading-4 text-text-dim hover:border-accent1/60 hover:text-text"
+            :title="shift < 0 ? t('editor.transposeDown', { n: -shift }) : t('editor.transposeUp', { n: shift })"
+            :aria-label="shift < 0 ? t('editor.transposeDown', { n: -shift }) : t('editor.transposeUp', { n: shift })"
+            @click="emit('transpose', shift)"
+          >{{ shift > 0 ? `+${shift}` : shift }}</button>
+        </span>
         <button type="button" class="rounded px-1.5 text-sm text-text-dim hover:text-text" :aria-label="t('common.close')" @click="emit('close')">✕</button>
       </span>
     </div>

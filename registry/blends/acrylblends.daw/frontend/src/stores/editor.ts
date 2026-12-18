@@ -4,6 +4,7 @@ import { defaultChannelSettings, defaultMasterSettings } from '../audio/mixerEng
 import type { ChannelSettings, MasterSettings } from '../audio/mixerEngine'
 import { clipEnd, clipDuration, projectDuration, stretchFactor } from '../audio/timelineTypes'
 import { rippleAfterRemoval } from '../audio/ripple'
+import { transposeNotes } from '../utils/transpose'
 import type { Clip, TimelineLane, TimelineProject } from '../audio/timelineTypes'
 import { i18n } from '../i18n'
 
@@ -373,6 +374,21 @@ export const useEditorStore = defineStore('editor', {
       sections.sort((a, b) => a.startSec - b.startSec)
       this.project.sections = sections
       this.snapshot()
+    },
+    /** Transposes every MIDI note of one clip (clipId given) or of the whole project by whole semitones; one undo step. */
+    transposeMidi(semitones: number, clipId?: string | null) {
+      const shift = Math.round(semitones)
+      if (shift === 0) return
+      let changed = 0
+      for (const lane of this.project.lanes) {
+        for (const clip of lane.clips) {
+          if (clip.type !== 'midi' || !clip.notes) continue
+          if (clipId && clip.id !== clipId) continue
+          clip.notes = transposeNotes(clip.notes, shift)
+          changed += clip.notes.length
+        }
+      }
+      if (changed > 0) this.snapshot()
     },
     /**
      * A pasted lead-sheet chart: its sections (appended to the timeline's) and one chord pad lane, in a single undo
