@@ -22,6 +22,13 @@ curl -fsSL https://acryl.dev/install.sh | bash
 irm https://acryl.dev/install.ps1 | iex
 ```
 
+**Homebrew (macOS and Linux)**
+```sh
+brew install acryl
+acryl
+```
+[Homebrew formula](https://formulae.brew.sh/formula/acryl). `brew upgrade acryl` updates it.
+
 **Developers:** `npx acryl@latest`
 
 ## Download
@@ -52,6 +59,16 @@ It installs the app in `/opt/acryl-control-center` and `acryl-control-center` on
 unpack it and run `./acryl-control-center/acryl-control-center`. It runs on Wayland (Hyprland) and X11.
 
 ## Start with the `acryl` command
+
+With Homebrew on macOS or Linux ([formula](https://formulae.brew.sh/formula/acryl)):
+
+```bash
+brew install acryl
+acryl --gui    # in its own window
+acryl --web    # in your browser
+```
+
+`brew upgrade acryl` updates it. Without Homebrew:
 
 ```bash
 npx acryl --gui    # in its own window
