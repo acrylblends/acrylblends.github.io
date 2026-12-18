@@ -4,7 +4,7 @@ import { PageIntro, SiteLayout, usePageMeta } from "../components/layouts";
 import { SectionTitle, Status } from "../components/ui";
 import { categories } from "../lib/content";
 import { frameworkParts } from "../lib/framework-parts";
-import { CoreBlend, entries } from "../components/registry";
+import { CoreBlend, entries, PUBLISH_BLEND_URL } from "../components/registry";
 import { BlendsStore } from "../components/blend-store";
 
 export default function BlendsIndex() {
@@ -15,7 +15,7 @@ export default function BlendsIndex() {
       title="A starting point, not a ceiling."
       description="Every Blend is Cordis plugins composed into one running app. Start from a blueprint, grow it from the inside with an agent, and publish the form that proves useful."
       actions={<>
-        <Link to="/docs/blends/building-and-publishing/publish-to-acrylblends" className="btn-primary"><Upload size={15}/> Publish a Blend</Link>
+        <a href={PUBLISH_BLEND_URL} target="_blank" rel="noreferrer" className="btn-primary"><Upload size={15}/> Publish a Blend</a>
         <span className="self-center font-mono text-xs text-muted-foreground">{entries.length} starters in the registry · {categories.length} categories</span>
       </>}
     />
@@ -61,7 +61,7 @@ function Categories() {
     <div className="mx-auto max-w-[1440px] px-5 py-16 md:px-8">
       <div className="flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
         <SectionTitle eyebrow="The taxonomy" title="Browse by category" intro="The registry is organized by what software a Blend is for, not by what is trendy. Most categories have no Blend yet; the address is ready before the first publication."/>
-        <Link to="/docs/blends/building-and-publishing/publish-to-acrylblends" className="btn-secondary shrink-0">Publish here <ArrowRight size={15}/></Link>
+        <a href={PUBLISH_BLEND_URL} target="_blank" rel="noreferrer" className="btn-secondary shrink-0">Publish here <ArrowRight size={15}/></a>
       </div>
       <div className="mt-10 grid border-l border-t border-border sm:grid-cols-2 lg:grid-cols-4">
         {categories.map((c, i) => <Link key={c.slug} to={`/blends/${c.slug}`} className="group border-b border-r border-border bg-background p-5 hover:bg-muted">

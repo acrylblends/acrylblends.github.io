@@ -826,10 +826,19 @@ export const docContent: Record<string, DocEntry> = {
   },
   "building-and-publishing/publish-to-acrylblends": {
     intro: "Publishing a Blend lists it on this registry, tagged into the same 100-category taxonomy every category page already uses.",
-    body: [{ paragraphs: [
-      "A category with no Blends yet is a real, addressable target on this site, not a hidden gap — publishing the first Blend into it is exactly what that empty state is waiting for.",
-      "Show every screen: a Blend's page opens with a slider of its screenshots, so people see what the app is before they read about it. Put the images in the Blend's docs/ folder and list them, in order, with one line each in docs/screenshots.json: { \"screens\": [{ \"file\": \"canvas.png\", \"caption\": \"The workflow on its canvas\" }] }. The more screens the better. docs/screenshot.png is the image on the category cards and the slider's fallback when there is no list.",
-    ]}],
+    body: [
+      { heading: "Pull request", paragraphs: [
+        "Open a pull request in github.com/acrylblends/acrylblends adding one small file, blends/<id>.yaml, where <id> is your Blend's metadata.id. It names your Blend's public GitHub repository, the tag or full commit sha it is listed at, and its place in the taxonomy: repository: owner/repo, ref: v0.1.0, category: Application, and optionally subcategory: Productivity (a category or subcategory name or address). The Blend itself stays in your repository: name, version, licence, description and runtime come from its blend.yaml at that ref.",
+        "The pull request checks the schema, that the repository and ref exist, that blend.yaml validates and names a public licence, that acryl.template.json and package.json are a startable app without install scripts, that the category exists, and that npm create @acryldev/blends can make an app from github:owner/repo#ref. Reviewers also look for an open-source licence, a screenshot at docs/screenshot.png, and no secrets; CONTRIBUTING.md in that repository has the steps. After the pull request is merged, the next hourly sync lists the Blend as Community and says the listing was reviewed, not the code.",
+      ]},
+      { heading: "No pull request: automatic discovery", paragraphs: [
+        "A Blend in its own public GitHub repository is found without a pull request, within the hour. Add the repository topic acrylblends-blend, and put the keywords ACRYL's Share writes in package.json: acrylblends-blend, acrylblends-category-<slug> and optionally acrylblends-subcategory-<slug> (for example acrylblends-category-application and acrylblends-subcategory-productivity). Publish a release or tag holding a blend.yaml whose metadata has visibility: public, a license and a description, an acryl.template.json, and a package.json without install scripts. The same keyword is read from npm: a package published to npm with the keyword acrylblends-blend and a GitHub repository field is found through npm's search. Automatic listings are marked Community and say that the code was not reviewed; their id may not start with acryl., acrylblends., acryldev. or cordisplugins.",
+      ]},
+      { heading: "Screens and placement", paragraphs: [
+        "A category with no Blends yet is a real, addressable target on this site, not a hidden gap: publishing the first Blend into it is exactly what that empty state is waiting for.",
+        "Show every screen: a Blend's page opens with a slider of its screenshots, so people see what the app is before they read about it. Put the images in the Blend's docs/ folder and list them, in order, with one line each in docs/screenshots.json: { \"screens\": [{ \"file\": \"canvas.png\", \"caption\": \"The workflow on its canvas\" }] }. The more screens the better. docs/screenshot.png is the image on the category cards and the slider's fallback when there is no list.",
+      ]},
+    ],
   },
   "nesting-and-composition/grouping-plugins-into-larger-units": {
     intro: "Whether plugins should be nestable into intermediate groupings — between a single atom and a full Blend — is an open, unresolved question.",

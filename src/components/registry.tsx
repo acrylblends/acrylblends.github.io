@@ -22,11 +22,16 @@ interface RegistryEntry {
   publisher?: string; repository?: string; ref?: string; source?: string;
   /** `converting`: a starter for the earlier ACRYL app that is being rebuilt as an acrylblends app; no listing offers a way to start from it until it is. */
   status?: "converting";
+  /** `pull-request`: listed through a reviewed pull request in acrylblends/acrylblends (the listing was reviewed, not the code). */
+  listing?: "pull-request";
 }
 
 export type { RegistryEntry };
 /** The generated list both sites read (registry/catalog.json, written by scripts/build-catalog.ts): reviewed entries and the Blends found in their own repositories. */
 export const entries: RegistryEntry[] = (catalog as { entries: RegistryEntry[] }).entries;
+
+/** Where anyone lists a Blend: a pull request to the registry repository, or automatic discovery by its README. */
+export const PUBLISH_BLEND_URL = "https://github.com/acrylblends/acrylblends";
 
 /** Where an entry's file is served: from this site for an entry in registry/blends/, from its own repository at its tag for a discovered one. */
 export function fileUrl(entry: RegistryEntry, file: string): string {
