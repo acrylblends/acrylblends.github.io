@@ -110,6 +110,10 @@ Most of this app is not written here:
 - **The launcher** is the published package `@acryldev/launcher-desktop` (built from <https://github.com/acryldev/acryl>, `plugins/launcher-desktop`), a dependency in `package.json` like the other `@acryldev/*` packages: its Host half is the row `acryl-launcher-desktop` in `blend.yaml` (`src/launcher.ts` tells it where ACRYL's home is), its page is the `lib/page.js` the package ships (`src/routes.ts` serves it), and its tools (`acryl_launcher_apps`, `acryl_launcher_new_app` and the others) go to the chat and to every agent. Nothing of it is copied here; change it in acryl and move the pin.
 
 What is this app's own: `blend.yaml`, `cordis.patch.yml`, `src/` (the root serves the Control Center, the template's first screen is at
-`/home`), `assets/`, the tests and the release workflow.
+`/home`), `assets/`, the tests and the release workflow. `patches/` and `scripts/patch-dependencies.mjs` apply the DeepSeek Harness
+`SessionController.close` patch at install, a stopgap until DeepSeek Harness ships `close()` upstream (ACRYL tasks.md T114); the
+script patches only the exact DSH version the patch was made for, checks every file's hash before and after, and otherwise changes
+nothing so the cloud move keeps its refusal sentence. `test/patch-dependencies.test.ts` (run by `.github/workflows/verify.yml`)
+fails when a DSH bump stops the patch from applying.
 
 MIT licence.

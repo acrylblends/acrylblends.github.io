@@ -3,7 +3,8 @@
 // What the registry's CI runs. It is @acryl/blends-core's index tool (validate every starter under blends/<id>/blend.yaml, refuse a private, unlicensed, misplaced or repeated one,
 // write index.json) plus two things the format does not carry: the runtime an entry is for, and its `origin` (always "official" here: the entry lives in the acrylblends organisation's registry).
 //   - An entry with an `acryl.template.json` is a whole app for acrylblends (`runtime: acrylblends`): `npm create acrylblends@latest my-app -- --from <id>` makes it. It is checked
-//     further: the template manifest, a package.json without install scripts, src/, no links, no node_modules or .git, size limits, and nothing that looks like a key.
+//     further: the template manifest, a package.json, src/, no links, no node_modules or .git, size limits, and nothing that looks like a key. An official entry may define an
+//     install script (Control Center's postinstall patches its DSH dependency); create lists it and runs nothing, only npm install runs it.
 //   - Every other entry is a starter for the ACRYL app (`runtime: acryl`).
 // With --check nothing is written and a stale index fails. BLENDS_CORE points at blends-core's src (CI checks it out into .acryl/).
 import { existsSync, lstatSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -65,7 +66,7 @@ function checkApp(dir: string): string[] {
   if (bytes > LIMITS.bytes) problems.push(`is ${Math.round(bytes / 1024 / 1024)} MB; the limit is ${LIMITS.bytes / 1024 / 1024} MB`);
   problems.push(...templateProblems(readFileSync(join(dir, MARKER), "utf8")));
   if (!existsSync(join(dir, "package.json"))) problems.push("has no package.json");
-  else problems.push(...packageProblems(readFileSync(join(dir, "package.json"), "utf8")));
+  else problems.push(...packageProblems(readFileSync(join(dir, "package.json"), "utf8"), { allowInstallScripts: true }));
   if (!existsSync(join(dir, "src"))) problems.push("has no src/ folder");
   return problems;
 }

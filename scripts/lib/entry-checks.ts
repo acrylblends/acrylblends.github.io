@@ -19,10 +19,14 @@ export function templateProblems(text: string): string[] {
   }
 }
 
-/** Everything wrong with a package.json's text: an entry may not define an install script. */
-export function packageProblems(text: string): string[] {
+/**
+ * Everything wrong with a package.json's text. A reviewed official entry (registry/blends/) may define an install script: create lists it and runs
+ * nothing; npm install in the app the person made is what runs it. A community listing, found without review, may not.
+ */
+export function packageProblems(text: string, options: { allowInstallScripts?: boolean } = {}): string[] {
   try {
     const pkg = JSON.parse(text) as { scripts?: Record<string, string> };
+    if (options.allowInstallScripts === true) return [];
     return LIFECYCLE.filter(script => typeof pkg.scripts?.[script] === "string").map(script => `package.json defines the install script "${script}"; a registry entry may not`);
   } catch {
     return ["package.json is not valid JSON"];

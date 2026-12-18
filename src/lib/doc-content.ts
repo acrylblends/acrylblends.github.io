@@ -40,6 +40,20 @@ include:
   - acryl-development-canvas`;
 
 export const docContent: Record<string, DocEntry> = {
+  "whats-new/continue-in-the-cloud-while-the-agent-works": {
+    intro: "ACRYL Control Center 0.2.40 can move a chat to a box while the agent is still working on a turn, then bring the finished work back to the same chat.",
+    body: [
+      { heading: "While the agent works", paragraphs: [
+        "With a turn running in Control Center, choose Continue in the cloud in the chat header and pick a box. The session stops on this computer: the running turn ends as aborted and the chat moves to the box, with any cut-off tool call marked as interrupted and its outcome unknown so the agent checks what happened before it retries. The box runs the new turn; Bring it back adds that turn to the local chat and reopens it there for local follow-ups.",
+      ]},
+      { heading: "What you need", paragraphs: [
+        "Control Center 0.2.40 with ACRYL Blends 1.7.56 (cloud-sessions 0.1.2 and session-move 0.3.3), a connected WebBoxes.ai account and a box with the durable engine. Control Center 0.2.40 applies the DeepSeek Harness SessionController.close patch during install; other Blends that use cloud-sessions without that patch keep the move for a chat that is closed first.",
+      ]},
+    ],
+    screens: [
+      { src: "/docs-assets/cloud/continue-in-the-cloud-running.png", alt: "The Control Center chat while a task is running, with Continue in the cloud in the chat header", caption: "While the agent is working: Continue in the cloud moves the running chat to a box you pick." },
+    ],
+  },
   "whats-new/acryl-blends-registry": {
     intro: "The ACRYL BLENDS REGISTRY is live. Anyone can list a Blend by pull request in github.com/acrylblends/acrylblends, or have it found automatically from its GitHub topic or its npm keyword. All three reach the same store list within the hour.",
     body: [
