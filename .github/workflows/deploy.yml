@@ -2,7 +2,8 @@ name: Deploy to GitHub Pages
 
 # On each push, by hand, and every hour. The hour is how a Blend published in its own repository (topic acrylblends-blend, a tag or release)
 # or in a public repository of the acrylblends organization (its default branch's commit when it has no tag) appears on /blends without anyone
-# pushing here: scripts/sync-blends.ts finds it and writes registry/discovered.json before the build.
+# pushing here: scripts/sync-blends.ts finds it and writes registry/discovered.json before the build. After each deploy, acryl.dev is told to
+# rebuild (repository_dispatch) so the same catalog reaches it without waiting for its own schedule.
 on:
   push:
     branches: [main]
@@ -73,3 +74,18 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+      # acryl.dev reads the same catalog; tell it to rebuild now instead of waiting for its 15-minute schedule. The token is a fine-grained
+      # PAT with Contents: read and write on acryldev/acryldev.github.io, stored as ACRYL_DEV_DISPATCH_TOKEN, or an app token with that right.
+      - name: Tell acryl.dev the catalog changed
+        env:
+          DISPATCH_TOKEN: ${{ secrets.ACRYL_DEV_DISPATCH_TOKEN }}
+        run: |
+          if [ -z "$DISPATCH_TOKEN" ]; then
+            echo "::notice::ACRYL_DEV_DISPATCH_TOKEN is not set; acryl.dev picks the update up on its 15-minute schedule."
+            exit 0
+          fi
+          curl -fsS -X POST \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer $DISPATCH_TOKEN" \
+            https://api.github.com/repos/acryldev/acryldev.github.io/dispatches \
+            -d '{"event_type":"blends-registry-updated"}'
