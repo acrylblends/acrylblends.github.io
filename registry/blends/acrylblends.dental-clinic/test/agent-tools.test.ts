@@ -144,17 +144,17 @@ test('on a WebBoxes box the kit handle accepts signed calls at /operations and /
   const saved = {
     broker: process.env.WEBBOXES_BROKER_URL,
     token: process.env.WEBBOXES_BOX_TOKEN,
-    ops: process.env.PHYSIO_OPERATIONS_TOKEN,
+    ops: process.env.DENTAL_OPERATIONS_TOKEN,
     secret: process.env.WEBBOXES_WEBHOOK_SECRET,
     unsigned: process.env.WEBBOXES_ALLOW_UNSIGNED_CALLS,
   }
   delete process.env.WEBBOXES_BROKER_URL
   delete process.env.WEBBOXES_BOX_TOKEN
-  delete process.env.PHYSIO_OPERATIONS_TOKEN
+  delete process.env.DENTAL_OPERATIONS_TOKEN
   delete process.env.WEBBOXES_WEBHOOK_SECRET
   delete process.env.WEBBOXES_ALLOW_UNSIGNED_CALLS
   const app = await booted()
-  const SECRET = 'MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY='
+  const SECRET = Buffer.from('0123456789abcdef'.repeat(2)).toString('base64')
   const secretBytes = Buffer.from(SECRET, 'base64')
   const envelope = { org: 'org-1', callerBox: 'box-1', person: 'user-1', rule: 'rule-1' }
   const envelopeHeaders = { 'webboxes-org': envelope.org, 'webboxes-caller-box': envelope.callerBox, 'webboxes-person': envelope.person, 'webboxes-rule': envelope.rule }
@@ -290,8 +290,8 @@ test('on a WebBoxes box the kit handle accepts signed calls at /operations and /
     else process.env.WEBBOXES_BROKER_URL = saved.broker
     if (saved.token === undefined) delete process.env.WEBBOXES_BOX_TOKEN
     else process.env.WEBBOXES_BOX_TOKEN = saved.token
-    if (saved.ops === undefined) delete process.env.PHYSIO_OPERATIONS_TOKEN
-    else process.env.PHYSIO_OPERATIONS_TOKEN = saved.ops
+    if (saved.ops === undefined) delete process.env.DENTAL_OPERATIONS_TOKEN
+    else process.env.DENTAL_OPERATIONS_TOKEN = saved.ops
     if (saved.secret === undefined) delete process.env.WEBBOXES_WEBHOOK_SECRET
     else process.env.WEBBOXES_WEBHOOK_SECRET = saved.secret
     if (saved.unsigned === undefined) delete process.env.WEBBOXES_ALLOW_UNSIGNED_CALLS
