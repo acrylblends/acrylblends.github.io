@@ -269,7 +269,7 @@
       "id": "acrylblends.dental-clinic",
       "name": "Dental Clinic",
       "kind": "Blueprint",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "path": "blends/acrylblends.dental-clinic",
       "license": "MIT",
       "category": "healthcare",
