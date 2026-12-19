@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { MOODS, MODES, barSeconds, chordsFor, clampBpm, degreesOf, moodById, randomChoice } from '../plugins/composer/moods.js'
+import { MOODS, MODES, barSeconds, chordsFor, clampBpm, degreesOf, moodById, moodProfile, randomChoice } from '../plugins/composer/moods.js'
 
 const key = {
   sevenths: [
@@ -55,4 +55,16 @@ test('tempo and bars are clamped and computed', () => {
   assert.equal(clampBpm(Number.NaN), 100)
   assert.equal(barSeconds(120), 2, 'four beats at 120 BPM is two seconds')
   assert.equal(moodById('nope'), null)
+})
+
+test('every mood carries a contour, a register and a tempo — the melody side too', () => {
+  for (const mood of MOODS) {
+    const profile = moodProfile(mood)
+    assert.ok(['arch', 'rise', 'fall', 'wave'].includes(profile.contour), `${mood.id} has a contour`)
+    assert.ok([-1, 0, 1].includes(profile.register), `${mood.id} has a register`)
+    assert.ok(profile.bpm >= 40 && profile.bpm <= 200)
+  }
+  assert.equal(moodProfile(MOODS.find((m) => m.id === 'sad')).contour, 'fall')
+  assert.equal(moodProfile(MOODS.find((m) => m.id === 'sad')).register, -1)
+  assert.equal(moodProfile(MOODS.find((m) => m.id === 'epic')).register, 1)
 })

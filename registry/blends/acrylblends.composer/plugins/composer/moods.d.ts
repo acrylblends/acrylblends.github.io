@@ -24,3 +24,5 @@ export function chordsFor(key: { sevenths?: ChordRow[]; triads?: ChordRow[] }, m
 export function randomChoice(random?: () => number): { root: number; mood: Mood }
 export function clampBpm(bpm: number): number
 export function barSeconds(bpm: number): number
+
+export function moodProfile(mood: { contour?: string; register?: number; bpm?: number } | null | undefined): { contour: string; register: number; bpm: number }
