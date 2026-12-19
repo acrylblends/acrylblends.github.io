@@ -72,24 +72,22 @@ test('changes nothing and prints one line when the installed package is not the 
     for (const file of [
       'README.md',
       'README.zh.md',
-      'lib/client.js',
       'lib/index.js',
       'lib/types/agent.d.ts',
-      'lib/types/client/sessions/session.d.ts',
       'lib/types/index.d.ts',
     ]) {
       mkdirSync(join(target, ...file.split('/').slice(0, -1)), { recursive: true })
       writeFileSync(join(target, ...file.split('/')), original)
     }
 
-    writeFileSync(manifest, JSON.stringify({ name: PACKAGE, version: '0.2.0-rc.3' }))
+    writeFileSync(manifest, JSON.stringify({ name: PACKAGE, version: '0.3.0-rc.5' }))
     const wrongVersion = runScript(dir)
     assert.equal(wrongVersion.status, 0)
     assert.equal(wrongVersion.stdout.trim().split('\n').length, 1, wrongVersion.stdout)
-    assert.match(wrongVersion.stdout, /0\.2\.0-rc\.3 is not 0\.2\.0-rc\.2/)
+    assert.match(wrongVersion.stdout, /0\.3\.0-rc\.5 is not 0\.3\.0-rc\.4/)
     assert.equal(readFileSync(index, 'utf8'), original)
 
-    writeFileSync(manifest, JSON.stringify({ name: PACKAGE, version: '0.2.0-rc.2' }))
+    writeFileSync(manifest, JSON.stringify({ name: PACKAGE, version: '0.3.0-rc.4' }))
     const wrongFile = runScript(dir)
     assert.equal(wrongFile.status, 0)
     assert.equal(wrongFile.stdout.trim().split('\n').length, 1, wrongFile.stdout)

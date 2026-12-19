@@ -36,6 +36,10 @@
       name: '@acryldev/cloud-sessions'
     - id: acryl-plugin-admin
       name: '@acryldev/plugin-admin'
+    - id: acryl-agent-control
+      name: '@acryldev/agent-control'
+      config:
+        online: true
     - id: acryl-system-prompt
       name: '@acryldev/system-prompt'
       config:

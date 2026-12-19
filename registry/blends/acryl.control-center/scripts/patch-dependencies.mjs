@@ -9,41 +9,33 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const PACKAGE = '@deepseek-ai/dsh-api-session-controller'
-const VERSION = '0.2.0-rc.2'
+const VERSION = '0.3.0-rc.4'
 const PATCH_FILE = join(
   dirname(fileURLToPath(import.meta.url)),
   '..',
   'patches',
-  '@deepseek-ai__dsh-api-session-controller@0.2.0-rc.2.patch',
+  '@deepseek-ai__dsh-api-session-controller@0.3.0-rc.4.patch',
 )
 const FILES = {
   'README.md': {
-    before: '14b5e0ae01766b4f5a8cd22bab98a3c61d7d4b7b09f810db0e252037d84ceb75',
-    after: 'b81c63d85be4d274ae8a493abd0384b64e8b2522404a909fd4d1f8d94a11ea04',
+    before: '3e9a276c63b68d4515e6faada943e3e4e688c4dc19b49ab96f31020f29a727d4',
+    after: 'f659274849c093486cb858ac0f2dca36be3b70c8e5f34c481732412069493253',
   },
   'README.zh.md': {
-    before: 'e842d7c1544e4200259888d7f544751b017649b1c5a9f4c539f46ab6a4788acb',
-    after: '14b6d360a2eae5b01758007283662b57e885c70909f034754d79e79a5cb8eac2',
-  },
-  'lib/client.js': {
-    before: '60ec6a006443b40e5ab718f3fa53c301559c5c28427ca650c3851127ce370d43',
-    after: 'e211a425b83acc3b8331b9a956b5a9c1c9cb5524c68fed7c37f3330eadf047ff',
+    before: '5ea806c914395ab918fa56ac6c8663d8f3c97701556e1ee82620cb3e650f25e2',
+    after: 'e6d0beb725d7beecc7a8890473fb14e2ca387bef5fc545e762a9c25b53cd4fe4',
   },
   'lib/index.js': {
-    before: 'fb0f7b96130f595db20809eeb77a195b05f4a039f931d1e67692f1f74a4dd269',
-    after: '4d6f42bc82883c08dff030ebffe64c66a1dd0670153da9e220d1834f53ad1316',
+    before: 'b01d403a8519fe3f1b18fd7f4a1733b345c0465582776f594d8d13b3b0310c28',
+    after: 'c7a8cbd966e51f93e00704dc1c2d3c467329fc4282936a6a358c6618545d4259',
   },
   'lib/types/agent.d.ts': {
-    before: '9c0c629d74772da7d5c943de95f0fe4f5e4d3ae707bd8ff03f2d4b06d1ac0050',
-    after: 'efb58a93bb79abee941a8f9cee7eab63eca43d5114a27be8609157cf50ca2948',
-  },
-  'lib/types/client/sessions/session.d.ts': {
-    before: '9c1a5a5e0016c0381527bfdb90ec072c02a79b180c8c11b38c8a62c87bd7859a',
-    after: 'e7410b11f5dccf5f2fdb2b949e7feaac23f413dea63fccf9ae0adf79b6542bab',
+    before: '020eefb436a1166b627a0d38e357ffd49bddb6ab4a837d142e411815883e8222',
+    after: 'd2bfebfe550819c828955ef2e3860af2a8830f3f1c9098ee9c30f454baf48a02',
   },
   'lib/types/index.d.ts': {
-    before: '2ef63ce19073dde402bfeb9b4d95d8b04e9fc3e5bc4235afe4c9629e6a69d895',
-    after: '7672ade5fc5aa0b4c3f3942d8d3472c749bba4263cba0d49b2259d37baf500b0',
+    before: '91e5bb1f97b1fda47ae593f39a688ec49e38a949b25ac4f138908024ac4a6fde',
+    after: '298e3908137b0ff713669f0fd203df9b8feb3ad2e749c8a0220f1acffb08ffef',
   },
 }
 

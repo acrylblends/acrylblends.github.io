@@ -24,6 +24,8 @@ export const SILENCE_MS = 45_000
 const CLOSED = 2
 const BACKOFF_START_MS = 500
 const BACKOFF_MAX_MS = 10_000
+/** How long a WebSocket handshake may stay silent before the page falls back to the event stream. */
+export const SOCKET_OPEN_TIMEOUT_MS = 3_000
 
 export interface PageChannelOptions {
   readonly windowId: string
@@ -41,6 +43,8 @@ export interface PageChannelOptions {
   /** Where the page says it fell back to the event stream (the console by default). */
   readonly warn?: (message: string) => void
   readonly post?: (url: string, body: string) => Promise<unknown>
+  /** Asks the Host for the stream's status after it closed without ever opening (an EventSource does not say why): `fetch` by default. */
+  readonly check?: (url: string) => Promise<number>
   readonly silenceMs?: number
   readonly now?: () => number
   /** The Host says a run asked for from this page's panel started (`true`) or ended (`false`); false too when the stream is lost, until the Host says again. */
@@ -51,6 +55,7 @@ export class PageChannel {
   private source: ChannelSource | undefined
   private reconnectTimer: ReturnType<typeof setTimeout> | undefined
   private watchdog: ReturnType<typeof setInterval> | undefined
+  private socketOpenTimer: ReturnType<typeof setTimeout> | undefined
   private backoff = BACKOFF_START_MS
   /** The WebSocket form is tried first; once it fails to open (a proxy that cannot upgrade, no `ws` on the server) the page keeps to the event stream. */
   private socketAllowed: boolean
@@ -79,6 +84,12 @@ export class PageChannel {
       ? (this.options.createSocket ?? ((url: string): SocketSource => socketSource(new WebSocket(url) as unknown as SocketLike)))(`${socketBase(this.options.base)}/channel/ws?${query}`)
       : (this.options.createSource ?? ((url: string): ChannelSource => new EventSource(url) as unknown as ChannelSource))(`${this.options.base}/channel?${query}`)
     this.source = source
+    if (viaSocket) {
+      this.socketOpenTimer = setTimeout(() => {
+        this.socketOpenTimer = undefined
+        if (this.source === source && !this.socketReady && source.readyState !== 1) this.fallBack(source)
+      }, SOCKET_OPEN_TIMEOUT_MS)
+    }
     this.lastHeard = this.now()
     const heard = (): void => {
       this.lastHeard = this.now()
@@ -86,6 +97,7 @@ export class PageChannel {
     }
     source.addEventListener('ready', () => {
       this.socketReady = true
+      this.clearSocketOpenTimer()
       heard()
     })
     source.addEventListener('ping', heard)
@@ -99,9 +111,12 @@ export class PageChannel {
     })
     // An EventSource retries by itself after a network error; once it gives up (CLOSED), the channel starts over. A WebSocket that never became ready is not retried: the page
     // falls back to the event stream, and says so once.
+    // A stream that closes before it ever opened may be refused (401/403: the person lost access to the box): asked once, a refusal ends the channel
+    // instead of retrying forever.
     source.onerror = () => {
       if (source.readyState !== CLOSED) return
       if (viaSocket && !this.socketReady) this.fallBack(source)
+      else if (!this.socketReady) this.probe(source, `${this.options.base}/channel?${query}`)
       else this.restart(source)
     }
     const silence = this.options.silenceMs ?? SILENCE_MS
@@ -115,7 +130,7 @@ export class PageChannel {
     if (this.source !== source) return
     this.socketAllowed = false
     const warn = this.options.warn ?? ((message: string) => { console.warn(message) })
-    warn('@acryldev/door: the page channel could not open a WebSocket (the server has no upgrade route, or a proxy refused it); using server-sent events, which count against the browser\'s six connections per host')
+    warn('@acryldev/door: the page channel could not open a WebSocket (the server has no upgrade route, a proxy refused it, or the Host refused this page); using server-sent events, which count against the browser\'s six connections per host')
     this.stop()
     this.connect()
   }
@@ -153,12 +168,44 @@ export class PageChannel {
   private restart(source: ChannelSource): void {
     if (this.source !== source) return
     this.stop()
+    this.later()
+  }
+
+  /** The stream closed before it opened: ask the Host why. Refused (401/403): end the channel and say so once; anything else: try again later. */
+  private probe(source: ChannelSource, url: string): void {
+    if (this.source !== source) return
+    this.stop()
+    const check = this.options.check ?? (async (address: string): Promise<number> => {
+      const controller = new AbortController()
+      const response = await fetch(address, { cache: 'no-store', credentials: 'same-origin', signal: controller.signal })
+      // Only the status is wanted: a stream that did open is let go at once.
+      controller.abort()
+      return response.status
+    })
+    check(url).then((status) => {
+      if (this.disposed) return
+      if (status !== 401 && status !== 403) return this.later()
+      const warn = this.options.warn ?? ((message: string) => { console.warn(message) })
+      warn(`@acryldev/door: the Host refused this page's channel (${String(status)}: no access to it any more); agents cannot drive this page until it is opened again`)
+      this.dispose()
+    }, () => { if (!this.disposed) this.later() })
+  }
+
+  /** Open the stream again after the backoff, which doubles up to its most. */
+  private later(): void {
     if (this.disposed) return
     this.reconnectTimer = setTimeout(() => { this.reconnectTimer = undefined; this.connect() }, this.backoff)
     this.backoff = Math.min(this.backoff * 2, BACKOFF_MAX_MS)
   }
 
+  private clearSocketOpenTimer(): void {
+    if (this.socketOpenTimer === undefined) return
+    clearTimeout(this.socketOpenTimer)
+    this.socketOpenTimer = undefined
+  }
+
   private stop(): void {
+    this.clearSocketOpenTimer()
     if (this.watchdog !== undefined) clearInterval(this.watchdog)
     this.watchdog = undefined
     const source = this.source

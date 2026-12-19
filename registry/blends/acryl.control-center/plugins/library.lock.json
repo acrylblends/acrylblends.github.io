@@ -2,28 +2,30 @@
   "version": 1,
   "plugins": {
     "door": {
-      "from": "1.7.34",
+      "from": "1.7.60",
       "files": {
         "LICENSE": "b84342464fb19baab24f",
+        "lib/page-runtime.js": "2f34f5122a5e971dedd8",
         "src/cli/acryl.ts": "b58a8fad896bbcec8599",
         "src/host/api.ts": "3a160dc7fef94f559775",
         "src/host/audit.ts": "c46ff2b2133e5243afff",
         "src/host/channel.ts": "ea57dcfbbd598a82982e",
         "src/host/chat-tools.ts": "364221a07c1e7d09cfe9",
         "src/host/door-file.ts": "12adeec17fb026f39814",
-        "src/host/door.ts": "40b818ac7b4e2f43aed9",
+        "src/host/door.ts": "205d65bb46f495bcceaf",
         "src/host/http.ts": "4ca8cb4cba0da3947281",
         "src/host/mcp-routes.ts": "c7860c830137a2b62fc1",
         "src/host/operator-routes.ts": "88caa617e2719a9236de",
+        "src/host/page-bundle.ts": "080afc8563c44a0f0d01",
         "src/host/page-routes.ts": "b5b1d97838b665b0c230",
         "src/host/page-socket.ts": "ee15c0384675efbef6ae",
         "src/host/shell.ts": "f96b0b83024175823356",
         "src/host/shim.ts": "72e1990b5546b827eae2",
         "src/host/verbs.ts": "0af9484b70061d2a0bcf",
-        "src/index.ts": "f168f2529f1986459aad",
+        "src/index.ts": "4d0ed80bf7c10cc9a4bd",
         "src/page/api.ts": "2a77e5fd5b74996d5114",
         "src/page/base.ts": "6604aa244a127f938bca",
-        "src/page/channel.ts": "22617fbe4740a81c9bc9",
+        "src/page/channel.ts": "9103de96e494240a9ce6",
         "src/page/driver/accessibility.ts": "f79e2c5a2c80b569d9d7",
         "src/page/driver/actions.ts": "5b6ad0cf71a1873ff035",
         "src/page/driver/driver.ts": "a95bbf996761da7c6ed5",
@@ -42,12 +44,12 @@
       }
     },
     "extensions": {
-      "from": "1.7.34",
+      "from": "1.7.60",
       "files": {
         "LICENSE": "0f98259ccb0f4cafebe9",
         "README.md": "c8936159cdf9413be38a",
         "browser.ts": "1098d5b0127ac0b03365",
-        "index.ts": "0d419571531ab3b78b6c",
+        "index.ts": "0e4285a03d633fa2f56b",
         "ledger.ts": "2af8407a66e314b9bbbb",
         "plugin-store.ts": "169e775c384b00a7d792",
         "resolve.ts": "7e3a37f364abdaebc81c",
@@ -56,7 +58,7 @@
       }
     },
     "home": {
-      "from": "1.7.34",
+      "from": "1.7.60",
       "files": {
         "LICENSE": "0f98259ccb0f4cafebe9",
         "README.md": "b1997dc16580e1b376c1",
@@ -64,12 +66,12 @@
       }
     },
     "manifest": {
-      "from": "1.7.34",
+      "from": "1.7.60",
       "files": {
         "LICENSE": "0f98259ccb0f4cafebe9",
         "README.md": "e5c0fb5a8d03a9f6c2d7",
         "app-plugins.ts": "9066deec796c90af1a4f",
-        "index.ts": "ed10ad5d27aea9f66a76",
+        "index.ts": "829766593035ed770ff7",
         "lock.ts": "edbdc09bdd1f4c176d19",
         "snapshot.ts": "37d8d319361c6d779001",
         "upgrade-cli.ts": "636628cfbaffe019472f",
@@ -77,7 +79,7 @@
       }
     },
     "node-server": {
-      "from": "1.7.34",
+      "from": "1.7.60",
       "files": {
         "LICENSE": "97e21f62916eb3787f2d",
         "src/adapter/conninfo.ts": "ecdf1ae9ccd7deee92e0",
@@ -100,7 +102,8 @@
         "src/adapter/websocket-types.ts": "9dbe10d817290c0ce9e6",
         "src/adapter/websocket.ts": "b46d787989c1b93c9de3",
         "src/client-modules.ts": "2fa5581947edb6763a88",
-        "src/index.ts": "57865ccd4af4baa30e8b",
+        "src/index.ts": "6e779e17bb9aecef5bbc",
+        "src/person.ts": "9ddee0aa9acffc346428",
         "src/register.ts": "c40577b2e57c9625fef4",
         "src/test-websocket.ts": "a91e1e4b4b37e7b77bf2",
         "src/transpile.ts": "be4cb4e0297b5b1997f1",
@@ -108,18 +111,18 @@
       }
     },
     "page": {
-      "from": "1.7.34",
+      "from": "1.7.60",
       "files": {
         "LICENSE": "0f98259ccb0f4cafebe9",
         "src/favicon.ts": "06d5fb0711c521ac5380",
-        "src/index.ts": "e756a47166e67f75d4e2"
+        "src/index.ts": "28bca139f1e1331c6dd7"
       }
     },
     "plugin-share": {
-      "from": "1.7.34",
+      "from": "1.7.60",
       "files": {
         "LICENSE": "0f98259ccb0f4cafebe9",
-        "README.md": "1577e97e75b892864358",
+        "README.md": "936be1c599d82b5b90e3",
         "index.ts": "6e7e98939de1d6f895f1",
         "merge-edits.ts": "f5f2fd5ac690f377f601",
         "native.ts": "174e05294e88b0c2a54b",
@@ -134,7 +137,7 @@
       }
     },
     "router": {
-      "from": "1.7.34",
+      "from": "1.7.60",
       "files": {
         "LICENSE": "fcf95a3a9e661936ca61",
         "src/browser/client.ts": "02d59cb4bbc4a494831e",
@@ -294,7 +297,7 @@
         "src/core/router/trie-router/router.ts": "23a5de4c157c55cdd848",
         "src/core/router/utils.ts": "457dd7ca0a9ae97ce028",
         "src/core/router.ts": "5a6563fc3b21625f39de",
-        "src/core/types.ts": "7a2b078b47ba5185a025",
+        "src/core/types.ts": "48fd5af468849fde67ef",
         "src/core/utils/accept.ts": "2c0fd9ccb1399a3ebc2f",
         "src/core/utils/basic-auth.ts": "babff7b997e77901dabd",
         "src/core/utils/body.ts": "28f98f0e04cb2f18e8fb",
@@ -335,7 +338,7 @@
       }
     },
     "sandbox": {
-      "from": "1.7.34",
+      "from": "1.7.60",
       "files": {
         "LICENSE": "0f98259ccb0f4cafebe9",
         "README.md": "59e8a27d1ddca4210ef1",
@@ -344,20 +347,21 @@
       }
     },
     "save": {
-      "from": "1.7.34",
+      "from": "1.7.60",
       "files": {
         "LICENSE": "0f98259ccb0f4cafebe9",
         "README.md": "3ca5c183f7ea0bdf6b95",
         "cli.ts": "1cdf16d7c4d47eb9aa93",
-        "index.ts": "87f0933285eb83af7ad0",
+        "index.ts": "911bbf3dcfad039555b3",
         "share-cli.ts": "2cdeac61dfd25bb0fa11",
         "share.ts": "03ec2352a54d6bf7ac76"
       }
     },
     "web-server": {
-      "from": "1.7.34",
+      "from": "1.7.60",
       "files": {
-        "src/index.ts": "71bebe57fa8ebabfce5a"
+        "src/compress.ts": "f754167c07879e4ea6b7",
+        "src/index.ts": "33e412657dfc0800ab85"
       }
     }
   }

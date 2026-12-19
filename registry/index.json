@@ -41,7 +41,7 @@
       "id": "acryl.control-center",
       "name": "ACRYL Control Center",
       "kind": "Blueprint",
-      "version": "0.2.42",
+      "version": "0.2.43",
       "path": "blends/acryl.control-center",
       "license": "MIT",
       "category": "desktop",

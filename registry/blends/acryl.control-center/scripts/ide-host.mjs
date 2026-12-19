@@ -68,10 +68,14 @@ const DRIVER_ROWS = [
   "typert",
   "typert-loader",
   "typert-gateway",
+  "remote-access",
   "session",
   "session-persistence-jsonl",
+  "session-data-persisted",
   "session-query-sqlite",
   "session-projection",
+  "working-directory",
+  "working-directory-context",
   "session-title",
   "storage",
   "storage-json",
@@ -85,6 +89,7 @@ const DRIVER_ROWS = [
   "llm-deepseek-account",
   "llm-pi-ai",
   "deepseek-account",
+  "deepseek-auth",
   "credentials",
   "authorization",
   "settings",
@@ -97,6 +102,7 @@ const DRIVER_ROWS = [
   "workspace",
   "workspace-controller",
   "tools",
+  "tool-registry-native",
   "system-prompt",
   "skill",
   "file-upload",
@@ -304,7 +310,57 @@ const clientRows = [
   {
     "id": "ui-input-trigger",
     "name": "@deepseek-ai/dsh-client-ui-input-trigger"
+  },
+  {
+    "id": "script-realm",
+    "name": "@deepseek-ai/dsh-client-script-realm"
+  },
+  {
+    "id": "script-realm-iframe",
+    "name": "@deepseek-ai/dsh-client-script-realm-iframe"
+  },
+  {
+    "id": "ui-responsive",
+    "name": "@deepseek-ai/dsh-client-ui-responsive"
+  },
+  {
+    "id": "ui-context-menu",
+    "name": "@deepseek-ai/dsh-client-ui-context-menu"
+  },
+  {
+    "id": "ui-react",
+    "name": "@deepseek-ai/dsh-client-ui-react"
+  },
+  {
+    "id": "ui-slots",
+    "name": "@deepseek-ai/dsh-client-ui-slots"
+  },
+  {
+    "id": "ui-primitives",
+    "name": "@deepseek-ai/dsh-client-ui-primitives"
+  },
+  {
+    "id": "ui-dockkit",
+    "name": "@deepseek-ai/dsh-client-ui-dockkit"
+  },
+  {
+    "id": "ui-session-status",
+    "name": "@deepseek-ai/dsh-client-ui-session-status"
+  },
+  {
+    "id": "ui-file-drag",
+    "name": "@deepseek-ai/dsh-client-ui-file-drag"
   }
+]
+const lazyClientRowIds = [
+  "ui-settings-general",
+  "ui-settings-models",
+  "ui-settings-session-log",
+  "ui-shortcuts",
+  "ui-trajectory",
+  "ui-sidebar-documentpreview",
+  "ui-open-in-app",
+  "ui-plan"
 ]
 const agentRows = [
   {
@@ -325,8 +381,7 @@ const agentRows = [
           "id": "persona",
           "name": "@deepseek-ai/dsh-persona",
           "config": {
-            "prefix": "You are a coding agent powered by the {{model}} model.",
-            "suffix": "Your working directory is {{cwd}}."
+            "prefix": "You are a coding agent powered by the {{model}} model."
           }
         },
         {
@@ -386,7 +441,7 @@ const hostLayer = anchorRows([{
     { id: 'node-server', name: `./plugins/${hostPlugin('node-server')}/src/index.ts`, config: { hostname: chosen.host ?? '127.0.0.1', port: Number(port), scan: Number(port) === 0 ? 0 : 20 } },
     { id: 'web-server', name: `./plugins/${hostPlugin('web-server')}/src/index.ts` },
     { id: 'page', name: `./plugins/${hostPlugin('page')}/src/index.ts`, config: { title: appTitle } },
-    ...clientRows,
+    ...clientRows.map((row) => lazyClientRowIds.includes(row.id) ? { ...row, disabled: true } : row),
     ...agentRows,
   ],
 }], appRoot)
@@ -430,38 +485,14 @@ const profileContext = {
   cwd: appRoot,
   home,
   startedBundles: [],
-  overlays: [],
+  overlayPaths: [],
   telemetryDisabledEnv: process.env.DSH_TELEMETRY_DISABLED,
 }
-const layers = [compositionLayer, settingsLayer]
-let ctx
-try {
-  ctx = await boot('acrylblends-acryl', join(frameworkRoot, 'cordis.yml'), layers.flat(), (hostContext) => {
-    hostContext.provide('profileContext', profileContext)
-  }, pathToFileURL(join(appRoot, 'package.json')).href)
-} catch (error) {
-  // A row that fails before it has a plugin (a module that is not one, an import that throws) is reported as 'failed to import' with no cause; the boot's
-  // StartupError carries the original failures. Print each one, by row id and module, then fail: a silent half-composed host is never an option.
-  const entries = Array.isArray(error?.entries) ? error.entries : []
-  const failures = entries.filter(({ outcome }) => outcome?.kind === "failed")
-  console.error(`acrylblends host: startup failed (${String(failures.length)} row(s))`)
-  // Each entry is the boot report of one row: { id, module, required, fiberState, outcome }.
-  for (const { id, module, outcome } of failures) {
-    const cause = outcome.error
-    const detail = cause instanceof Error ? cause.stack ?? cause.message : String(cause)
-    console.error(`- ${String(id)} (${String(module)}): ${detail}`)
-  }
-  const cause = error?.cause
-  if (failures.length === 0 && cause !== undefined) console.error(cause instanceof Error ? cause.stack ?? cause.message : String(cause))
-  process.exit(1)
-}
-const server = ctx.get('nodeServer')
-const connection = ctx.get('connection')
-// The frame listens on a stable port; its launch token is made stable the same way: the address of the previous run is read back and the connection
-// is given that token, so a restart keeps the same URL and an open page - even one whose cookie was lost - comes back by reloading it. The record is
-// the launcher own bookkeeping (the installed framework may predate `acrylblends open`), so it is read and written here: owner-only (0600, and a
-// restricted ACL on Windows), a temp file renamed over the old one. The token lives in the connection instance field DSH reads on every check;
-// nothing in the pinned package is edited, and a connection without that field keeps the token the process minted.
+// The frame listens on a stable port; its launch token is made stable the same way: the address of the previous run is read back and the same
+// token is used, so a restart keeps the same URL and an open page - even one whose cookie was lost - comes back by reloading it. The record is
+// the launcher's own bookkeeping (the installed framework may predate `acrylblends open`), so it is read and written here: owner-only (0600, and a
+// restricted ACL on Windows), a temp file renamed over the old one. The host owns the token and registers a credential verifier with DSH's
+// connection registry, so the connection's own routes admit the cookie's owner Peer without relying on DSH's web authentication rows.
 const frameRecordPath = join(home, 'frame-url.json')
 function readFrameRecord() {
   try {
@@ -487,12 +518,167 @@ function writeFrameRecord(url) {
   renameSync(temporary, frameRecordPath)
   restrictFrameRecord(frameRecordPath)
 }
-const connectionAuth = connection !== undefined && typeof connection === "object" ? connection.browserAuth : undefined
 const previousAddress = readFrameRecord()
-const reusedToken = connectionAuth !== undefined && typeof connectionAuth.launchToken === "string" && previousAddress !== undefined && typeof previousAddress.token === "string" && previousAddress.token !== ""
-if (reusedToken) connectionAuth.launchToken = previousAddress.token
+const reusedToken = previousAddress !== undefined && typeof previousAddress.token === "string" && previousAddress.token !== ""
+let frameToken = reusedToken ? previousAddress.token : randomBytes(32).toString("base64url")
+const sameToken = (actual, expected) => {
+  const a = Buffer.from(String(actual), "utf8")
+  const b = Buffer.from(String(expected), "utf8")
+  return a.byteLength === b.byteLength && timingSafeEqual(a, b)
+}
+const FRAME_COOKIE = "acryl_frame"
+function frameCookie(headers) {
+  const rawHeader = headers instanceof Headers ? headers.get("cookie") : headers.cookie
+  const raw = Array.isArray(rawHeader) ? rawHeader.join("; ") : rawHeader
+  if (typeof raw !== "string") return undefined
+  for (const part of raw.split(";")) {
+    const at = part.indexOf("=")
+    if (at < 0) continue
+    if (part.slice(0, at).trim() === FRAME_COOKIE) return part.slice(at + 1).trim()
+  }
+  return undefined
+}
+let serverBaseUrl
+const frameAuth = {
+  matches(headers) {
+    const presented = frameCookie(headers)
+    return presented !== undefined && sameToken(presented, frameToken)
+  },
+  url(baseUrl) {
+    const url = new URL(baseUrl)
+    url.searchParams.set("token", frameToken)
+    return url.href
+  },
+  exchange(req, res) {
+    const url = new URL(req.url ?? "/", "http://frame.invalid")
+    if (url.pathname !== "/" || !url.searchParams.has("token")) return false
+    const presented = url.searchParams.get("token") ?? ""
+    if (!sameToken(presented, frameToken)) {
+      res.writeHead(401, { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" })
+      res.end("unauthorized")
+      return true
+    }
+    res.writeHead(303, {
+      "location": "./",
+      "set-cookie": `${FRAME_COOKIE}=${frameToken}; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000`,
+      "cache-control": "no-store",
+      "content-length": "0",
+    })
+    res.end()
+    return true
+  },
+  rotate() {
+    frameToken = randomBytes(32).toString("base64url")
+    const next = frameAuth.url(serverBaseUrl)
+    writeFrameRecord(next)
+    return next
+  },
+}
+const layers = [compositionLayer, settingsLayer]
+let ctx
+try {
+  ctx = await boot('acrylblends-acryl', join(frameworkRoot, 'cordis.yml'), layers.flat(), (hostContext) => {
+    hostContext.provide('profileContext', profileContext)
+    hostContext.provide('acrylFrameAuth', frameAuth)
+  }, pathToFileURL(join(appRoot, 'package.json')).href)
+} catch (error) {
+  // A row that fails before it has a plugin (a module that is not one, an import that throws) is reported as 'failed to import' with no cause; the boot's
+  // StartupError carries the original failures. Print each one, by row id and module, then fail: a silent half-composed host is never an option.
+  const entries = Array.isArray(error?.entries) ? error.entries : []
+  const failures = entries.filter(({ outcome }) => outcome?.kind === "failed")
+  console.error(`acrylblends host: startup failed (${String(failures.length)} row(s))`)
+  // Each entry is the boot report of one row: { id, module, required, fiberState, outcome }.
+  for (const { id, module, outcome } of failures) {
+    const cause = outcome.error
+    const detail = cause instanceof Error ? cause.stack ?? cause.message : String(cause)
+    console.error(`- ${String(id)} (${String(module)}): ${detail}`)
+  }
+  const cause = error?.cause
+  if (failures.length === 0) {
+    const detail = cause ?? error
+    console.error(detail instanceof Error ? detail.stack ?? detail.message : String(detail))
+  }
+  process.exit(1)
+}
+const server = ctx.get('nodeServer')
+const connection = ctx.get('connection')
+serverBaseUrl = server?.url
+const loader = ctx.get('loader')
+const lazyRowIds = new Set(lazyClientRowIds)
+const findRow = (id) => {
+  if (loader === undefined) return undefined
+  for (const row of loader.entries()) {
+    if (row.id === id || row.id.endsWith(`:${id}`) || row.options.id === id || (typeof row.options.id === 'string' && row.options.id.endsWith(`:${id}`))) return row
+  }
+  return undefined
+}
+let lazyWork = Promise.resolve()
+const serializeLazy = (task) => {
+  const run = lazyWork.then(task, task)
+  lazyWork = run.then(() => undefined, () => undefined)
+  return run
+}
+const setLazyDisabled = (disabled) => serializeLazy(async () => {
+  if (loader === undefined) return
+  let changed = false
+  for (const id of lazyClientRowIds) {
+    const row = findRow(id)
+    if (row === undefined || row.disabled === disabled) continue
+    await loader.update(row.id, { disabled })
+    changed = true
+  }
+  if (changed) await loader.await()
+})
+const ensureLazyRows = (ids) => serializeLazy(async () => {
+  if (loader === undefined) throw new Error('loader service is unavailable')
+  const rows = ids.map((id) => {
+    const row = findRow(id)
+    if (row === undefined) throw new Error(`lazy client row ${id} is not mounted`)
+    return row
+  })
+  let changed = false
+  for (const row of rows) {
+    if (!row.disabled) continue
+    await loader.update(row.id, { disabled: false })
+    changed = true
+  }
+  if (changed) await loader.await()
+})
+const isPageDocument = (req) => {
+  if ((req.method ?? 'GET').toUpperCase() !== 'GET') return false
+  let parsed
+  try { parsed = new URL(req.url ?? '/', 'http://frame.invalid') } catch { return false }
+  if (parsed.pathname !== '/' && parsed.pathname !== '/index.html') return false
+  return !parsed.searchParams.has("token")
+}
+// DSH pages hold the gateway stream WebSocket on /api/remote.mux. Reset the lazy rows when the last live page closes, and on a
+// document GET only while no page connection is live; a reload racing its old socket close boots with the rows already enabled.
+const PAGE_CONNECTION_PATH = "/api/remote.mux"
+const webServer = ctx.get("webServer")
+const livePageConnections = () => typeof webServer?.liveUpgrades === "function" ? webServer.liveUpgrades(PAGE_CONNECTION_PATH) : 0
+const resetLazyRows = () => {
+  void setLazyDisabled(true).catch((error) => { console.error(`acrylblends host: could not reset lazy client rows: ${String(error)}`) })
+}
+ctx.effect(() => typeof webServer?.onUpgradesEmpty === "function" ? webServer.onUpgradesEmpty(PAGE_CONNECTION_PATH, resetLazyRows) : () => {},
+  "acrylblends host: reset lazy client rows when the last page closes")
+ctx.effect(() => ctx.on('webserver/request', async (req, res, next) => {
+  if (isPageDocument(req) && livePageConnections() === 0) {
+    try { await setLazyDisabled(true) } catch (error) { console.error(`acrylblends host: could not reset lazy client rows: ${String(error)}`) }
+  }
+  await next()
+}), 'acrylblends host: lazy client rows')
+// The launcher's cookie admits the owner Peer through DSH's connection authentication registry; DSH's connection routes then enforce their own
+// `required` policy with the same origin fence they always apply.
+if (connection !== undefined) {
+  const authentication = ctx.get('connection.authentication')
+  if (authentication !== undefined) {
+    const peer = connection.createPeer({ principal: { kind: "owner" } })
+    ctx.effect(() => () => peer.dispose(), "acrylblends host: frame peer")
+    authentication.register({ authenticate: (request) => frameAuth.matches(request.headers) ? peer : undefined })
+  }
+}
 // The chat's remote RPC is token-authenticated: the printed URL carries the launch token, and the page exchange turns it into a cookie.
-const url = server === undefined ? undefined : connection === undefined ? server.url : connection.authenticatedUrl(server.url)
+const url = server === undefined ? undefined : frameAuth.url(server.url)
 console.log(`acrylblends host: ${url ?? 'no node server'}`)
 // `acrylblends open` prints the record back; a stopped host leaves it behind on purpose, so the command can say the frame is not running instead of
 // pretending the app never ran one.
@@ -502,27 +688,27 @@ if (url !== undefined) {
   } catch (error) {
     console.error(`acrylblends host: could not write the frame address: ${String(error)}`)
   }
-  // `acrylblends open --new` rotates the token in the running host: the stored token presents itself, the connection gets a new one, the new address is
+  // `acrylblends open --new` rotates the token in the running host: the stored token presents itself, the host gets a new one, the new address is
   // written and answered; every other request is refused.
   const frameRouter = ctx.get("router")
   const frameRouterHttp = ctx.get("routerHttp")
-  if (frameRouter !== undefined && frameRouterHttp !== undefined && connectionAuth !== undefined && typeof connectionAuth.launchToken === "string") {
-    const sameToken = (actual, expected) => {
-      const a = Buffer.from(String(actual), "utf8")
-      const b = Buffer.from(String(expected), "utf8")
-      return a.byteLength === b.byteLength && timingSafeEqual(a, b)
-    }
-    const rotate = () => {
-      connectionAuth.launchToken = randomBytes(32).toString("base64url")
-      const next = connection.authenticatedUrl(server.url)
-      writeFrameRecord(next)
-      return next
-    }
+  if (frameRouter !== undefined && frameRouterHttp !== undefined) {
     frameRouter.route("/api/acryl-frame", new Acryl().post("/token/new", (c) => {
-      const presented = c.req.header("x-frame-token") ?? ""
-      if (!sameToken(presented, connectionAuth.launchToken)) return c.text("forbidden", 403)
-      return c.json({ url: rotate() })
-    }))
+        const presented = c.req.header("x-frame-token") ?? ""
+        if (!sameToken(presented, frameToken)) return c.text("forbidden", 403)
+        return c.json({ url: frameAuth.rotate() })
+      })
+      .post("/client-rows", async (c) => {
+        c.header("cache-control", "no-store")
+        if (!frameAuth.matches({ cookie: c.req.header("cookie") ?? "" })) return c.json({ error: "unauthorized" }, 401)
+        let body
+        try { body = await c.req.json() } catch { return c.json({ error: "invalid JSON body" }, 400) }
+        const ids = body !== null && typeof body === "object" && Array.isArray(body.ids) ? body.ids : undefined
+        if (ids === undefined || ids.some((id) => typeof id !== "string" || !lazyRowIds.has(id))) return c.json({ error: "ids must name lazy client rows only" }, 400)
+        const rows = [...new Set(ids)]
+        try { await ensureLazyRows(rows) } catch (error) { return c.json({ error: String(error instanceof Error ? error.message : error) }, 500) }
+        return c.json({ rows })
+      }))
     frameRouterHttp.mount("/api/acryl-frame")
   }
 }
@@ -530,14 +716,15 @@ if (previousAddress !== undefined && !reusedToken && url !== undefined) {
   console.warn("acrylblends host: the stored frame address could not be reused on this boot; a new one was minted")
 }
 if (check) {
-  const loader = ctx.get('loader')
   const rows = [...loader.entries()]
+  const activeRows = rows.filter((row) => !row.disabled)
+  const lazyRows = rows.filter((row) => !row.disabled && lazyRowIds.has(row.id))
   const stalled = []
-  for (const row of rows) {
+  for (const row of activeRows) {
     const state = row.fiber?.state
-    if (row.disabled) continue
     if (state !== 2 && state !== 4) stalled.push(`${row.id} (${row.options.name}): ${state === undefined ? 'no fiber' : String(state)}`)
   }
+  if (lazyRows.length > 0) stalled.push(`lazy rows enabled before first use: ${lazyRows.map((row) => row.id).join(", ")}`)
   const webRows = rows.filter((row) => /(^|\/)(host-webserver|web-app|web-frontend)$/u.test(row.options.name))
   if (stalled.length > 0 || webRows.length > 0) {
     console.error('acrylblends host: composition check failed')
@@ -545,18 +732,17 @@ if (check) {
     for (const row of webRows) console.error(`- a DSH web row is mounted: ${row.id} (${row.options.name})`)
     process.exitCode = 1
   } else {
-    console.log(`acrylblends host: every row active (${String(rows.length)} rows), no DSH web row mounted`)
+    console.log(`acrylblends host: every row active (${String(activeRows.length)} rows), no DSH web row mounted`)
+    if (lazyClientRowIds.length > 0) console.log(`acrylblends host: lazy client rows stay disabled until first use (${String(lazyClientRowIds.length)} rows)`)
   }
   // The Cordis way: a provider removed puts its consumer PENDING, restoring it activates it again; a reload adds nothing twice.
-  // The rows live under the include entry (the launcher mounts one config file), so an id is found by its last segment.
-  const findRow = (id) => rows.find((row) => row.id === id || row.id.endsWith(`:${id}`))
   const stateOf = (id) => findRow(id)?.fiber?.state
-  await loader.update(findRow('credentials').id, { disabled: true })
+  await loader.update(findRow('session-data-persisted').id, { disabled: true })
   await loader.await()
-  const pendingAfterRemoval = stateOf('connection') === 0
-  await loader.update(findRow('credentials').id, { disabled: false })
+  const pendingAfterRemoval = stateOf('session-projection') === 0
+  await loader.update(findRow('session-data-persisted').id, { disabled: false })
   await loader.await()
-  const activeAfterRestore = stateOf('connection') === 2
+  const activeAfterRestore = stateOf('session-projection') === 2
   for (let round = 0; round < 2; round += 1) {
     await loader.update(findRow('session-title').id, { disabled: true })
     await loader.update(findRow('session-title').id, { disabled: false })

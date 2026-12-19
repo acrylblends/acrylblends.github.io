@@ -40,6 +40,26 @@ include:
   - acryl-development-canvas`;
 
 export const docContent: Record<string, DocEntry> = {
+  "whats-new/control-center-0-2-43": {
+    intro: "ACRYL Control Center 0.2.43 runs on ACRYL Blends 1.7.60: new apps install again with npm, the first page loads about 1.7 MB instead of 9.6 MB, DeepSeek Harness 0.3 is under the frame, 21 more coding agents work in a box, and saving refuses a broken blend.yaml.",
+    body: [
+      { heading: "New apps install again with npm", paragraphs: [
+        "A fresh app made with npm create @acryldev/blends@latest now installs cleanly. Control Center 0.2.43 and ACRYL Blends 1.7.60 pin skill-mcp-manager 1.3.4, whose React peer accepts the React 19 that DeepSeek Harness 0.3 brings.",
+      ]},
+      { heading: "A first page about 1.7 MB instead of 9.6", paragraphs: [
+        "A Control Center first page now loads about 1.7 MB instead of about 9.6 MB. ACRYL Blends 1.7.60 compresses and caches the frame's plugin bundles as immutable responses, and the frame loads Settings panes and viewers on first use.",
+      ]},
+      { heading: "DeepSeek Harness 0.3", paragraphs: [
+        "The engine moves to DeepSeek Harness 0.3.0-rc.4 with Cordis 4.2.1 and React 19, and Control Center applies the re-ported SessionController.close patch to that release.",
+      ]},
+      { heading: "21 more coding agents that work in a box", paragraphs: [
+        "21 more catalog coding agents can now be activated in a box from Settings > Agents and the + menu, each with its documented configuration, box model proxy and ACRYL tools.",
+      ]},
+      { heading: "Save refuses a broken blend.yaml", paragraphs: [
+        "Save validates blend.yaml before it stages or commits an app, so a broken manifest stops the save instead of reaching the repository.",
+      ]},
+    ],
+  },
   "whats-new/faster-first-page": {
     intro: "ACRYL Control Center 0.2.42 makes its first page lighter: a first visit now downloads about 2.1 MB instead of about 9.5 MB.",
     body: [

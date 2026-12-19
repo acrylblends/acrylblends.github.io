@@ -92,7 +92,58 @@ export interface Manifest {
     readonly parameters?: Readonly<Record<string, ParameterDeclaration>>
     readonly rows?: readonly BlendRow[]
     readonly overrides?: readonly OverrideEntry[]
+    readonly offers?: {
+      readonly operations?: readonly OfferedOperation[]
+      readonly events?: readonly OfferedEvent[]
+      readonly permissions?: readonly OfferedPermission[]
+    }
+    readonly wants?: { readonly events?: readonly WantedEvent[] }
+    readonly serves?: { readonly areas?: readonly string[] }
   }
+}
+
+/**
+ * One operation a Blend's app offers to other boxes, over webboxes.ai's box broker (spec 028 FR-030): a name agents and other
+ * boxes call it by, whether it reads or writes, and where the app answers (an absolute path, `/operations/<name>` by default).
+ * `input`/`output` are JSON Schema the broker checks a call against before and after forwarding it. Declaring an operation here
+ * is what makes it reachable at all; nothing undeclared can be called.
+ */
+export interface OfferedOperation {
+  readonly name: string
+  readonly access: 'read' | 'write'
+  readonly description?: string
+  readonly path?: string
+  readonly input?: unknown
+  readonly output?: unknown
+}
+
+/**
+ * One CloudEvents `type` a Blend's app may publish to other boxes over webboxes.ai's event system (spec 028 FR-012). An
+ * undeclared type can never be published, the same way an undeclared operation can never be called.
+ */
+export interface OfferedEvent {
+  readonly type: string
+  readonly description?: string
+}
+
+/**
+ * One permission a Blend declares for people using its app (spec 028 FR-009, FR-024): `permissions.may` asks the platform whether
+ * the signed-in person holds it. `level` is the lowest access to the box that holds it: `watch`, `prompt`, `deploy` or `admin`.
+ * Names are lowercase words joined by dots and may not start with `box.`, which belongs to the platform.
+ */
+export interface OfferedPermission {
+  readonly name: string
+  readonly description?: string
+  readonly level: 'watch' | 'prompt' | 'deploy' | 'admin'
+}
+
+/**
+ * One CloudEvents `type` a Blend's app subscribes to. `path` is the absolute path, on this app, where the platform delivers
+ * a signed webhook when a matching event is routed to this box (spec 028 FR-017).
+ */
+export interface WantedEvent {
+  readonly type: string
+  readonly path: string
 }
 
 export type DiagnosticCode =
@@ -149,12 +200,36 @@ const METADATA_FIELDS = new Set([
   'visibility',
   'from',
 ])
-const SPEC_FIELDS = new Set(['runtime', 'extends', 'lineage', 'parameters', 'rows', 'overrides'])
+const SPEC_FIELDS = new Set([
+  'runtime',
+  'extends',
+  'lineage',
+  'parameters',
+  'rows',
+  'overrides',
+  'offers',
+  'wants',
+  'serves',
+])
 const ROW_FIELDS = new Set(['id', 'name', 'config', 'disabled'])
 const OVERRIDE_FIELDS = new Set(['id', 'name', 'config', 'disabled'])
 const LINEAGE_FIELDS = new Set(['blueprint', 'blueprintVersion'])
 const PARAMETER_FIELDS = new Set(['type', 'default'])
 const TYPES = new Set<ParameterType>(['string', 'number', 'boolean'])
+const OFFERS_FIELDS = new Set(['operations', 'events', 'permissions'])
+const OPERATION_FIELDS = new Set(['name', 'access', 'description', 'path', 'input', 'output'])
+const OPERATION_NAME = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$/
+const OPERATION_PATH = /^\/[A-Za-z0-9._~/-]*$/
+const OFFERED_EVENT_FIELDS = new Set(['type', 'description'])
+const OFFERED_PERMISSION_FIELDS = new Set(['name', 'description', 'level'])
+const PERMISSION_LEVELS = new Set(['watch', 'prompt', 'deploy', 'admin'])
+const MAX_PERMISSIONS = 50
+// CloudEvents `type`: the same dotted-lowercase shape as an operation name, so the two read the same way in a manifest.
+const EVENT_TYPE = OPERATION_NAME
+const WANTS_FIELDS = new Set(['events'])
+const WANTED_EVENT_FIELDS = new Set(['type', 'path'])
+const SERVES_FIELDS = new Set(['areas'])
+const AREA_TAG = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -386,6 +461,230 @@ export function validate(document: unknown, known?: Iterable<string>): Diagnosti
         'spec.overrides',
         'overrides need a parent: declare spec.extends, or make this a Blend with a lineage',
       )
+  }
+  const offers = spec.offers
+  if (offers !== undefined) {
+    if (!isObject(offers))
+      add('schema-error', 'spec.offers', 'must be { operations, events, permissions }')
+    else {
+      for (const key of Object.keys(offers))
+        if (!OFFERS_FIELDS.has(key))
+          add('schema-error', `spec.offers.${key}`, `unknown field '${key}'`)
+      const operations = offers.operations ?? []
+      if (!Array.isArray(operations))
+        add('schema-error', 'spec.offers.operations', 'must be a list of operations')
+      else {
+        const seen = new Set<string>()
+        for (const [index, entry] of (operations as unknown[]).entries()) {
+          const path = `spec.offers.operations[${index}]`
+          if (!isObject(entry)) {
+            add('schema-error', path, 'an operation must be a map with a name and access')
+            continue
+          }
+          for (const key of Object.keys(entry))
+            if (!OPERATION_FIELDS.has(key))
+              add('schema-error', `${path}.${key}`, `unknown field '${key}'`)
+          if (typeof entry.name !== 'string' || !OPERATION_NAME.test(entry.name))
+            add(
+              'schema-error',
+              `${path}.name`,
+              'must be lowercase words joined by dots, at most 64 characters',
+            )
+          else if (entry.name.length > 64)
+            add('schema-error', `${path}.name`, 'must be at most 64 characters')
+          else if (seen.has(entry.name))
+            add(
+              'duplicate-row-id',
+              `${path}.name`,
+              `the operation '${entry.name}' is declared twice`,
+            )
+          else seen.add(entry.name)
+          if (entry.access !== 'read' && entry.access !== 'write')
+            add('schema-error', `${path}.access`, "must be 'read' or 'write'")
+          if (entry.description !== undefined && typeof entry.description !== 'string')
+            add('schema-error', `${path}.description`, 'must be a string')
+          if (entry.path !== undefined) {
+            if (
+              typeof entry.path !== 'string' ||
+              !OPERATION_PATH.test(entry.path) ||
+              entry.path.includes('..')
+            )
+              add('schema-error', `${path}.path`, 'must be an absolute path with no ..')
+          }
+          if (entry.input !== undefined && !isObject(entry.input))
+            add('schema-error', `${path}.input`, 'must be a JSON Schema object')
+          if (entry.output !== undefined && !isObject(entry.output))
+            add('schema-error', `${path}.output`, 'must be a JSON Schema object')
+        }
+      }
+      const events = offers.events ?? []
+      if (!Array.isArray(events))
+        add('schema-error', 'spec.offers.events', 'must be a list of events')
+      else {
+        const seen = new Set<string>()
+        for (const [index, entry] of (events as unknown[]).entries()) {
+          const path = `spec.offers.events[${index}]`
+          if (!isObject(entry)) {
+            add('schema-error', path, 'an event must be a map with a type')
+            continue
+          }
+          for (const key of Object.keys(entry))
+            if (!OFFERED_EVENT_FIELDS.has(key))
+              add('schema-error', `${path}.${key}`, `unknown field '${key}'`)
+          if (
+            typeof entry.type !== 'string' ||
+            !EVENT_TYPE.test(entry.type) ||
+            entry.type.length > 64
+          )
+            add(
+              'schema-error',
+              `${path}.type`,
+              'must be lowercase words joined by dots, at most 64 characters',
+            )
+          else if (seen.has(entry.type))
+            add('duplicate-row-id', `${path}.type`, `the event '${entry.type}' is declared twice`)
+          else seen.add(entry.type)
+          if (entry.description !== undefined && typeof entry.description !== 'string')
+            add('schema-error', `${path}.description`, 'must be a string')
+        }
+      }
+      const permissions = offers.permissions ?? []
+      if (!Array.isArray(permissions))
+        add('schema-error', 'spec.offers.permissions', 'must be a list of permissions')
+      else {
+        if (permissions.length > MAX_PERMISSIONS)
+          add(
+            'schema-error',
+            'spec.offers.permissions',
+            `must have at most ${MAX_PERMISSIONS} permissions`,
+          )
+        const seen = new Set<string>()
+        for (const [index, entry] of (permissions as unknown[]).entries()) {
+          const path = `spec.offers.permissions[${index}]`
+          if (!isObject(entry)) {
+            add('schema-error', path, 'a permission must be a map with a name and level')
+            continue
+          }
+          for (const key of Object.keys(entry))
+            if (!OFFERED_PERMISSION_FIELDS.has(key))
+              add('schema-error', `${path}.${key}`, `unknown field '${key}'`)
+          if (
+            typeof entry.name !== 'string' ||
+            !OPERATION_NAME.test(entry.name) ||
+            entry.name.length > 64
+          )
+            add(
+              'schema-error',
+              `${path}.name`,
+              'must be lowercase words joined by dots, at most 64 characters',
+            )
+          else if (entry.name.startsWith('box.'))
+            add(
+              'schema-error',
+              `${path}.name`,
+              "must not start with 'box.' (the platform's own permissions)",
+            )
+          else if (seen.has(entry.name))
+            add(
+              'duplicate-row-id',
+              `${path}.name`,
+              `the permission '${entry.name}' is declared twice`,
+            )
+          else seen.add(entry.name)
+          if (entry.level === undefined)
+            add(
+              'schema-error',
+              `${path}.level`,
+              "missing required field level ('watch', 'prompt', 'deploy' or 'admin')",
+            )
+          else if (typeof entry.level !== 'string' || !PERMISSION_LEVELS.has(entry.level))
+            add(
+              'schema-error',
+              `${path}.level`,
+              "must be 'watch', 'prompt', 'deploy' or 'admin' (the lowest access that holds it)",
+            )
+          if (
+            entry.description !== undefined &&
+            (typeof entry.description !== 'string' || entry.description.length > 500)
+          )
+            add('schema-error', `${path}.description`, 'must be text of at most 500 characters')
+        }
+      }
+    }
+  }
+  const wants = spec.wants
+  if (wants !== undefined) {
+    if (!isObject(wants)) add('schema-error', 'spec.wants', 'must be { events }')
+    else {
+      for (const key of Object.keys(wants))
+        if (!WANTS_FIELDS.has(key))
+          add('schema-error', `spec.wants.${key}`, `unknown field '${key}'`)
+      const events = wants.events ?? []
+      if (!Array.isArray(events))
+        add('schema-error', 'spec.wants.events', 'must be a list of subscriptions')
+      else {
+        const seen = new Set<string>()
+        for (const [index, entry] of (events as unknown[]).entries()) {
+          const path = `spec.wants.events[${index}]`
+          if (!isObject(entry)) {
+            add('schema-error', path, 'a subscription must be a map with a type and a path')
+            continue
+          }
+          for (const key of Object.keys(entry))
+            if (!WANTED_EVENT_FIELDS.has(key))
+              add('schema-error', `${path}.${key}`, `unknown field '${key}'`)
+          if (
+            typeof entry.type !== 'string' ||
+            !EVENT_TYPE.test(entry.type) ||
+            entry.type.length > 64
+          )
+            add(
+              'schema-error',
+              `${path}.type`,
+              'must be lowercase words joined by dots, at most 64 characters',
+            )
+          else if (seen.has(entry.type))
+            add(
+              'duplicate-row-id',
+              `${path}.type`,
+              `the subscription '${entry.type}' is declared twice`,
+            )
+          else seen.add(entry.type)
+          if (
+            typeof entry.path !== 'string' ||
+            !OPERATION_PATH.test(entry.path) ||
+            entry.path.includes('..')
+          )
+            add('schema-error', `${path}.path`, 'must be an absolute path with no ..')
+        }
+      }
+    }
+  }
+  const serves = spec.serves
+  if (serves !== undefined) {
+    if (!isObject(serves)) add('schema-error', 'spec.serves', 'must be { areas }')
+    else {
+      for (const key of Object.keys(serves))
+        if (!SERVES_FIELDS.has(key))
+          add('schema-error', `spec.serves.${key}`, `unknown field '${key}'`)
+      const areas = serves.areas ?? []
+      if (!Array.isArray(areas)) add('schema-error', 'spec.serves.areas', 'must be a list of tags')
+      else {
+        const seen = new Set<string>()
+        for (const [index, area] of (areas as unknown[]).entries()) {
+          const path = `spec.serves.areas[${index}]`
+          if (typeof area !== 'string' || !AREA_TAG.test(area) || area.length > 64)
+            add(
+              'schema-error',
+              path,
+              'must be lowercase words joined by dashes, at most 64 characters',
+            )
+          else if (seen.has(area))
+            add('duplicate-row-id', path, `the area '${area}' is declared twice`)
+          else seen.add(area)
+        }
+      }
+    }
   }
   for (const name of declared.keys())
     if (!used.has(name))
