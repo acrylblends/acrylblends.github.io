@@ -27,6 +27,7 @@ const FEATURES: [string, string][] = [
   ['context-bar', 'context-bar.png'],
   ['groove-hooks', 'groove-hooks.png'],
   ['write-melody', 'write-melody.png'],
+  ['mood-melody', 'mood-melody.png'],
 ]
 
 test('every released feature has a docs section and its screenshot', () => {

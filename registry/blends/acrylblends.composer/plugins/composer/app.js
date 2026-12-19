@@ -617,6 +617,8 @@ function startBacking(loop) {
 /** Fill the progression from a mood and set its tempo and mode. */
 async function applyMood(mood) {
   state.scaleId = mood.scaleId
+  state.contour = mood.contour ?? 'arch'
+  state.register = mood.register ?? 0
   state.mode = mood.scaleId === 'major:5' ? 'minor' : 'major'
   if ($('scale')) $('scale').value = mood.scaleId
   if ($('mode')) $('mode').value = state.mode
@@ -1838,7 +1840,7 @@ function keepGrooveTake(index) {
   if (!take) return
   const scale = state.key?.scale?.numbers ?? [1, 3, 5, 6, 8, 10, 12]
   const notes = take.notes.map((note) => ({ degree: note.degree, start: note.onset / 4, duration: Math.max(1, note.steps) / 4 }))
-  state.melody = toMidi(notes, scale)
+  state.melody = toMidi(notes, scale, 12 + 12 * (state.register ?? 0))
   renderProgression()
 }
 

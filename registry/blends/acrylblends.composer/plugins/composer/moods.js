@@ -6,11 +6,11 @@
 
 /** The moods the page offers: each sets a scale, a tempo and a progression. */
 export const MOODS = [
-  { id: 'happy', label: 'Happy', scaleId: 'major:0', bpm: 108, degrees: [0, 4, 5, 3], hint: 'Ionian, bright and resolved' },
-  { id: 'sad', label: 'Sad', scaleId: 'major:5', bpm: 72, degrees: [0, 5, 3, 4], hint: 'Aeolian, the natural minor' },
-  { id: 'dark', label: 'Dark', scaleId: 'major:2', bpm: 84, degrees: [0, 3, 6, 4], hint: 'Phrygian, the flat second' },
-  { id: 'epic', label: 'Epic', scaleId: 'major:3', bpm: 96, degrees: [0, 4, 5, 3], hint: 'Lydian, the sharp fourth' },
-  { id: 'dreamy', label: 'Dreamy', scaleId: 'major:1', bpm: 88, degrees: [0, 3, 0, 6], hint: 'Dorian, minor with a natural sixth' },
+  { id: 'happy', label: 'Happy', scaleId: 'major:0', bpm: 108, degrees: [0, 4, 5, 3], contour: 'arch', register: 0, hint: 'Ionian, bright and resolved — a lifted arch, middle register' },
+  { id: 'sad', label: 'Sad', scaleId: 'major:5', bpm: 72, degrees: [0, 5, 3, 4], contour: 'fall', register: -1, hint: 'Aeolian — a falling line, low and slow' },
+  { id: 'dark', label: 'Dark', scaleId: 'major:2', bpm: 84, degrees: [0, 3, 6, 4], contour: 'wave', register: -1, hint: 'Phrygian — a low wave, the flat second' },
+  { id: 'epic', label: 'Epic', scaleId: 'major:3', bpm: 96, degrees: [0, 4, 5, 3], contour: 'rise', register: 1, hint: 'Lydian — rising, up an octave' },
+  { id: 'dreamy', label: 'Dreamy', scaleId: 'major:1', bpm: 88, degrees: [0, 3, 0, 6], contour: 'wave', register: 0, hint: 'Dorian — a soft wave, the natural sixth' },
 ]
 
 /** The modes offered beside the moods: the seven of the major scale, by name. */
@@ -23,6 +23,12 @@ export const MODES = [
   { id: 'major:5', label: 'Aeolian' },
   { id: 'major:6', label: 'Locrian' },
 ]
+
+/** What a mood asks of the melody as well as the harmony: contour, register and the tempo band. */
+export function moodProfile(mood) {
+  if (!mood) return { contour: 'arch', register: 0, bpm: 100 }
+  return { contour: mood.contour ?? 'arch', register: mood.register ?? 0, bpm: mood.bpm ?? 100 }
+}
 
 export function moodById(id) {
   return MOODS.find((mood) => mood.id === id) ?? null
