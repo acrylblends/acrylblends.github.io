@@ -21,6 +21,7 @@ import { loadSourceBuffer } from '../../audio/rangeDecode'
 import { useReferenceStore } from '../../stores/reference'
 import { scopeProject, type ExportScope } from '../../utils/exportScope'
 import { CHART_MAX_BARS, chartToTimeline, type ChartInput } from '../../utils/chartTimeline'
+import { barAtTime, barStartTime, normalizeTempoMap, tempoAtBar, type TempoChange } from '../../utils/tempoMap'
 import { normalizeToLufs } from '../../utils/loudness'
 import { makeZip } from '../../utils/zip'
 import { renderSignature } from '../../utils/renderCache'
@@ -567,8 +568,7 @@ async function toggleLibrary(): Promise<void> {
 async function onDropTrack(laneId: string, payload: { track: { id: number; title: string; audio_url: string; duration_ms: number | null }; timelineStart: number }): Promise<void> {
   const lane = store.project.lanes.find((l) => l.id === laneId)
   if (!lane) return
-  const bar = barSec.value
-  const at = store.project.snapEnabled ? Math.max(0, Math.round(payload.timelineStart / bar) * bar) : Math.max(0, payload.timelineStart)
+  const at = store.project.snapEnabled ? Math.max(0, snapBar(payload.timelineStart, 'round')) : Math.max(0, payload.timelineStart)
   store.addClip(lane.id, {
     id: crypto.randomUUID(),
     type: 'audio',
@@ -584,8 +584,7 @@ async function onDropTrack(laneId: string, payload: { track: { id: number; title
 async function addLibraryTrack(track: { id: number; title: string; audio_url: string; duration_ms: number | null }): Promise<void> {
   const lane = selectedLane.value ?? store.project.lanes[0]
   if (!lane) return
-  const bar = barSec.value
-  const at = Math.max(0, Math.floor(store.playheadSec / bar) * bar)
+  const at = Math.max(0, snapBar(store.playheadSec, 'floor'))
   {
     store.addClip(lane.id, {
       id: crypto.randomUUID(),
@@ -852,6 +851,29 @@ function compSelected(): void {
   store.compLane(target.lane.id, target.clip.id, region.start, region.end)
 }
 
+// ---- the tempo map: changes at bar boundaries; the grid, sections and MIDI export follow them ----
+const tempoOpen = ref(false)
+const tempoDraft = ref<TempoChange[]>([])
+function openTempo(): void {
+  tempoDraft.value = tempoMap.value.map((change) => ({ ...change }))
+  tempoOpen.value = true
+}
+function addTempoChange(): void {
+  const bar = Math.max(1, barAt(store.playheadSec) + 1)
+  if (tempoDraft.value.some((change) => change.bar === bar)) return
+  tempoDraft.value = [...tempoDraft.value, { bar, bpm: Math.round(tempoAtBar(tempoBpm(), tempoMap.value, bar)) }].sort((a, b) => a.bar - b.bar)
+}
+function removeTempoChange(index: number): void {
+  tempoDraft.value = tempoDraft.value.filter((_, i) => i !== index)
+}
+function applyTempoMap(): void {
+  store.setTempoMap(tempoDraft.value.map((change) => ({
+    bar: Math.max(1, Math.round(Number(change.bar) || 1)),
+    bpm: Math.min(999, Math.max(20, Number(change.bpm) || 120)),
+  })))
+  tempoOpen.value = false
+}
+
 function toggleTheory(): void {
   theoryOpen.value = !theoryOpen.value
   if (theoryOpen.value) void refreshTheory()
@@ -929,9 +951,8 @@ async function applyChart(): Promise<void> {
 
 /** A new section starts at the bar under the playhead, four bars long, and never overlaps what is after it. */
 function addSection(): void {
-  const bar = barSec.value
-  const start = Math.max(0, Math.floor(store.playheadSec / bar) * bar)
-  const end = start + bar * 4
+  const start = Math.max(0, snapBar(store.playheadSec, 'floor'))
+  const end = barStart(barAt(start) + 4)
   store.addSection(`Section ${sections.value.length + 1}`, start, end)
   store.project.loopRegion = { start, end, enabled: true }
   store.playheadSec = start
@@ -1002,29 +1023,46 @@ function setLaneHeight(px: number): void {
   }
 }
 
-const barSec = computed(() => (60 / (store.project.bpm || 120)) * 4)
+const tempoBpm = (): number => store.project.bpm || 120
+const tempoMap = computed(() => normalizeTempoMap(tempoBpm(), store.project.tempoMap))
+/** The bar a second falls in under the tempo map. */
+function barAt(timeSec: number): number { return barAtTime(tempoBpm(), tempoMap.value, timeSec) }
+/** The second a bar starts at under the tempo map. */
+function barStart(bar: number): number { return barStartTime(tempoBpm(), tempoMap.value, bar) }
+/** Snaps a time to the bar line under it (floor) or to the nearer bar line (round). */
+function snapBar(timeSec: number, mode: 'floor' | 'round' = 'floor'): number {
+  const bar = barAt(Math.max(0, timeSec))
+  const start = barStart(bar)
+  if (mode === 'floor') return start
+  const next = barStart(bar + 1)
+  return timeSec - start <= next - timeSec ? start : next
+}
 
-/** Distance between labelled ruler marks, in seconds; the lanes draw a stronger grid line there. */
-const rulerStepSec = computed(() => {
+/** Every bar the ruler shows: its index, its start and its tempo. Labels stay 56 px apart (using the fastest bar). */
+const barLayout = computed(() => {
   const pps = store.project.pxPerSecond
-  if (rulerMode.value === 'bars') {
-    // The smallest power-of-two count of bars whose labels do not crowd.
-    let bars = 1
-    while (bars * barSec.value * pps < 56 && bars < 1024) bars *= 2
-    return bars * barSec.value
+  const maxT = timelineWidthPx.value / pps
+  const bpm = tempoBpm()
+  const map = tempoMap.value
+  const fastest = Math.max(bpm, ...map.map((c) => c.bpm))
+  const shortestBar = (60 / fastest) * 4
+  let labelEvery = 1
+  while (labelEvery * shortestBar * pps < 56 && labelEvery < 1024) labelEvery *= 2
+  const bars: { bar: number; t: number; bpm: number }[] = []
+  let t = 0
+  let bar = 0
+  while (t <= maxT + 1e-6 && bar < 8192) {
+    bars.push({ bar, t, bpm: tempoAtBar(bpm, map, bar) })
+    bar += 1
+    t = barStartTime(bpm, map, bar)
   }
-  return pps < 20 ? 10 : pps < 60 ? 5 : 1
+  return { bars, labelEvery, shortestBar }
 })
 
-const rulerMarks = computed<{ t: number; label: string }[]>(() => {
-  const step = rulerStepSec.value
-  const maxT = timelineWidthPx.value / store.project.pxPerSecond
-  const marks: { t: number; label: string }[] = []
-  for (let i = 0; i * step <= maxT; i++) {
-    const t = i * step
-    marks.push({ t, label: rulerMode.value === 'bars' ? String(Math.round(t / barSec.value) + 1) : formatTime(t) })
-  }
-  return marks
+/** How many grid lines a bar gets: the finest subdivision whose lines stay 20 px apart. */
+const barSubdivision = computed(() => {
+  const px = barLayout.value.shortestBar * store.project.pxPerSecond
+  return px >= 320 ? 16 : px >= 160 ? 8 : px >= 80 ? 4 : 1
 })
 
 const selectedLane = computed(() => {
@@ -1043,21 +1081,66 @@ const selectedLaneLevel = computed(() => {
   return laneLevels.value[idx] || { peak: 0, clipping: false }
 })
 
+/** Distance between labelled ruler marks in time mode; also the major grid step there. */
+const rulerStepSec = computed(() => {
+  const pps = store.project.pxPerSecond
+  if (rulerMode.value === 'bars') return barLayout.value.shortestBar * barLayout.value.labelEvery
+  return pps < 20 ? 10 : pps < 60 ? 5 : 1
+})
+
+const rulerMarks = computed<{ t: number; label: string; tempo?: number }[]>(() => {
+  const pps = store.project.pxPerSecond
+  const maxT = timelineWidthPx.value / pps
+  const marks: { t: number; label: string; tempo?: number }[] = []
+  if (rulerMode.value === 'bars') {
+    const { bars, labelEvery } = barLayout.value
+    for (const item of bars) {
+      const isChange = item.bar > 0 && tempoMap.value.some((c) => c.bar === item.bar)
+      if (item.bar % labelEvery !== 0 && !isChange) continue
+      marks.push({ t: item.t, label: String(item.bar + 1), ...(isChange ? { tempo: item.bpm } : {}) })
+    }
+    return marks
+  }
+  const step = rulerStepSec.value
+  for (let i = 0; i * step <= maxT; i++) {
+    const t = i * step
+    marks.push({ t, label: formatTime(t) })
+  }
+  return marks
+})
+
 const gridStepSec = computed(() => {
   const pps = store.project.pxPerSecond
   if (rulerMode.value === 'time') {
-    // The finest of these steps that still leaves 16 px between lines.
-    for (const step of [0.1, 0.25, 0.5, 1, 5, 10]) {
-      if (step * pps >= 16) return step
-    }
+    for (const step of [0.1, 0.25, 0.5, 1, 5, 10]) if (step * pps >= 16) return step
     return 10
   }
-  const beatSec = barSec.value / 4
-  const beatPx = beatSec * pps
-  if (beatPx >= 80) return beatSec / 4 // 1/16 note
-  if (beatPx >= 40) return beatSec / 2 // 1/8 note
-  if (beatPx >= 20) return beatSec     // 1/4 note
-  return beatSec * 4                   // 1 bar (4/4 time)
+  return barLayout.value.shortestBar / barSubdivision.value
+})
+
+/** The grid the lanes draw: bar and beat lines from the tempo map (or plain seconds in time mode). */
+const gridLines = computed<{ t: number; major: boolean }[]>(() => {
+  const pps = store.project.pxPerSecond
+  const maxT = timelineWidthPx.value / pps
+  const out: { t: number; major: boolean }[] = []
+  if (rulerMode.value === 'time') {
+    const step = gridStepSec.value
+    const major = rulerStepSec.value
+    for (let i = 0; i * step <= maxT && out.length < 4000; i += 1) {
+      const t = i * step
+      out.push({ t, major: Math.abs(t / major - Math.round(t / major)) < 1e-6 })
+    }
+    return out
+  }
+  const sub = barSubdivision.value
+  const bpm = tempoBpm()
+  const map = tempoMap.value
+  for (const bar of barLayout.value.bars) {
+    const len = barStartTime(bpm, map, bar.bar + 1) - bar.t
+    for (let k = 0; k < sub; k += 1) out.push({ t: bar.t + (k * len) / sub, major: k === 0 })
+    if (out.length > 4000) break
+  }
+  return out
 })
 
 // Track header (w-56) plus the ml-3 gap before time 0 on the ruler and lanes.
@@ -1113,6 +1196,19 @@ const snapCandidates = computed<number[]>(() => {
   for (const lane of store.project.lanes) {
     for (const clip of lane.clips) {
       edges.push(clip.timelineStart, clip.timelineStart + clipDuration(clip, store.project.bpm))
+    }
+  }
+  // The tempo map's bars and beats: a clip can land on any of them.
+  const { bars } = barLayout.value
+  if (bars.length <= 2000) {
+    const bpm = tempoBpm()
+    const map = tempoMap.value
+    for (const bar of bars) {
+      edges.push(bar.t)
+      if (bars.length <= 600) {
+        const len = barStartTime(bpm, map, bar.bar + 1) - bar.t
+        for (let k = 1; k < 4; k += 1) edges.push(bar.t + (len * k) / 4)
+      }
     }
   }
   return edges
@@ -1423,8 +1519,7 @@ async function onDropAudio(laneId: string, payload: { file: File; timelineStart:
         store.error = t('editor.midiEmpty')
         return
       }
-      const bar = barSec.value
-      const at = store.project.snapEnabled ? Math.max(0, Math.round(payload.timelineStart / bar) * bar) : Math.max(0, payload.timelineStart)
+      const at = store.project.snapEnabled ? Math.max(0, snapBar(payload.timelineStart, 'round')) : Math.max(0, payload.timelineStart)
       const baseName = payload.file.name.replace(/\.(mid|midi)$/i, '')
       const tracks = (parsed.tracks ?? []).filter((track) => track.notes.length > 0)
       // An empty project takes the file's starting tempo, so the grid and its notes agree. Note times are already in
@@ -2275,6 +2370,7 @@ onBeforeRouteLeave((_to, _from, next) => {
         <button v-if="moreOpen" type="button" class="tg" :aria-pressed="rollOpen" :title="t('editor.rollTitle')" @click="rollOpen = !rollOpen">{{ t('editor.roll') }}</button>
         <button v-if="moreOpen" type="button" class="tg" :aria-pressed="recordOpen" :title="t('editor.recordTitle')" @click="openRecord">{{ t('editor.record') }}</button>
         <button v-if="moreOpen" type="button" class="tg" :disabled="!compReady" :title="t('editor.compTitle')" @click="compSelected">{{ t('editor.comp') }}</button>
+        <button v-if="moreOpen" type="button" class="tg" :aria-pressed="tempoOpen" :title="t('editor.tempoMapTitle')" @click="openTempo">{{ t('editor.tempoMap') }}</button>
         <!-- one More per area: everything that is not one of the seven controls at rest -->
         <button
           type="button" class="tg" :aria-expanded="moreOpen" :aria-pressed="moreOpen" :title="t('editor.moreTitle')"
@@ -2399,7 +2495,7 @@ onBeforeRouteLeave((_to, _from, next) => {
                     class="absolute inset-y-0.5 flex items-center overflow-hidden rounded-sm border px-1.5"
                     :class="selectedSectionId === s.id ? 'border-accent1/70 bg-accent1/15 text-text' : 'border-border/70 bg-panel-2/60 text-text-dim hover:bg-panel-2'"
                     :style="{ left: s.startSec * store.project.pxPerSecond + 'px', width: ((s.endSec - s.startSec) * store.project.pxPerSecond - 2) + 'px' }"
-                    :title="`${s.name} · ${Math.round((s.endSec - s.startSec) / barSec)} bars`"
+                    :title="`${s.name} · ${Math.max(1, barAt(s.endSec) - barAt(s.startSec))} bars`"
                   >
                     <input
                       v-if="renamingSectionId === s.id"
@@ -2459,7 +2555,7 @@ onBeforeRouteLeave((_to, _from, next) => {
                     class="absolute top-0 bottom-0 border-l border-border/40 pl-1 text-[11px] tabular-nums text-text-dim"
                     :style="{ left: mark.t * store.project.pxPerSecond + 'px' }"
                   >
-                    {{ mark.label }}
+                    {{ mark.label }}<span v-if="mark.tempo" class="ms-1 rounded bg-accent1/15 px-1 text-[10px] text-accent1-text">♩={{ mark.tempo }}</span>
                   </div>
                   <div
                     v-if="store.project.loopRegion?.enabled"
@@ -2515,6 +2611,7 @@ onBeforeRouteLeave((_to, _from, next) => {
                 :snap-candidates="snapCandidates"
                 :grid-step-sec="gridStepSec"
                 :major-step-sec="Math.max(rulerStepSec, gridStepSec)"
+                :grid-lines="gridLines"
                 :snap-enabled="store.project.snapEnabled"
                 :tool="tool"
                 :height-px="laneHeight + (automationOpen ? 64 : 0)"
@@ -2623,6 +2720,37 @@ onBeforeRouteLeave((_to, _from, next) => {
                     type="button" class="accent-gradient rounded-lg px-3 py-1 text-xs font-medium text-white disabled:opacity-50"
                     :disabled="chartBusy" @click="applyChart"
                   >{{ t('editor.chartCreate') }}</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </Teleport>
+
+        <!-- Tempo map: changes at bar boundaries -->
+        <Teleport to="body">
+          <div
+            v-if="tempoOpen" class="fixed inset-0 z-[80] flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
+            role="dialog" aria-modal="true" :aria-label="t('editor.tempoMap')"
+          >
+            <div class="w-[min(94vw,34rem)] rounded-xl border border-border bg-panel shadow-2xl">
+              <div class="flex items-center justify-between border-b border-border px-4 py-2">
+                <strong class="text-sm font-semibold text-text">{{ t('editor.tempoMap') }}</strong>
+                <button type="button" class="rounded-lg border border-border px-2 py-1 text-xs text-text-dim hover:text-text" @click="tempoOpen = false">{{ t('common.cancel') }}</button>
+              </div>
+              <div class="space-y-3 p-4">
+                <p class="text-xs leading-5 text-text-dim">{{ t('editor.tempoMapHint') }}</p>
+                <p v-if="tempoDraft.length === 0" class="text-xs text-text-dim">{{ t('editor.tempoMapEmpty') }}</p>
+                <div v-for="(change, index) in tempoDraft" :key="index" class="flex items-center gap-2 text-xs text-text">
+                  <span class="text-text-dim">{{ t('editor.tempoMapBar') }}</span>
+                  <input type="number" min="1" v-model.number="change.bar" class="w-16 rounded-md border border-border bg-panel-2 px-2 py-1 text-text" />
+                  <span class="text-text-dim">♩=</span>
+                  <input type="number" min="20" max="999" v-model.number="change.bpm" class="w-20 rounded-md border border-border bg-panel-2 px-2 py-1 text-text" />
+                  <span class="text-text-dim">{{ t('editor.tempoMapBpm') }}</span>
+                  <button type="button" class="ms-auto rounded px-1.5 text-text-dim hover:text-text" :aria-label="t('common.remove')" @click="removeTempoChange(index)">✕</button>
+                </div>
+                <div class="flex justify-between gap-2">
+                  <button type="button" class="rounded-md border border-border px-2 py-1 text-xs text-text hover:bg-panel-2" @click="addTempoChange">{{ t('editor.tempoMapAdd') }}</button>
+                  <button type="button" class="accent-gradient rounded-md px-3 py-1 text-xs font-medium text-white" @click="applyTempoMap">{{ t('editor.tempoMapApply') }}</button>
                 </div>
               </div>
             </div>

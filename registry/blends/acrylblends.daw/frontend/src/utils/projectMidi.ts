@@ -7,7 +7,9 @@ interface Note { note: number; startSec: number; durationSec: number; velocity?:
 interface Clip { type?: string; timelineStart?: number; trimStart?: number; notes?: Note[] }
 interface Lane { name?: string; clips?: Clip[]; instrument?: string }
 interface Section { name?: string; startSec?: number }
-interface Project { bpm?: number; lanes?: Lane[]; sections?: Section[] }
+interface Project { bpm?: number; lanes?: Lane[]; sections?: Section[]; tempoMap?: { bar: number; bpm: number }[] }
+
+import { barStartTime, normalizeTempoMap, secondsToBeats, tempoAtBar } from './tempoMap.ts'
 
 const PPQ = 480
 const INSTRUMENT_PROGRAM: Record<string, number> = { piano: 0, triangle: 0, sine: 73, square: 80, sawtooth: 81 }
@@ -49,21 +51,26 @@ function chunk(tag: string, data: Uint8Array): Uint8Array {
 /** The project's MIDI notes as a .mid file. */
 export function projectToMidi(project: Project): Uint8Array<ArrayBuffer> {
   const bpm = typeof project.bpm === 'number' && project.bpm > 0 ? project.bpm : 120
-  const ticksPerSecond = (PPQ * bpm) / 60
-  const toTick = (sec: number): number => Math.max(0, Math.round(sec * ticksPerSecond))
+  const map = normalizeTempoMap(bpm, project.tempoMap)
+  const toTick = (sec: number): number => Math.max(0, Math.round(secondsToBeats(bpm, map, sec) * PPQ))
 
-  // Conductor track: tempo (120 as the default fallback, then the real one), then the time signature 4/4.
-  const tempo = Math.round(60_000_000 / bpm)
+  // Conductor track: the tempo from bar 0 (its bar-0 change if there is one), then one tempo event per change at the
+  // tick of the bar it starts, then the time signature 4/4.
+  const tempoBytes = (value: number): number[] => {
+    const tempo = Math.round(60_000_000 / value)
+    return [0xff, 0x51, 0x03, (tempo >> 16) & 0xff, (tempo >> 8) & 0xff, tempo & 0xff]
+  }
   const conductorEvents: Event[] = [
-    { tick: 0, order: 0, bytes: [0xff, 0x51, 0x03, (tempo >> 16) & 0xff, (tempo >> 8) & 0xff, tempo & 0xff] },
-    { tick: 0, order: 1, bytes: [0xff, 0x58, 0x04, 0x04, 0x02, 0x18, 0x08] },
+    { tick: 0, order: 0, bytes: tempoBytes(tempoAtBar(bpm, map, 0)) },
+    ...map.map((change) => ({ tick: toTick(barStartTime(bpm, map, change.bar)), order: 1, bytes: tempoBytes(change.bpm) })),
+    { tick: 0, order: 2, bytes: [0xff, 0x58, 0x04, 0x04, 0x02, 0x18, 0x08] },
   ]
   // Section markers in the conductor track: a DAW that opens the file shows Intro, Verse, Chorus on its timeline.
   for (const section of project.sections ?? []) {
     const name = String(section.name ?? '').trim()
     if (name === '' || typeof section.startSec !== 'number') continue
     const bytes = [...new TextEncoder().encode(name)]
-    conductorEvents.push({ tick: toTick(Math.max(0, section.startSec)), order: 2, bytes: [0xff, 0x06, ...vlq(bytes.length), ...bytes] })
+    conductorEvents.push({ tick: toTick(Math.max(0, section.startSec)), order: 3, bytes: [0xff, 0x06, ...vlq(bytes.length), ...bytes] })
   }
   const conductor = buildTrack(conductorEvents)
 

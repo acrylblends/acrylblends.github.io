@@ -58,6 +58,8 @@ export interface Section {
   overrides?: Record<string, SectionOverride>
 }
 
+import type { TempoChange } from '../utils/tempoMap'
+
 export interface TimelineProject {
   version: 1
   lanes: TimelineLane[]
@@ -69,6 +71,8 @@ export interface TimelineProject {
   sections?: Section[]
   /** Ripple edit: deleting a clip closes the gap by moving the later clips on that lane left. */
   rippleEdit?: boolean
+  /** Tempo changes at bar boundaries (4/4): the grid, the sections and the MIDI export follow them; clips stay in seconds. */
+  tempoMap?: TempoChange[]
 }
 
 /**

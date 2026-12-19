@@ -5,6 +5,7 @@ import type { ChannelSettings, MasterSettings } from '../audio/mixerEngine'
 import { clipEnd, clipDuration, projectDuration, stretchFactor } from '../audio/timelineTypes'
 import { rippleAfterRemoval } from '../audio/ripple'
 import { transposeNotes } from '../utils/transpose'
+import { normalizeTempoMap, type TempoChange } from '../utils/tempoMap'
 import type { Clip, TimelineLane, TimelineProject } from '../audio/timelineTypes'
 import { i18n } from '../i18n'
 
@@ -622,6 +623,13 @@ export const useEditorStore = defineStore('editor', {
     },
     setBpm(bpm: number) {
       this.project.bpm = Math.max(20, Math.min(999, bpm))
+      this.snapshot()
+    },
+    /** A tempo map at bar boundaries (cleaned): bar 0 keeps the project's BPM; no changes at all clears the map. */
+    setTempoMap(changes: readonly TempoChange[]) {
+      const normalized = normalizeTempoMap(this.project.bpm || 120, changes)
+      if (normalized.length === 0) delete this.project.tempoMap
+      else this.project.tempoMap = normalized
       this.snapshot()
     },
     toggleSnap() {

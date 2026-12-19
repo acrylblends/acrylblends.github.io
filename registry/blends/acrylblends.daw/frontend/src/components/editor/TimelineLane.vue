@@ -17,6 +17,8 @@ const props = defineProps<{
   buffers: Map<string, AudioBuffer>
   snapCandidates: number[]
   gridStepSec: number
+  /** Bar and beat lines from the tempo map (when given, the grid is drawn line by line instead of a CSS pattern). */
+  gridLines?: { t: number; major: boolean }[]
   /** Step of the labelled ruler marks: those grid lines are drawn stronger. */
   majorStepSec: number
   snapEnabled: boolean
@@ -263,8 +265,15 @@ function sourceDurationFor(clip: Clip): number | undefined {
       @dragleave="isDragOver = false"
       @drop.prevent="onDrop"
     >
-      <!-- Grid background -->
-      <div 
+      <!-- Grid: the tempo map's bars and beats when given, else the plain pattern -->
+      <div v-if="gridLines && gridLines.length" class="pointer-events-none absolute inset-0 w-full overflow-hidden">
+        <div
+          v-for="(line, index) in gridLines" :key="index" class="absolute inset-y-0 w-px"
+          :style="{ left: line.t * pxPerSecond + 'px', backgroundColor: line.major ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.06)' }"
+        ></div>
+      </div>
+      <div
+        v-else
         class="pointer-events-none absolute inset-0 w-full"
         :style="{
           backgroundSize: `${majorStepSec * pxPerSecond}px 100%, ${gridStepSec * pxPerSecond}px 100%`,
