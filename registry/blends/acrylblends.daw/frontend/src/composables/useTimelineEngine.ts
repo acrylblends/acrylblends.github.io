@@ -23,7 +23,7 @@ import {
 } from '../audio/timelineEngine'
 import type { ScheduledClip, TimelineGraph, TimelinePlaybackHandle } from '../audio/timelineEngine'
 import { scheduleClips } from '../audio/scheduleClips'
-import { loadSourceBuffer } from '../audio/rangeDecode'
+import { loadSourceBuffers } from '../audio/rangeDecode'
 import type { Clip, TimelineProject } from '../audio/timelineTypes'
 
 export function useTimelineEngine() {
@@ -85,10 +85,10 @@ export function useTimelineEngine() {
       }
     }
     const entries = [...byUrl.entries()]
-    const results = await Promise.allSettled(entries.map(([url, clips]) => loadSourceBuffer(url, clips)))
+    const results = await Promise.allSettled(entries.map(([url, clips]) => loadSourceBuffers(url, clips)))
     const buffers = new Map<string, AudioBuffer>()
     results.forEach((r, i) => {
-      if (r.status === 'fulfilled') buffers.set(r.value.key, r.value.buffer)
+      if (r.status === 'fulfilled') for (const loaded of r.value) buffers.set(loaded.key, loaded.buffer)
       else console.warn(`editor: could not load ${entries[i]![0]}`, r.reason)
     })
     return buffers

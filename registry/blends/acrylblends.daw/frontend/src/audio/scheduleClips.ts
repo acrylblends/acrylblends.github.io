@@ -49,24 +49,6 @@ interface ProjectInput {
 const stretchFactorOf = (clip: ClipInput, projectBpm: number): number =>
   clip.warpEnabled && clip.originalBpm ? clip.originalBpm / (projectBpm || 120) : 1
 
-function chosenBuffer(clip: ClipInput, projectBpm: number, buffers: Map<string, AudioBuffer>): { buffer: AudioBuffer; sf: number; fromSec: number } | null {
-  if (!clip.sourceUrl) return null
-  const sf = stretchFactorOf(clip, projectBpm)
-  if (sf !== 1) {
-    const stretched = buffers.get(`${clip.sourceUrl}_warp_${clip.originalBpm}_${projectBpm || 120}`)
-    if (stretched) return { buffer: stretched, sf, fromSec: 0 }
-  }
-  const source = buffers.get(clip.sourceUrl)
-  if (source) return { buffer: source, sf: 1, fromSec: 0 }
-  // A long source decoded by its used range: stored under `<url>#<fromSec>` (rangeDecode.ts)
-  for (const [key, buffer] of buffers) {
-    if (!key.startsWith(`${clip.sourceUrl}#`)) continue
-    const from = Number(key.slice(clip.sourceUrl.length + 1))
-    if (Number.isFinite(from) && from >= 0) return { buffer, sf: 1, fromSec: from }
-  }
-  return null
-}
-
 export function scheduleClips(project: ProjectInput, buffers: Map<string, AudioBuffer>): ScheduleClipLike[] {
   const clips: ScheduleClipLike[] = []
   const anySolo = project.lanes.some((lane) => lane.clips.some((c) => c.solo))
@@ -83,15 +65,50 @@ export function scheduleClips(project: ProjectInput, buffers: Map<string, AudioB
         })
         continue
       }
-      const chosen = chosenBuffer(clip, project.bpm ?? 120, buffers)
-      if (chosen) {
-        // A range-decoded buffer starts at `fromSec` of the source: offsets into it are the trims minus that.
-        const from = chosen.fromSec
+      // The source's buffers: the whole file, the stretched one, or the ranged windows (`<url>#<fromSec>`) — a
+      // windowed source schedules one piece per decoded window, so its played parts fill in as the windows arrive.
+      const projectBpm = project.bpm ?? 120
+      const stretched = clip.sourceUrl && stretchFactorOf(clip, projectBpm) !== 1
+        ? buffers.get(`${clip.sourceUrl}_warp_${clip.originalBpm}_${projectBpm}`)
+        : undefined
+      const whole = clip.sourceUrl ? buffers.get(clip.sourceUrl) : undefined
+      if (stretched) {
         laneClips.push({
-          laneIndex, type: 'audio', buffer: chosen.buffer, timelineStart: clip.timelineStart,
-          trimStart: Math.max(0, clip.trimStart - from), trimEnd: Math.max(0, clip.trimEnd - from),
-          fadeInDuration: clip.fadeInDuration, fadeOutDuration: clip.fadeOutDuration, stretchFactor: chosen.sf,
+          laneIndex, type: 'audio', buffer: stretched, timelineStart: clip.timelineStart, trimStart: clip.trimStart, trimEnd: clip.trimEnd,
+          fadeInDuration: clip.fadeInDuration, fadeOutDuration: clip.fadeOutDuration, stretchFactor: stretchFactorOf(clip, projectBpm),
         })
+      } else if (whole) {
+        laneClips.push({
+          laneIndex, type: 'audio', buffer: whole, timelineStart: clip.timelineStart, trimStart: clip.trimStart, trimEnd: clip.trimEnd,
+          fadeInDuration: clip.fadeInDuration, fadeOutDuration: clip.fadeOutDuration, stretchFactor: 1,
+        })
+      } else if (clip.sourceUrl) {
+        const windows: { buffer: AudioBuffer; from: number }[] = []
+        for (const [key, buffer] of buffers) {
+          if (!key.startsWith(`${clip.sourceUrl}#`)) continue
+          const from = Number(key.slice(clip.sourceUrl.length + 1))
+          if (Number.isFinite(from) && from >= 0) windows.push({ buffer, from })
+        }
+        windows.sort((a, b) => a.from - b.from)
+        for (const window of windows) {
+          // The window covers source seconds [from, from + its length]; the clip uses [trimStart, trimEnd).
+          const from = window.from
+          const to = from + window.buffer.duration
+          const a = Math.max(clip.trimStart, from)
+          const b = Math.min(clip.trimEnd, to)
+          if (b - a <= 1e-6) continue
+          const atClipStart = a <= clip.trimStart + 1e-6
+          const atClipEnd = b >= clip.trimEnd - 1e-6
+          laneClips.push({
+            laneIndex, type: 'audio', buffer: window.buffer,
+            timelineStart: clip.timelineStart + (a - clip.trimStart),
+            trimStart: a - from, trimEnd: b - from,
+            // The fades belong to the clip's own edges, not to the seams between windows.
+            fadeInDuration: atClipStart ? clip.fadeInDuration : undefined,
+            fadeOutDuration: atClipEnd ? clip.fadeOutDuration : undefined,
+            stretchFactor: 1,
+          })
+        }
       }
     }
     laneClips.sort((a, b) => a.timelineStart - b.timelineStart)

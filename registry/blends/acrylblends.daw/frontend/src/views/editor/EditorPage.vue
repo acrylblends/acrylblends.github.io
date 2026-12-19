@@ -17,7 +17,7 @@ import { encodeOffThread } from '../../audio/encodeWorkerClient'
 import { exportForDaw } from '../../utils/dawExport'
 import { parseMidiBytes } from '../../audio/miniMidiPlayer'
 import { saveUserTemplate } from '../../utils/userTemplates'
-import { loadSourceBuffer } from '../../audio/rangeDecode'
+import { ensureWindows, loadAllWindows, loadSourceBuffers, resetWindowPlans } from '../../audio/rangeDecode'
 import { useReferenceStore } from '../../stores/reference'
 import { scopeProject, type ExportScope } from '../../utils/exportScope'
 import { CHART_MAX_BARS, chartToTimeline, type ChartInput } from '../../utils/chartTimeline'
@@ -312,6 +312,26 @@ function activeLoop(sec: number): { start: number; end: number } | null {
   return r?.enabled && r.end > r.start && sec < r.end ? r : null
 }
 
+let lastWindowPrefetch = -Infinity
+let windowPrefetchBusy = false
+/** Fetches the next windows of every windowed source around the playhead; a newly loaded needed window reschedules. */
+async function prefetchWindows(): Promise<void> {
+  if (windowPrefetchBusy) return
+  windowPrefetchBusy = true
+  try {
+    const added = await ensureWindows(store.playheadSec)
+    if (added.length === 0) return
+    const next = new Map(buffers.value)
+    for (const item of added) next.set(item.key, item.buffer)
+    buffers.value = next
+    if (store.playing && added.some((item) => item.start <= store.playheadSec + 5)) seek(store.playheadSec)
+  } catch {
+    // the next tick tries again
+  } finally {
+    windowPrefetchBusy = false
+  }
+}
+
 function stopTicking(): void {
   if (rafId != null) cancelAnimationFrame(rafId)
   rafId = null
@@ -350,6 +370,11 @@ function tick(): void {
   }
 
   store.playheadSec = currentTime
+  // Windowed playback: fetch the windows around the playhead before they are needed (one pass at a time).
+  if (ctx.currentTime - lastWindowPrefetch > 0.5) {
+    lastWindowPrefetch = ctx.currentTime
+    void prefetchWindows()
+  }
   followPlayhead(prevSec)
   laneLevels.value = store.project.lanes.map((_, i) => engine.getLaneLevel(i))
   masterLevel.value = engine.getMasterLevel()
@@ -1353,6 +1378,13 @@ async function doExport(): Promise<void> {
     const signature = renderSignature(exportProject)
     let raw: AudioBuffer
     let reused = false
+    // A windowed source plays window by window; an export needs all of them.
+    const pendingWindows = await loadAllWindows()
+    if (pendingWindows.length > 0) {
+      const next = new Map(buffers.value)
+      for (const item of pendingWindows) next.set(item.key, item.buffer)
+      buffers.value = next
+    }
     if (lastRenderCache !== null && lastRenderCache.signature === signature) {
       raw = lastRenderCache.buffer
       reused = true
@@ -1470,6 +1502,7 @@ async function restoreTrashed(): Promise<void> {
 async function load(options?: { keepPrevious?: boolean }): Promise<void> {
   const token = ++loadToken
   externalChange.value = false
+  resetWindowPlans()
   void loadTrashed()
   pause()
   engine.teardown()
@@ -1661,8 +1694,8 @@ watch(
           try {
             // A long WAV is decoded only for the range its clips use (loadSourceBuffer), like the initial load.
             const clipsOfUrl = store.project.lanes.flatMap((l) => l.clips).filter((c) => c.sourceUrl === clip.sourceUrl)
-            const loaded = await loadSourceBuffer(clip.sourceUrl, clipsOfUrl)
-            if (!hasSourceBuffer(clip.sourceUrl)) buffers.value.set(loaded.key, loaded.buffer)
+            const loaded = await loadSourceBuffers(clip.sourceUrl, clipsOfUrl)
+            if (!hasSourceBuffer(clip.sourceUrl)) for (const item of loaded) buffers.value.set(item.key, item.buffer)
           } catch {}
         }
         

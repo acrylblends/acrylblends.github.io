@@ -105,7 +105,7 @@ export function warpKey(clip: Pick<Clip, 'sourceUrl' | 'originalBpm'>, projectBp
  * time instead of applying the new ratio to a buffer that was never stretched.
  */
 export function clipBuffer(
-  clip: Pick<Clip, 'sourceUrl' | 'warpEnabled' | 'originalBpm'>,
+  clip: Pick<Clip, 'sourceUrl' | 'warpEnabled' | 'originalBpm' | 'trimStart'>,
   projectBpm: number,
   buffers: Map<string, AudioBuffer>,
 ): { buffer: AudioBuffer; sf: number; fromSec: number } | null {
@@ -117,13 +117,18 @@ export function clipBuffer(
   }
   const source = buffers.get(clip.sourceUrl)
   if (source) return { buffer: source, sf: 1, fromSec: 0 }
-  // A long source decoded only for the range its clips use: stored under `<url>#<fromSec>` (see rangeDecode.ts).
+  // A long source decoded by its used range or in windows: stored under `<url>#<fromSec>` (see rangeDecode.ts).
+  // Prefer the window that covers the clip's start; otherwise the earliest one (the drawing clamps what is missing).
+  let earliest: { buffer: AudioBuffer; fromSec: number } | null = null
   for (const [key, buffer] of buffers) {
     if (!key.startsWith(`${clip.sourceUrl}#`)) continue
     const from = Number(key.slice(clip.sourceUrl.length + 1))
-    if (Number.isFinite(from) && from >= 0) return { buffer, sf: 1, fromSec: from }
+    if (!Number.isFinite(from) || from < 0) continue
+    const trimStart = Number(clip.trimStart) || 0
+    if (trimStart >= from - 1e-6 && trimStart <= from + buffer.duration + 1e-6) return { buffer, sf: 1, fromSec: from }
+    if (!earliest || from < earliest.fromSec) earliest = { buffer, fromSec: from }
   }
-  return null
+  return earliest ? { buffer: earliest.buffer, sf: 1, fromSec: earliest.fromSec } : null
 }
 
 export function clipDuration(clip: Clip, projectBpm: number = 120): number {
