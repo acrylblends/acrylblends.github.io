@@ -386,7 +386,7 @@ npm run dev</code></pre>
         <tr><td>007</td><td>Notes and score</td><td>done</td><td>Piano roll, MIDI drop/export (multi-track to lanes, tempo), clip ↔ staff editing, MusicXML.</td></tr>
         <tr><td>008</td><td>Agent actions and playback</td><td>active</td><td>24 tools: analyse, play/stop/loop, sections, harmony, mix, sketch, transpose; slash commands; open: result cards (frame-side), per-message undo grouping.</td></tr>
         <tr><td>009</td><td>Export and interchange</td><td>done</td><td>Loudness, scopes (all/loop/selection/section/lane), tags, MIDI markers, MusicXML, stems/DAWproject, render reuse, progress + cancel, worker encode.</td></tr>
-        <tr><td>010</td><td>Audio engine performance</td><td>active</td><td>Diagnostics, warp cache, non-blocking encode, render reuse; open: streaming long audio.</td></tr>
+        <tr><td>010</td><td>Audio engine performance</td><td>done</td><td>Diagnostics, warp cache, non-blocking encode, render reuse, used-range decode and windowed playback (30 s windows; an export loads all), render budget in CI.</td></tr>
         <tr><td>011</td><td>Onboarding and templates</td><td>done</td><td>First-run card, built-in and your templates, empty states, tour with a template handoff, seven-control Write mode.</td></tr>
         <tr><td>012</td><td>Keyboard and accessibility</td><td>done</td><td>Skip link, focus ring, shortcut sheet, timeline as a region, playhead as a slider, seven-control Write mode, RTL rehearsed in Arabic and Hebrew, zoom/overflow audit.</td></tr>
         <tr><td>013</td><td>Release and desktop</td><td>active</td><td>Tag → release workflow, CI on main, desktop wrapper removed (the frame is the desktop); installers shell-side.</td></tr>
@@ -394,7 +394,6 @@ npm run dev</code></pre>
       </table>
       <p><b>What is still open</b> — and why, with the full list in <code>specs/OPEN.md</code>:</p>
       <ul>
-        <li><b>Windowed streaming (010)</b> — a long WAV is decoded only for the range its clips use (0.14.2); MP3 and other formats still decode whole, and playback is not windowed as the playhead advances. The design is in <code>specs/010</code>.</li>
         <li><b>Beat-anchored tempo map (003)</b> — a tempo map at bar boundaries now moves the grid, ruler, sections and the MIDI export (0.17.1); clips, notes and sections still store seconds, so a change moves the bars over them instead of stretching the clips.</li>
         <li><b>Agent result cards (008)</b> — the chat is the frame's; the app's 24 tools already return clean <code>{id, name, open}</code> data.</li>
         <li><b>Signed installers, auto-update, desktop menus (013)</b> — owned by the ACRYL desktop shell; the tag → release workflow and CI live here.</li>

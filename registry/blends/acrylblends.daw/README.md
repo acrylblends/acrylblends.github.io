@@ -24,7 +24,7 @@ The blend is the app: `blend.yaml` lists the plugins, and the studio's pages and
 
 ## Status
 
-The 0.9–0.16 programme is delivered slice by slice (see [CHANGELOG.md](CHANGELOG.md)). 0.15.4–0.16.1 also brought ACRYL Composer's harmony workstation into the studio: the hook lab, lead-sheet charts, the circle-of-fifths and Identify panels, the sampled piano, backing-track styles, the melody scratchpad, transpose and the falling-note roll. What is deliberately open, and why, is short and written down in [specs/OPEN.md](specs/OPEN.md): windowed playback for clips that use many minutes (used-range streaming already covers long WAVs and other formats), comping (needs a take recorder), tempo-map editing (a beat-anchored migration), the frame's chat result cards, and the shell-owned installers, auto-update and desktop menus.
+The 0.9–0.17 programme is delivered slice by slice (see [CHANGELOG.md](CHANGELOG.md)). 0.15.4–0.16.1 brought ACRYL Composer's harmony workstation into the studio (hook lab, lead-sheet charts, circle of fifths and Identify, sampled piano, backing-track styles, melody scratchpad, transpose, falling-note roll); 0.17 adds takes and comping, a tempo map at bar boundaries, and windowed playback for long used ranges. What is deliberately open, and why, is short and written down in [specs/OPEN.md](specs/OPEN.md): the beat-anchored tempo-map migration, the frame's chat result cards, and the shell-owned installers, auto-update and desktop menus.
 
 ## Quick start
 
