@@ -7,6 +7,7 @@
  *   agent calls through app_actions and app_do.
  * - DSH tools registered in the frame chat's `tools` registry when it exists (ctx.inject, so the app runs fine without it).
  */
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
 import { Acryl, type Context as RouteContext } from '@acryldev/blends'
@@ -18,7 +19,7 @@ import type {} from '../content/index.ts'
 import type { ContentService } from '../content/index.ts'
 import type {} from '../practice/index.ts'
 import type { PracticeInfo, PracticeService } from '../practice/index.ts'
-import { verifyCall } from './call-signature.ts'
+import { createKit, type Kit } from '@acryldev/webboxes-kit'
 
 const PRACTICE_FIELDS = [
   'name', 'legalName', 'owner', 'street', 'zip', 'city', 'country', 'phone', 'emergencyPhone', 'emergencyService',
@@ -281,150 +282,200 @@ function safeEqual(left: string, right: string): boolean {
   return timingSafeEqual(a, b)
 }
 
-export interface OperationsCaller {
-  readonly headers: Headers
-  readonly remoteAddress?: string
-  readonly env?: Readonly<Record<string, string | undefined>>
-  readonly method?: string
-  readonly path?: string
-  readonly body?: string
-  /** Unix seconds; defaults to the current time. */
-  readonly now?: number
-  /** Remembers accepted call ids inside the signature window (replay protection). */
-  readonly seen?: { has(id: string): boolean; add(id: string): void }
+const BODY_MESSAGE = 'Send a JSON object body (at most 64000 characters).'
+const INPUT_ERROR_PREFIX = '__webboxes_input_error__:'
+const REFUSED_BODY = { error: 'The call is not signed by the platform.' }
+
+type Env = Readonly<Record<string, string | undefined>>
+
+const jsonResponse = (status: number, body: unknown): Response =>
+  Response.json(body, { status, headers: { 'cache-control': 'no-store' } })
+
+const envText = (value: string | undefined): string => (value ?? '').trim()
+
+/** True in a WebBoxes box: the kit's platform provider needs both the broker URL and the box token. */
+export function isBoxEnv(env: Env = process.env): boolean {
+  return envText(env.WEBBOXES_BROKER_URL) !== '' && envText(env.WEBBOXES_BOX_TOKEN) !== ''
 }
 
-export interface CallChecks {
-  readonly secret: string
-  readonly allowUnsigned?: boolean
-}
-
-/**
- * The broker call signature settings (WebBoxes spec 001 TD-013): the per-box WEBBOXES_WEBHOOK_SECRET signs every call the broker forwards.
- * WEBBOXES_ALLOW_UNSIGNED_CALLS=1 is the one-release compatibility flag for unsigned calls with the envelope headers only. Read per request,
- * never at module load. Without a secret nothing can be verified.
- */
-export function callChecksFromEnv(env: Readonly<Record<string, string | undefined>> = process.env): CallChecks | undefined {
-  const secret = (env.WEBBOXES_WEBHOOK_SECRET ?? '').trim()
-  return secret === '' ? undefined : { secret, allowUnsigned: env.WEBBOXES_ALLOW_UNSIGNED_CALLS === '1' }
+/** A matching operations token (DENTAL_OPERATIONS_TOKEN), compared in constant time. */
+export function operationsTokenAllowed(headers: Headers, env: Env = process.env): boolean {
+  const expected = envText(env.DENTAL_OPERATIONS_TOKEN)
+  if (expected === '') return false
+  const authorization = headers.get('authorization') ?? ''
+  const presented = authorization.toLowerCase().startsWith('bearer ')
+    ? authorization.slice(7).trim()
+    : (headers.get('x-dental-operations-token') ?? '').trim()
+  return presented !== '' && safeEqual(presented, expected)
 }
 
 const isLoopbackAddress = (address: string | undefined): boolean =>
   address === '127.0.0.1' || address === '::1' || address === '::ffff:127.0.0.1' || (address !== undefined && address.startsWith('127.'))
 const isLoopbackHost = (host: string): boolean => /^(127\.|localhost(\b|:)|\[::1\](:|$)|::1(:|$))/i.test(host.trim())
 
-/**
- * Who may call the operations.
- * - With DENTAL_OPERATIONS_TOKEN set: a matching bearer token (constant time), on a box or outside it.
- * - On a WebBoxes box: a direct loopback call to the app's own port (the box agent's app_do, which carries no signature; the public gate
- *   reaches the app with the public Host and a non-loopback peer), or a broker call whose signature verifies with WEBBOXES_WEBHOOK_SECRET
- *   (the signed string covers method, path, body hash and the envelope headers). With WEBBOXES_ALLOW_UNSIGNED_CALLS=1 an unsigned call is
- *   accepted only when all three signature headers are absent and the envelope carries an org; a partly present or wrong signature is
- *   always refused.
- * - Everything else is refused with one generic 401.
- */
-export function operationsCallerAllowed(input: OperationsCaller): boolean {
-  const env = input.env ?? process.env
-  const expectedToken = (env.DENTAL_OPERATIONS_TOKEN ?? '').trim()
-  if (expectedToken !== '') {
-    const authorization = input.headers.get('authorization') ?? ''
-    const presented = authorization.toLowerCase().startsWith('bearer ')
-      ? authorization.slice(7).trim()
-      : (input.headers.get('x-dental-operations-token') ?? '').trim()
-    if (presented !== '' && safeEqual(presented, expectedToken)) return true
+/** The box agent's direct loopback call (app_do), which carries no broker signature; the public gate never matches this. */
+function isDirectBoxCall(c: RouteContext): boolean {
+  try {
+    return isLoopbackAddress(getConnInfo(c).remote.address) && isLoopbackHost(c.req.raw.headers.get('host') ?? '')
+  } catch {
+    return false
   }
-  const inBox = (env.WEBBOXES_BROKER_URL ?? '').trim() !== '' || (env.WEBBOXES_BOX_TOKEN ?? '').trim() !== ''
-  if (!inBox) return false
-  if (isLoopbackAddress(input.remoteAddress) && isLoopbackHost(input.headers.get('host') ?? '')) return true
-  const checks = callChecksFromEnv(env)
-  if (checks === undefined) return false
-  const headers: Record<string, string> = {}
-  input.headers.forEach((value, key) => {
-    headers[key] = value
-  })
-  const verified = verifyCall({
-    secret: checks.secret,
-    headers,
-    method: input.method ?? 'POST',
-    path: input.path ?? '',
-    body: input.body ?? '',
-    now: input.now ?? Math.floor(Date.now() / 1000),
-    allowUnsigned: checks.allowUnsigned === true,
-    ...(input.seen === undefined ? {} : { seen: input.seen }),
-  })
-  if (!verified.ok) return false
-  // The compatibility path trusts the envelope headers as before, so it still needs the org an unsigned broker call carried; the public gate strips webboxes-* from visitors.
-  if (verified.callId === undefined && verified.envelope.org.trim() === '') return false
-  return true
 }
 
-/** The HTTP operations a WebBoxes box agent or the broker calls (declared in blend.yaml under spec.offers.operations). */
-function operationsApp(ops: SiteOperations): Acryl {
-  const app = new Acryl()
-  const rawBodies = new WeakMap<Request, string>()
-  // Call ids accepted inside the signature window, forgotten after it (replay protection).
-  const acceptedCalls = new Map<string, number>()
-  const seen = {
-    has: (id: string) => acceptedCalls.has(id),
-    add: (id: string) => {
-      const now = Date.now()
-      for (const [known, at] of acceptedCalls) if (now - at > 600_000) acceptedCalls.delete(known)
-      acceptedCalls.set(id, now)
-    },
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+interface OperationEntry {
+  readonly run: (input: Record<string, unknown>) => Promise<unknown>
+}
+
+function operationTable(ops: SiteOperations): Record<string, OperationEntry> {
+  return {
+    'site.overview': { run: () => ops.overview() },
+    'site.get_content': { run: (input) => ops.getContent(input) },
+    'site.propose_content_change': { run: (input) => ops.proposeContentChange(input) },
+    'site.propose_settings_change': { run: (input) => ops.proposeSettingsChange(input) },
+    'site.list_proposals': { run: (input) => ops.listProposals(input) },
   }
-  const refuse = (c: RouteContext): Response => c.json({ error: 'Operations are not available to this caller.' }, 401)
-  app.use(async (c, next) => {
-    let raw = ''
-    if (c.req.method === 'POST') {
-      try {
-        raw = await c.req.text()
-      } catch {
-        return refuse(c)
+}
+
+/** The operation name from a request path, at /operations/ or under a host mount prefix such as /app/operations/. */
+function operationNameOf(url: string): string {
+  const pathname = new URL(url).pathname
+  const marker = '/operations/'
+  const at = pathname.lastIndexOf(marker)
+  if (at === -1) return ''
+  try {
+    return decodeURIComponent(pathname.slice(at + marker.length))
+  } catch {
+    return pathname.slice(at + marker.length)
+  }
+}
+
+/**
+ * The HTTP operations a WebBoxes box agent or the broker calls (declared in blend.yaml under spec.offers.operations).
+ * In a box the WebBoxes kit serves them: it verifies the broker's signed call at the operation path or under the app's mount prefix
+ * (/app/operations/<name>), refuses an unsigned call with one generic 401 and keeps the replay window. Outside a box, and for the box
+ * agent's direct loopback call or a matching operations token, the same operations run directly.
+ */
+export function operationsApp(ops: SiteOperations): Acryl {
+  const app = new Acryl()
+  const table = operationTable(ops)
+  const requestContext = new AsyncLocalStorage<{ readonly oversized: boolean; readonly badBody: boolean }>()
+  let cached: { readonly key: string; readonly kit: Kit } | undefined
+
+  const envKey = (env: Env): string =>
+    [env.WEBBOXES_BROKER_URL, env.WEBBOXES_BOX_TOKEN, env.WEBBOX_ID, env.WEBBOXES_WEBHOOK_SECRET].map((value) => value ?? '').join('\n')
+
+  const kitFor = (env: Env): Kit | undefined => {
+    if (!isBoxEnv(env)) return undefined
+    const key = envKey(env)
+    if (cached?.key === key) return cached.kit
+    try {
+      const kit = createKit({ env })
+      for (const [name, entry] of Object.entries(table)) {
+        kit.boxes.offer(name, async (input) => {
+          const state = requestContext.getStore()
+          if (state?.oversized === true || state?.badBody === true || !isRecord(input))
+            throw new Error(`${INPUT_ERROR_PREFIX}${BODY_MESSAGE}`)
+          try {
+            return await entry.run(input)
+          } catch (error) {
+            if (error instanceof ToolInputError) throw new Error(`${INPUT_ERROR_PREFIX}${error.message}`)
+            throw error
+          }
+        })
       }
-      rawBodies.set(c.req.raw, raw)
+      cached = { key, kit }
+      return kit
+    } catch (error) {
+      console.error('agent-tools: could not create the WebBoxes kit:', error)
+      return undefined
     }
-    if (
-      !operationsCallerAllowed({
-        headers: c.req.raw.headers,
-        remoteAddress: getConnInfo(c).remote.address,
-        method: c.req.method,
-        path: new URL(c.req.url).pathname,
-        body: raw,
-        now: Math.floor(Date.now() / 1000),
-        seen,
-      })
-    )
-      return refuse(c)
-    await next()
-  })
-  const handle = async (c: RouteContext, run: (body: Record<string, unknown>) => Promise<unknown>): Promise<Response> => {
-    const raw = rawBodies.get(c.req.raw) ?? ''
-    if (raw.length > MAX_BODY_BYTES) return c.json({ error: 'Send a JSON object body (at most 64000 characters).' }, 400)
-    let body: Record<string, unknown>
-    if (raw.trim() === '') body = {}
+  }
+
+  const refuse = (): Response => jsonResponse(401, REFUSED_BODY)
+
+  const handleDirect = async (c: RouteContext): Promise<Response> => {
+    let raw = ''
+    try {
+      raw = await c.req.text()
+    } catch {
+      return refuse()
+    }
+    if (raw.length > MAX_BODY_BYTES) return jsonResponse(400, { error: BODY_MESSAGE })
+    let input: Record<string, unknown> = {}
+    if (raw.trim() !== '') {
+      try {
+        const parsed: unknown = JSON.parse(raw)
+        if (!isRecord(parsed)) return jsonResponse(400, { error: BODY_MESSAGE })
+        input = parsed
+      } catch {
+        return jsonResponse(400, { error: BODY_MESSAGE })
+      }
+    }
+    const entry = table[operationNameOf(c.req.url)]
+    if (entry === undefined) return jsonResponse(404, { error: 'no such operation' })
+    try {
+      return jsonResponse(200, await entry.run(input))
+    } catch (error) {
+      if (error instanceof ToolInputError) return jsonResponse(400, { error: error.message })
+      console.error('site operation failed:', error)
+      return jsonResponse(500, { error: 'Internal error.' })
+    }
+  }
+
+  const handleKit = async (c: RouteContext, kit: Kit): Promise<Response> => {
+    let raw = ''
+    try {
+      raw = await c.req.raw.clone().text()
+    } catch {
+      raw = ''
+    }
+    const oversized = raw.length > MAX_BODY_BYTES
+    let badBody = false
+    if (raw.trim() === '') badBody = raw !== ''
     else {
       try {
         const parsed: unknown = JSON.parse(raw)
-        if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) throw new Error('not an object')
-        body = parsed as Record<string, unknown>
+        badBody = !isRecord(parsed)
       } catch {
-        return c.json({ error: 'Send a JSON object body (at most 64000 characters).' }, 400)
+        badBody = true
       }
     }
-    try {
-      return c.json(await run(body), 200)
-    } catch (error) {
-      if (error instanceof ToolInputError) return c.json({ error: error.message }, 400)
-      console.error('site operation failed:', error)
-      return c.json({ error: 'Internal error.' }, 500)
+    const answer = await requestContext.run({ oversized, badBody }, () => kit.handle(c.req.raw))
+    if (answer === null) return jsonResponse(404, { error: 'no such operation' })
+    if (answer.status === 500) {
+      const body = (await answer.clone().json().catch(() => null)) as { error?: unknown } | null
+      const message = typeof body?.error === 'string' ? body.error : ''
+      if (message.startsWith(INPUT_ERROR_PREFIX)) return jsonResponse(400, { error: message.slice(INPUT_ERROR_PREFIX.length) })
+      if (oversized || badBody) return jsonResponse(400, { error: BODY_MESSAGE })
+      console.error('site operation failed:', message)
+      return jsonResponse(500, { error: 'Internal error.' })
     }
+    return answer
   }
+
+  const serve = async (c: RouteContext): Promise<Response> => {
+    const env = process.env
+    if (operationsTokenAllowed(c.req.raw.headers, env)) return handleDirect(c)
+    if (isBoxEnv(env) && isDirectBoxCall(c)) return handleDirect(c)
+    const kit = kitFor(env)
+    if (kit === undefined) return refuse()
+    // The unsigned compatibility flag trusts the envelope headers, so like before it still needs the org an unsigned broker call carries;
+    // the public gate strips every webboxes-* header from visitors.
+    const headers = c.req.raw.headers
+    const signed = headers.has('webboxes-signature') || headers.has('webboxes-timestamp') || headers.has('webboxes-call-id')
+    if (!signed && (headers.get('webboxes-org') ?? '').trim() === '') return refuse()
+    return handleKit(c, kit)
+  }
+
   app
-    .post('/site.overview', (c) => handle(c, () => ops.overview()))
-    .post('/site.get_content', (c) => handle(c, (body) => ops.getContent(body)))
-    .post('/site.propose_content_change', (c) => handle(c, (body) => ops.proposeContentChange(body)))
-    .post('/site.propose_settings_change', (c) => handle(c, (body) => ops.proposeSettingsChange(body)))
-    .post('/site.list_proposals', (c) => handle(c, (body) => ops.listProposals(body)))
+    .post('/site.overview', (c) => serve(c))
+    .post('/site.get_content', (c) => serve(c))
+    .post('/site.propose_content_change', (c) => serve(c))
+    .post('/site.propose_settings_change', (c) => serve(c))
+    .post('/site.list_proposals', (c) => serve(c))
   return app
 }
 

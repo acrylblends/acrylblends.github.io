@@ -5,5 +5,5 @@
 - **Artwork**: the tooth mark, favicon, hero poster SVG, hero artwork and the inline icons are original SVG in this repository (own work, MIT with the project).
 - **Fonts**: the system font stack of the visitor's device; no web fonts are loaded.
 - **Map**: OpenStreetMap embed and link, loaded only after the visitor agrees to external media; data copyright OpenStreetMap contributors (ODbL).
-- **Framework**: ACRYL Blends (`@acryldev/blends`) and its library plugins copied by create-blends; see the repository licences in `plugins/*/LICENSE`.
+- **Framework**: ACRYL Blends (`@acryldev/blends`), `@acryldev/webboxes-kit` 0.2.1 and its library plugins copied by create-blends; see the repository licences in `plugins/*/LICENSE`.
 - **Inspiration**: the section structure of ordinary Austrian dental practice sites (treatments, team, practice, new patients, insurance, FAQ, contact, online booking, legal pages) was used as a checklist. No text, photo or design was copied from any other practice's website, including the reference sites looked at for inspiration.
