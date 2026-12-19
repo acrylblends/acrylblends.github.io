@@ -566,6 +566,26 @@ export const useEditorStore = defineStore('editor', {
       if (this.selectedClipId && !lane.clips.some((c) => c.id === this.selectedClipId)) this.selectedClipId = null
       this.snapshot()
     },
+    /**
+     * Comping: on the selected clip's lane, keep `keepClipId` and cut every other clip out of [startSec, endSec).
+     * The chosen take is already there; the other takes are split and the middle pieces removed (each cut undoable).
+     * Returns how many other clips were touched.
+     */
+    compLane(laneId: string, keepClipId: string, startSec: number, endSec: number): number {
+      const lane = this.project.lanes.find((l) => l.id === laneId)
+      if (!lane || endSec <= startSec + 0.001) return 0
+      if (!lane.clips.some((c) => c.id === keepClipId)) return 0
+      let changed = 0
+      for (const clip of lane.clips.filter((c) => c.id !== keepClipId)) {
+        const from = Math.max(startSec, clip.timelineStart)
+        const to = Math.min(endSec, clipEnd(clip, this.project.bpm))
+        if (to <= from + 0.001) continue
+        this.eraseClipRange(clip.id, from, to)
+        changed += 1
+      }
+      if (changed > 0) this.selectedClipId = keepClipId
+      return changed
+    },
     updateClip(clipId: string, patch: Partial<Clip>, commit = false) {
       for (const lane of this.project.lanes) {
         const clip = lane.clips.find((c) => c.id === clipId)

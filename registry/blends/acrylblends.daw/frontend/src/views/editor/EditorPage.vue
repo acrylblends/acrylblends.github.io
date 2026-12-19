@@ -43,6 +43,7 @@ import { loadPianoSamples } from '../../audio/sampledPiano'
 import ScoreEditor from '../../components/score/ScoreEditor.vue'
 import TheoryDrawer from '../../components/editor/TheoryDrawer.vue'
 import RollView from '../../components/editor/RollView.vue'
+import RecordPanel from '../../components/editor/RecordPanel.vue'
 import { scoreToAbc } from '../../audio/score/write'
 import { abcToScore } from '../../audio/score/parse'
 import { clipNotesFromScore, scoreFromClipNotes } from '../../audio/score/bridge'
@@ -604,6 +605,7 @@ interface TheoryBar { bar: number; startSec: number; endSec: number; numbers: nu
 interface TheoryKey { root: number; name: string; mode: string; score: number }
 const theoryOpen = ref(false)
 const rollOpen = ref(false)
+const recordOpen = ref(false)
 
 // ---- diagnostics: what the project holds and what the audio thread is doing ----
 const diagOpen = ref(false)
@@ -801,6 +803,55 @@ async function refreshTheory(): Promise<void> {
     theoryLoading.value = false
   }
 }
+// ---- takes: the microphone recorder and comping over overlapping clips on one lane ----
+function openRecord(): void {
+  if (store.project.lanes.length === 0) store.addLane()
+  recordOpen.value = !recordOpen.value
+}
+function takeName(laneId: string): string {
+  const lane = store.project.lanes.find((l) => l.id === laneId)
+  return `Take ${(lane?.clips.length ?? 0) + 1}`
+}
+async function onTakeRecorded(take: { url: string; name: string; startSec: number; durationSec: number; laneId: string }): Promise<void> {
+  try {
+    const buffer = await decodeStem(take.url)
+    buffers.value.set(take.url, buffer)
+  } catch (e) {
+    store.error = e instanceof Error ? e.message : String(e)
+    return
+  }
+  const lane = store.project.lanes.find((l) => l.id === take.laneId)
+  if (!lane) return
+  const id = crypto.randomUUID()
+  store.addClip(lane.id, {
+    id, type: 'audio', sourceLabel: take.name, sourceUrl: take.url,
+    timelineStart: Math.max(0, take.startSec), trimStart: 0, trimEnd: take.durationSec,
+    fadeInDuration: 0.01, fadeOutDuration: 0.03,
+  })
+  store.selectedClipId = id
+  store.selectedLaneId = lane.id
+}
+const compTarget = computed(() => {
+  const id = store.selectedClipId
+  if (!id) return null
+  for (const lane of store.project.lanes) {
+    const clip = lane.clips.find((c) => c.id === id)
+    if (clip) return { lane, clip }
+  }
+  return null
+})
+const compRegion = computed(() => {
+  const loop = store.project.loopRegion
+  return loop && Number(loop.end) > Number(loop.start) ? { start: Number(loop.start), end: Number(loop.end) } : null
+})
+const compReady = computed(() => !!compTarget.value && !!compRegion.value && compTarget.value.lane.clips.length > 1)
+function compSelected(): void {
+  const target = compTarget.value
+  const region = compRegion.value
+  if (!target || !region) return
+  store.compLane(target.lane.id, target.clip.id, region.start, region.end)
+}
+
 function toggleTheory(): void {
   theoryOpen.value = !theoryOpen.value
   if (theoryOpen.value) void refreshTheory()
@@ -2222,6 +2273,8 @@ onBeforeRouteLeave((_to, _from, next) => {
         >{{ t('editor.theory') }}</button>
         <button v-if="moreOpen" type="button" class="tg" :aria-pressed="diagOpen" @click="diagOpen = !diagOpen">{{ t('editor.diagnostics') }}</button>
         <button v-if="moreOpen" type="button" class="tg" :aria-pressed="rollOpen" :title="t('editor.rollTitle')" @click="rollOpen = !rollOpen">{{ t('editor.roll') }}</button>
+        <button v-if="moreOpen" type="button" class="tg" :aria-pressed="recordOpen" :title="t('editor.recordTitle')" @click="openRecord">{{ t('editor.record') }}</button>
+        <button v-if="moreOpen" type="button" class="tg" :disabled="!compReady" :title="t('editor.compTitle')" @click="compSelected">{{ t('editor.comp') }}</button>
         <!-- one More per area: everything that is not one of the seven controls at rest -->
         <button
           type="button" class="tg" :aria-expanded="moreOpen" :aria-pressed="moreOpen" :title="t('editor.moreTitle')"
@@ -2708,6 +2761,16 @@ onBeforeRouteLeave((_to, _from, next) => {
       </dl>
     </aside>
     <RollView v-if="rollOpen" @close="rollOpen = false" />
+    <RecordPanel
+      v-if="recordOpen"
+      :lanes="store.project.lanes.map((l) => ({ id: l.id, name: l.name }))"
+      :default-lane-id="store.selectedLaneId"
+      :playhead="() => store.playheadSec"
+      :start-playback="() => { if (!store.playing) void play() }"
+      :take-name="takeName"
+      @close="recordOpen = false"
+      @take="onTakeRecorded"
+    />
     <!-- The theory drawer: the project's analysis, the circle of fifths and Identify -->
     <TheoryDrawer
       v-if="theoryOpen"
