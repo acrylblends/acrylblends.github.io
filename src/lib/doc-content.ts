@@ -40,6 +40,18 @@ include:
   - acryl-development-canvas`;
 
 export const docContent: Record<string, DocEntry> = {
+  "whats-new/faster-first-page": {
+    intro: "ACRYL Control Center 0.2.42 makes its first page lighter: a first visit now downloads about 2.1 MB instead of about 9.5 MB.",
+    body: [
+      { heading: "Less to download on the first visit", paragraphs: [
+        "A first visit to Control Center used to pull down about 9.5 MB of scripts and assets. With ACRYL Blends 1.7.58 and Control Center 0.2.42 it moves about 2.1 MB over the network: the app's browser bundles are minified and compressed, and the plugin graph and its drawing library are no longer part of the first page.",
+        "The plugin graph loads only when you open Settings > Plugins > Graph. The first screen keeps the same branches, versions, chat, terminal, files and Settings while loading much less.",
+      ]},
+    ],
+    screens: [
+      { src: "/docs-assets/registry/faster-first-page.png", alt: "The ACRYL Control Center 0.2.42 window on its first page, with the app list, the left panel and the chat", caption: "Control Center 0.2.42 on its first page: a first visit downloads about 2.1 MB instead of about 9.5 MB." },
+    ],
+  },
   "whats-new/open-in-control-center-from-the-blends-store": {
     intro: "ACRYL Control Center 0.2.41 takes acryl:// links, and the Blends store now has an Open in Control Center button on every Blend card and Blend page it can start.",
     body: [
