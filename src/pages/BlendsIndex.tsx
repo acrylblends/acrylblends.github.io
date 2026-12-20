@@ -3,6 +3,7 @@ import { ArrowRight, Upload } from "lucide-react";
 import { PageIntro, SiteLayout, usePageMeta } from "../components/layouts";
 import { SectionTitle, Status } from "../components/ui";
 import { categories } from "../lib/content";
+import { CategoryIcon } from "../components/CategoryIcon";
 import { frameworkParts } from "../lib/framework-parts";
 import { CoreBlend, entries, PUBLISH_BLEND_URL, SUGGEST_BLEND_URL } from "../components/registry";
 import { BlendsStore } from "../components/blend-store";
@@ -65,8 +66,8 @@ function Categories() {
         <a href={PUBLISH_BLEND_URL} target="_blank" rel="noreferrer" className="btn-secondary shrink-0">Publish here <ArrowRight size={15}/></a>
       </div>
       <div className="mt-10 grid border-l border-t border-border sm:grid-cols-2 lg:grid-cols-4">
-        {categories.map((c, i) => <Link key={c.slug} to={`/blends/${c.slug}`} className="group border-b border-r border-border bg-background p-5 hover:bg-muted">
-          <span className="font-mono text-[10px] text-muted-foreground">{String(i + 1).padStart(2, "0")}</span>
+        {categories.map((c, i) => <Link key={c.slug} to={`/blends/${c.slug}`} data-test="taxonomy-category" data-category={c.slug} className="group border-b border-r border-border bg-background p-5 hover:bg-muted">
+          <span className="flex items-center justify-between"><span data-test="category-number" className="font-mono text-[10px] text-muted-foreground">{String(i + 1).padStart(2, "0")}</span><CategoryIcon slug={c.slug} size={20} className="text-accent-foreground"/></span>
           <h3 className="mt-5 text-base font-semibold">{c.name}</h3>
           <p className="mt-1.5 line-clamp-2 text-xs leading-5 text-muted-foreground">{c.subs.slice(0, 3).map(s => s.name).join(" · ")}</p>
           <ArrowRight size={14} className="mt-4 transition-transform group-hover:translate-x-1"/>

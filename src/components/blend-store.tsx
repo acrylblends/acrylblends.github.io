@@ -4,6 +4,7 @@ import { ArrowRight, Check, ChevronDown, Copy, Search, SearchX } from "lucide-re
 import { entries, fileUrl, type RegistryEntry } from "./registry";
 import { PromptCopyButton } from "./prompt-copy";
 import { OpenInControlCenter } from "./OpenInControlCenter";
+import { CategoryIcon } from "./CategoryIcon";
 import { blendPath, placeEntries } from "../lib/registry-placement";
 import {
   EMPTY_STORE_SEARCH,
@@ -135,7 +136,7 @@ export function BlendsStore() {
 function CategoryRail({ categories, active, total, onPick }: { categories: readonly StoreCategory[]; active: string; total: number; onPick: (slug: string) => void }) {
   return <>
     <button type="button" aria-pressed={active === ""} onClick={() => onPick("")} className={railItem(active === "")}><span>All categories</span><span className="tabular-nums">{total}</span></button>
-    {categories.map((category) => <button key={category.slug} type="button" aria-pressed={active === category.slug} onClick={() => onPick(category.slug)} className={railItem(active === category.slug)}><span>{category.name}</span><span className="tabular-nums">{category.count}</span></button>)}
+    {categories.map((category) => <button key={category.slug} type="button" aria-pressed={active === category.slug} onClick={() => onPick(category.slug)} className={railItem(active === category.slug)}><span className="flex min-w-0 items-center gap-2"><CategoryIcon slug={category.slug} size={16}/><span className="truncate">{category.name}</span></span><span className="tabular-nums">{category.count}</span></button>)}
   </>;
 }
 
@@ -153,7 +154,7 @@ function StoreCard({ item, onCategory }: { item: Placed<RegistryEntry>; onCatego
   const label = placement.subcategory ? `${placement.category} › ${placement.subcategory}` : placement.category;
   const href = webboxesStartUrl(entry);
   const detail = blendPath(entry.id);
-  return <article data-test="blend-store-card" data-blend={entry.id} className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-card transition-colors hover:border-input">
+  return <article data-test="blend-store-card" data-blend={entry.id} data-version={entry.version} className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-card transition-colors hover:border-input">
     <Link to={detail} aria-label={`Open ${entry.name}`} className="block"><BlendThumb entry={entry}/></Link>
     <div className="flex flex-1 flex-col gap-2 p-4">
       <div className="flex items-start justify-between gap-2">

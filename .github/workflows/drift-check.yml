@@ -1,0 +1,36 @@
+name: Blends drift check
+
+# Every hour: the registry (this site's registry/catalog.json and placement.json) is the one source of the Blends list, the categories and their numbers.
+# This job opens the three live /blends pages (acrylblends.github.io, acryl.dev, webboxes.ai) and fails, with a plain list, when any of them is missing a Blend
+# or a category, numbers a category differently, or shows another version of a Blend. Nobody has to look: a red run is the alarm. Run it by hand with
+# "pretend_extra_blend" to see it go red on purpose.
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+    inputs:
+      pretend_extra_blend:
+        description: Add a Blend to what the registry says that no site shows (the run must fail)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: drift-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bunx playwright install --with-deps chromium
+      - name: Compare the sites with the registry
+        env:
+          PRETEND: ${{ inputs.pretend_extra_blend && '--pretend-extra-blend' || '' }}
+        run: bun scripts/check-sites.ts $PRETEND

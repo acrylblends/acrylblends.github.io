@@ -9,6 +9,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { categories } from "../src/lib/content.ts";
 import { registryPlacement, type Placement } from "../src/lib/placement-map.ts";
+import { taxonomyDocument, type PublishedTaxonomy } from "../src/lib/taxonomy-doc.ts";
 
 const SITE = "https://acrylblends.github.io";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -34,19 +35,7 @@ export interface CatalogEntry extends Raw {
   screenshot: string | null;
 }
 
-export interface CatalogTaxonomySub {
-  name: string;
-  slug: string;
-  page: string;
-}
-
-export interface CatalogTaxonomy {
-  number: number;
-  name: string;
-  slug: string;
-  page: string;
-  subs: CatalogTaxonomySub[];
-}
+export type CatalogTaxonomy = PublishedTaxonomy;
 
 export interface Catalog {
   formatVersion: 1;
@@ -156,13 +145,7 @@ export function buildCatalog(indexDoc: unknown, discoveredDoc: unknown, screensh
     seen.add(entry.id);
     return [entry];
   });
-  const taxonomy: CatalogTaxonomy[] = categories.map((category, index) => ({
-    number: index + 1,
-    name: category.name,
-    slug: category.slug,
-    page: `${SITE}/blends/${category.slug}`,
-    subs: category.subs.map((sub) => ({ name: sub.name, slug: sub.slug, page: `${SITE}/blends/${category.slug}/${sub.slug}` })),
-  }));
+  const taxonomy = taxonomyDocument(categories, SITE);
   return { formatVersion: 1, entries: [...reviewed, ...discovered], taxonomy };
 }
 

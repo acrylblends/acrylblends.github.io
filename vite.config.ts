@@ -4,6 +4,7 @@ import tailwindcss from "@tailwindcss/vite";
 import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { categories, docGroups, slugify } from "./src/lib/content";
+import { taxonomyDocument } from "./src/lib/taxonomy-doc";
 import { blendPath, placementFor } from "./src/lib/registry-placement";
 import { posts } from "./src/lib/blog";
 import { cordisGroups } from "./src/lib/cordis-tutorial";
@@ -34,10 +35,7 @@ function writePlacement(): void {
     };
   }
   // The whole taxonomy, in its own order, empty categories included: a category with no Blend yet still tells a person what could be built there.
-  const taxonomy = categories.map((c, index) => ({
-    number: index + 1, name: c.name, slug: c.slug, page: `${site}/blends/${c.slug}`,
-    subs: c.subs.map((s) => ({ name: s.name, slug: s.slug, page: `${site}/blends/${c.slug}/${s.slug}` })),
-  }));
+  const taxonomy = taxonomyDocument(categories, site);
   writeFileSync(resolve(__dirname, "dist/registry/placement.json"), `${JSON.stringify({ formatVersion: 1, entries, taxonomy }, null, 2)}\n`);
   // /categories.json: the one list ACRYL's share places a Blend or plugin by (package.json keywords acrylblends-category-<slug>, acrylblends-subcategory-<slug>).
   writeFileSync(resolve(__dirname, "dist/categories.json"), `${JSON.stringify({ formatVersion: 1, categories: taxonomy })}\n`);
