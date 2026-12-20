@@ -40,6 +40,20 @@ include:
   - acryl-development-canvas`;
 
 export const docContent: Record<string, DocEntry> = {
+  "whats-new/watchers-keep-secrets-private": {
+    intro: "ACRYL Control Center 0.2.44 runs on ACRYL Blends 1.7.62 and keeps secret files out of what a view-only watcher can see.",
+    body: [
+      { heading: "Secret files stay out of watched views", paragraphs: [
+        "In Control Center 0.2.44 a watcher-level person no longer sees secret files in diffs, change lists, search results, file trees, file reads, chat saves, changes summaries or diffs, or workspace file requests. Files such as .env, keys, certificates, SSH keys, .npmrc, .netrc, .pgpass, and credentials or secret files are dropped from lists, and a response describing one secret file is refused with 403. Encoded responses are decoded before filtering, and unknown encodings, non-JSON responses from JSON routes and whole-repository non-JSON diffs fail closed. Prompt-level and local callers still get the full responses.",
+      ]},
+      { heading: "Known limit: a watcher sees what a terminal prints", paragraphs: [
+        "The terminal stream is output-only and is not filtered: if a process prints a secret file's content to a terminal, watchers see it as terminal output.",
+      ]},
+      { heading: "On ACRYL Blends 1.7.62", paragraphs: [
+        "Control Center 0.2.44 pins @acryldev/blends 1.7.62, blends-frame 0.11.0, desktop-shell 0.5.0, cloud-sessions 0.4.0 and versions 0.5.0, refreshes its node-server 0.5.0 and web-server 0.5.0 library plugins with the watcher filter, and keeps both @modelcontextprotocol/server and @modelcontextprotocol/client overridden to ^2.3.0.",
+      ]},
+    ],
+  },
   "whats-new/control-center-0-2-43": {
     intro: "ACRYL Control Center 0.2.43 runs on ACRYL Blends 1.7.60: new apps install again with npm, the first page loads about 1.7 MB instead of 9.6 MB, DeepSeek Harness 0.3 is under the frame, 21 more coding agents work in a box, and saving refuses a broken blend.yaml.",
     body: [

@@ -360,7 +360,12 @@ const lazyClientRowIds = [
   "ui-trajectory",
   "ui-sidebar-documentpreview",
   "ui-open-in-app",
-  "ui-plan"
+  "ui-plan",
+  "ui-tool",
+  "ui-attachment",
+  "ui-goal",
+  "ui-message-feedback",
+  "ui-deliverables"
 ]
 const agentRows = [
   {
