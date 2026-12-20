@@ -312,6 +312,14 @@ function shell(base: string): string {
         </div>
         <div id="hooks" class="results"></div>
         <div id="harmony" class="results"></div>
+        <div class="row" id="motif-row">
+          <span class="muted small">develop the last take:</span>
+          <button type="button" data-motif="repeat">repeat</button>
+          <button type="button" data-motif="transpose">transpose</button>
+          <button type="button" data-motif="invert">invert</button>
+          <button type="button" data-motif="retrograde">retrograde</button>
+          <button type="button" data-motif="sequence">sequence</button>
+        </div>
       </section>
     </section>
 
@@ -443,7 +451,7 @@ export function apply(ctx: Context): void {
     })
     .get(`${PAGE}/:file`, async (c) => {
       const file = c.req.param('file') ?? ''
-      const allowed = new Set(['app.js', 'app.css', 'roll.js', 'moods.js', 'arrange.js', 'patterns.js', 'hooks.js', 'piano.js', 'session.js', 'voicings.js', 'reharmonize.js', 'harmonize.js', 'tour.js', 'tracks.js', 'instruments.js', 'walking.js', 'rhythm.js', 'explorer.js', 'roadmap.js', 'notePatterns.js', 'melody.js'])
+      const allowed = new Set(['app.js', 'app.css', 'roll.js', 'moods.js', 'arrange.js', 'patterns.js', 'hooks.js', 'piano.js', 'session.js', 'voicings.js', 'reharmonize.js', 'harmonize.js', 'tour.js', 'tracks.js', 'instruments.js', 'walking.js', 'rhythm.js', 'explorer.js', 'roadmap.js', 'notePatterns.js', 'melody.js', 'motif.js'])
       if (!allowed.has(file)) return c.json({ error: 'no such file' }, 404)
       const type = file.endsWith('.css') ? 'text/css' : 'text/javascript'
       return c.body(await asset(file), 200, { 'content-type': `${type}; charset=utf-8`, 'cache-control': 'no-store' })
