@@ -79,5 +79,6 @@ export const registryPlacement: Record<string, Placement> = {
   "acrylblends.places-map": { category: "Geographic", subcategory: "GIS" },
   "acrylblends.flashcards": { category: "Education", subcategory: "Assessment tools" },
   "acrylblends.dental-clinic": { category: "Healthcare", subcategory: "Dental Clinic" },
+  "acrylblends.physiotherapy": { category: "Healthcare", subcategory: "Physiotherapy" },
   "acrylblends.clinic-booking": { category: "Healthcare", subcategory: "Clinical" },
 };

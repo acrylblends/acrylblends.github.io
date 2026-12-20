@@ -518,6 +518,18 @@
       "origin": "official"
     },
     {
+      "id": "acrylblends.physiotherapy",
+      "name": "Physiotherapy",
+      "kind": "Blueprint",
+      "version": "0.1.1",
+      "path": "blends/acrylblends.physiotherapy",
+      "license": "MIT",
+      "category": "healthcare",
+      "description": "A physiotherapy practice website, online booking and practice admin: treatments with 30, 45 or 60 minute sessions, home visits with a service address, treatment series on a prescription with remaining sessions and a private prescription upload, therapists with specialisations, opening hours and legal pages in German and English, online booking with free slots from schedules, breaks and blocks, and a team admin for requests, schedules, series and closures. Demo practice: Physiotherapie Muster, Wien.",
+      "runtime": "acrylblends",
+      "origin": "official"
+    },
+    {
       "id": "acrylblends.productivity-hub",
       "name": "Productivity Hub",
       "kind": "Blueprint",

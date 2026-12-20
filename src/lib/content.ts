@@ -89,8 +89,24 @@ const DENTAL_CLINIC: SubcategoryDetail = {
   ],
 };
 
+
+const PHYSIOTHERAPY: SubcategoryDetail = {
+  name: "Physiotherapy",
+  slug: "physiotherapy",
+  summary: "A physiotherapy practice as one Blend: a modern website in German and English, online booking with 30, 45 or 60 minute sessions, treatment series on a prescription with a private upload, home visits with an address, and a practice admin for requests, series, hours and holidays.",
+  paragraphs: [
+    "A physiotherapy practice website has to do three things at once: show treatments, therapists, hours and the practice clearly; let patients request a real free time without any chance of double-booking; and let the team keep hours, appointments, prescriptions and treatment series current without calling anyone. The Physiotherapy Blend does all three in one app.",
+    "ACRYL Physiotherapy is that Blend: a public website in German and English with treatments, team specialisations, practice, new patients, prescriptions and costs, FAQ, contact and an editable hero video; online booking where a request holds its slot for 48 hours, confirmed with an email and calendar file and a cancel or reschedule link, with a day-before reminder, a home-visit address, an optional prescription upload (PDF, JPEG or PNG, stored privately) and a series code with the remaining sessions; and a practice admin for bookings, day and week schedules, series and prescriptions, opening hours, closures, therapist schedules, blocked times, treatments with 30, 45 or 60 minute sessions and a first-run team account. Demo content is the fictional practice Physiotherapie Muster in Vienna; a real practice's facts and texts are changed without editing code.",
+  ],
+  gallery: [
+    { src: "/img/blends/healthcare/physiotherapy-home.jpg", caption: "Home: the hero, the practice promise, treatments with 30, 45 or 60 minute sessions and the team." },
+    { src: "/img/blends/healthcare/physiotherapy-booking.jpg", caption: "Online booking: treatment, therapist or any, and the free slots worked out from hours, breaks and blocks." },
+    { src: "/img/blends/healthcare/physiotherapy-admin.jpg", caption: "Series and prescriptions: sessions on a prescription with the counted and remaining units and the admin-only prescription download." },
+  ],
+};
+
 /** The subcategories that have a page of their own, by the name the taxonomy lists them under. */
-const DETAILS: readonly SubcategoryDetail[] = [ADE, SDE, AGENTIC_APPS, CONTENT_CREATION, DENTAL_CLINIC];
+const DETAILS: readonly SubcategoryDetail[] = [ADE, SDE, AGENTIC_APPS, CONTENT_CREATION, DENTAL_CLINIC, PHYSIOTHERAPY];
 
 const categoriesRaw: { name: string; subs: string[] }[] = [
   { name: "System", subs: ["Operating systems", "Agentic operating systems", "Kernels", "Device drivers", "Firmware", "Boot software", "System utilities"] },
@@ -115,7 +131,7 @@ const categoriesRaw: { name: string; subs: string[] }[] = [
   { name: "Aerospace / Aviation", subs: ["Flight control", "Avionics", "Navigation", "Air traffic control", "Mission control"] },
   { name: "Geographic", subs: ["GIS", "Navigation", "Remote sensing"] },
   { name: "Education", subs: ["Learning management systems", "Course platforms", "Virtual classrooms", "Assessment tools"] },
-  { name: "Healthcare", subs: [DENTAL_CLINIC.name, "Clinical", "Patient software", "Medical devices"] },
+  { name: "Healthcare", subs: [DENTAL_CLINIC.name, PHYSIOTHERAPY.name, "Clinical", "Patient software", "Medical devices"] },
   { name: "Finance & Fintech", subs: ["Banking", "Trading", "Fintech", "Crypto"] },
   { name: "Legal", subs: ["Legal research", "Case management", "Contract lifecycle management", "Compliance"] },
   { name: "Government / Public Sector", subs: ["Tax administration", "Identity systems", "E-government portals", "Public records"] },

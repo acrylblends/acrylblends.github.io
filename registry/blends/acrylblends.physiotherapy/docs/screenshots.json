@@ -1,0 +1,212 @@
+{
+  "screens": [
+    {
+      "file": "admin-setup-light-1440.png",
+      "caption": "First-run setup: the one-time setup code is read from the box files or logs; the first admin account is created here"
+    },
+    {
+      "file": "home-first-visit-1440.png",
+      "caption": "Home on a first visit: the hero, the practice promise and the cookie banner (essential storage only; external media is off until agreed)"
+    },
+    {
+      "file": "home-light-1440.png",
+      "caption": "Home in light mode on a desktop screen: the hero, the practice promise, treatments with 30, 45 and 60 minute sessions and the team"
+    },
+    {
+      "file": "home-dark-1440.png",
+      "caption": "Home in dark mode (follows the system, or the toggle on the page)"
+    },
+    {
+      "file": "treatments-light-1440.png",
+      "caption": "Treatments: sessions of 30, 45 or 60 minutes, prices, home visits and the acute pain card showing the phone number instead of a booking button"
+    },
+    {
+      "file": "treatment-detail-light-1440.png",
+      "caption": "A treatment page: description, session length, cost and the booking button that preselects the treatment"
+    },
+    {
+      "file": "treatment-homevisit-light-1440.png",
+      "caption": "A home visit treatment: flagged as Hausbesuch, 60 minutes, with the booking button; the booking then asks for the service address"
+    },
+    {
+      "file": "team-light-1440.png",
+      "caption": "The team: Mag. Sabine Muster, Tobias Leitner, BSc and Nina Albrecht, BSc with their specialisations"
+    },
+    {
+      "file": "practice-light-1440.png",
+      "caption": "The practice: rooms, exercise area, equipment and accessibility"
+    },
+    {
+      "file": "new-patients-light-1440.png",
+      "caption": "New patients: the first visit in three steps and what to bring, including the prescription"
+    },
+    {
+      "file": "insurance-light-1440.png",
+      "caption": "Prescription and costs: treatment on prescription (all public insurers), private therapy and private insurance"
+    },
+    {
+      "file": "faq-light-1440.png",
+      "caption": "Frequently asked questions, including home visits, series and the no-show rule, also published as FAQ structured data"
+    },
+    {
+      "file": "contact-light-1440.png",
+      "caption": "Contact and directions: address, opening hours, click-to-call, transit and the map (loads OpenStreetMap only after consent)"
+    },
+    {
+      "file": "imprint-light-1440.png",
+      "caption": "Imprint with the ECG and MedienG fields, filled from the practice settings"
+    },
+    {
+      "file": "privacy-light-1440.png",
+      "caption": "Privacy policy (DSGVO), including booking data and the private prescription upload"
+    },
+    {
+      "file": "cookie-settings-light-1440.png",
+      "caption": "Cookie settings: essential storage always on, external media off by default"
+    },
+    {
+      "file": "home-en-light-1440.png",
+      "caption": "The English home page under /en (German is the root, English the second language)"
+    },
+    {
+      "file": "contact-map-dark-1440.png",
+      "caption": "Contact in dark mode after external media consent: the OpenStreetMap map and the link to plan a route"
+    },
+    {
+      "file": "booking-step1-light-1440.png",
+      "caption": "Booking, step 1: choose a treatment with its session length (30, 45 or 60 minutes); the acute pain notice sits below the choices"
+    },
+    {
+      "file": "booking-step2-light-1440.png",
+      "caption": "Booking, step 2: therapist or \"any\", the date, and the free slots worked out from schedules, breaks and blocks"
+    },
+    {
+      "file": "booking-step3-light-1440.png",
+      "caption": "Booking, step 3: details, the optional prescription upload (PDF, JPEG or PNG, max. 5 MB) or series code, and the no-show rule text"
+    },
+    {
+      "file": "booking-homevisit-light-1440.png",
+      "caption": "Booking a home visit: the service address (street, postcode, city) is asked for and stored on the booking"
+    },
+    {
+      "file": "booking-confirmation-light-1440.png",
+      "caption": "The confirmation page: reference, details, the series code with the remaining sessions, the manage link and the calendar file download"
+    },
+    {
+      "file": "booking-manage-light-1440.png",
+      "caption": "The manage page from the email: cancel or move the appointment, with the series code, remaining sessions and the no-show rule"
+    },
+    {
+      "file": "booking-reschedule-light-1440.png",
+      "caption": "Moving an appointment: available times for the chosen day"
+    },
+    {
+      "file": "home-light-390.png",
+      "caption": "Home on a phone (390 px): mobile first, the menu collapses behind the menu button"
+    },
+    {
+      "file": "home-dark-390.png",
+      "caption": "Home on a phone in dark mode"
+    },
+    {
+      "file": "booking-step2-light-390.png",
+      "caption": "Booking, step 2 on a phone"
+    },
+    {
+      "file": "booking-step3-light-390.png",
+      "caption": "Booking, step 3 on a phone: prescription upload, series code and the no-show rule"
+    },
+    {
+      "file": "admin-login-light-1440.png",
+      "caption": "Practice admin sign-in; the first visit creates the first admin account at /admin/einrichten; \"Passwort vergessen?\" starts an emailed reset"
+    },
+    {
+      "file": "admin-forgot-light-1440.png",
+      "caption": "Password reset: the team member enters their email address and gets a single-use link valid for 30 minutes (the answer is the same for unknown addresses)"
+    },
+    {
+      "file": "admin-reset-light-1440.png",
+      "caption": "The reset link opens the form for a new password; the link works once and expires after 30 minutes"
+    },
+    {
+      "file": "admin-dashboard-light-1440.png",
+      "caption": "Practice admin dashboard: today, open requests, confirmed appointments in the next seven days and the mail status"
+    },
+    {
+      "file": "admin-bookings-day-light-1440.png",
+      "caption": "Admin bookings, day view: therapist columns with the time-positioned appointments, breaks and blocks"
+    },
+    {
+      "file": "admin-bookings-week-light-1440.png",
+      "caption": "Admin bookings, week view with every day of the week"
+    },
+    {
+      "file": "admin-bookings-list-light-1440.png",
+      "caption": "Admin bookings, list view with status, therapist and search filters"
+    },
+    {
+      "file": "admin-booking-detail-light-1440.png",
+      "caption": "A booking on a prescription: details, the series code with sessions left, the private prescription link, history and the actions accept, move, cancel, complete and no-show"
+    },
+    {
+      "file": "admin-series-light-1440.png",
+      "caption": "Series and prescriptions: each series with total, counted and remaining sessions, and the admin-only prescription download"
+    },
+    {
+      "file": "admin-new-booking-light-1440.png",
+      "caption": "A new booking entered by the practice: confirmed at once, with home-visit address, prescription upload and series code"
+    },
+    {
+      "file": "admin-hours-light-1440.png",
+      "caption": "Opening hours, closures and holidays, blocked times, and links to each therapist's working hours"
+    },
+    {
+      "file": "admin-staff-schedule-light-1440.png",
+      "caption": "One therapist's working hours and breaks (Europe/Vienna wall clock)"
+    },
+    {
+      "file": "admin-treatments-light-1440.png",
+      "caption": "Treatments admin: every treatment with session length, cost note, home visit, online booking and order, and the editor behind each one"
+    },
+    {
+      "file": "admin-practitioners-light-1440.png",
+      "caption": "A therapist profile: name, role, specialisations and biography in German and English, allowed treatments, order, active switch and the link to working hours"
+    },
+    {
+      "file": "admin-practitioner-new-light-1440.png",
+      "caption": "Adding a fourth therapist profile: the form creates the profile, then working hours are set under Zeiten & Sperren"
+    },
+    {
+      "file": "admin-content-light-1440.png",
+      "caption": "Content admin: every page and text grouped, the hero video source (YouTube link, uploaded file or none), start second and loop"
+    },
+    {
+      "file": "admin-content-editor-light-1440.png",
+      "caption": "The text editor: German and English side by side for every text of a page; saving publishes at once"
+    },
+    {
+      "file": "admin-proposals-light-1440.png",
+      "caption": "Agent proposals: each change waits here with its old and new text until a team member approves or rejects it"
+    },
+    {
+      "file": "admin-settings-light-1440.png",
+      "caption": "Settings: practice and legal facts, therapist profiles, booking rules, and team accounts"
+    },
+    {
+      "file": "admin-dashboard-light-390.png",
+      "caption": "Admin dashboard on a phone"
+    },
+    {
+      "file": "admin-bookings-day-light-390.png",
+      "caption": "Admin bookings day view on a phone (the columns scroll sideways)"
+    },
+    {
+      "file": "admin-bookings-day-dark-1440.png",
+      "caption": "Admin bookings day view in dark mode"
+    },
+    {
+      "file": "admin-series-dark-1440.png",
+      "caption": "Series and prescriptions in dark mode"
+    }
+  ]
+}

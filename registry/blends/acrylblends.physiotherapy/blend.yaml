@@ -1,0 +1,147 @@
+# The app as data, in ACRYL's Blend format (blends.acryl.dev/v1alpha1): which plugins it mounts, in what order, with what config.
+# Edit this, not app.ts, to switch a plugin off (disabled: true) or change its config. `npm run lock` records what the app is built from.
+apiVersion: blends.acryl.dev/v1alpha1
+kind: Blueprint
+metadata:
+  id: acrylblends.physiotherapy
+  name: "Physiotherapy"
+  version: 0.1.1
+  category: healthcare
+  description: "A physiotherapy practice website, online booking and practice admin: treatments with 30, 45 or 60 minute sessions, home visits with a service address, treatment series on a prescription with remaining sessions and a private prescription upload, therapists with specialisations, opening hours and legal pages in German and English, online booking with free slots from schedules, breaks and blocks, and a team admin for requests, schedules, series and closures. Demo practice: Physiotherapie Muster, Wien."
+  license: MIT
+  visibility: public
+spec:
+  runtime: cordis
+  # What a WebBoxes box agent can call with app_do (POST the path with a JSON body); the same operations are the frame chat's DSH tools.
+  # A proposal is stored pending and is only public or effective after a person approves it in /admin/vorschlaege.
+  offers:
+    operations:
+      - name: site.overview
+        access: read
+        description: "Overview of the physiotherapy practice, content groups, treatments, booking rules, hero video source and pending proposals."
+        path: /app/operations/site.overview
+      - name: site.get_content
+        access: read
+        description: "Read published website texts: pass key (one text) or group (a page or section), optionally locale de or en; neither lists the groups."
+        path: /app/operations/site.get_content
+        input:
+          type: object
+          properties:
+            key: { type: string }
+            group: { type: string }
+            locale: { type: string, enum: [de, en] }
+      - name: site.list_proposals
+        access: read
+        description: "List content and settings proposals: status pending (default), approved, rejected or all."
+        path: /app/operations/site.list_proposals
+        input:
+          type: object
+          properties:
+            status: { type: string }
+      - name: site.propose_content_change
+        access: write
+        description: "Propose changing one published website text (key, locale de or en, value, reason). A person must approve it in the admin before it is public."
+        path: /app/operations/site.propose_content_change
+        input:
+          type: object
+          properties:
+            key: { type: string }
+            locale: { type: string }
+            value: { type: string }
+            reason: { type: string }
+          required: [key, locale, value]
+      - name: site.propose_settings_change
+        access: write
+        description: "Propose changing one practice setting (target practice.<field>) or booking setting (target booking.<field>) with a value and reason. A person must approve it in the admin before it takes effect."
+        path: /app/operations/site.propose_settings_change
+        input:
+          type: object
+          properties:
+            target: { type: string }
+            value: { type: string }
+            reason: { type: string }
+          required: [target, value]
+  parameters:
+    # The address the server listens on.
+    hostname: { type: string, default: 127.0.0.1 }
+  rows:
+    - id: router
+      name: acryl-router
+    # The db port, on one SQLite file (data/physiotherapy.sqlite in the app folder, or the file PHYSIO_DB names).
+    - id: db
+      name: acryl-db-sqlite
+    # Services every screen shares: no routes of their own.
+    # content: every public text in German and English, seeded with the demo practice and editable in the admin.
+    - id: content
+      name: content
+    # practice: opening hours, closures, therapist schedules and breaks, blocked times, treatments (30/45/60 minutes, home visits), practice settings.
+    - id: practice
+      name: practice
+    # series: treatment series (sessions on a prescription), the remaining-sessions count and the private prescription file.
+    - id: series
+      name: series
+    # booking: free slots and the booking lifecycle (request, accept, cancel, move, complete, no-show, hold expiry), linked to series and home-visit addresses.
+    - id: booking
+      name: booking
+    # mail: patient emails in German and English with a calendar file, through the WebBoxes mail connector, SMTP or the local outbox.
+    - id: mail
+      name: mail
+    # reminders: the day-before reminder and the release of unanswered requests after their hold time.
+    - id: reminders
+      name: reminders
+    # auth: team accounts, scrypt password hashes and cookie sessions for the admin.
+    - id: auth
+      name: auth
+    # box: asks the WebBoxes platform (permissions.may) who may do an admin-only action in a box; never grants access outside a box.
+    - id: box
+      name: box
+    # legal: Impressum and privacy data, cookie consent categories (essential only by default).
+    - id: legal
+      name: legal
+    # Public website: every public page in German (root) and English (/en), the layout, the hero video, SEO and the legal pages.
+    - id: website
+      name: website
+    # Online booking for patients: treatment, therapist, free slot, details with GDPR consent, prescription upload and series, confirmation and the manage link.
+    - id: book-online
+      name: book-online
+    # Practice admin: sign-in, first-run setup, dashboard and the shared admin layout.
+    - id: admin
+      name: admin
+    # Bookings admin: day and week schedule, list, detail and the accept, cancel, move, complete and no-show actions.
+    - id: admin-bookings
+      name: admin-bookings
+    # Schedule admin: opening hours, closures and holidays, therapist schedules with breaks, blocked times.
+    - id: admin-schedule
+      name: admin-schedule
+    # Treatments admin: names, descriptions, session length (30/45/60 min), prices, home visit, bookable online and order.
+    - id: admin-treatments
+      name: admin-treatments
+    # Series admin: treatment series with their remaining sessions and the admin-only prescription download.
+    - id: admin-series
+      name: admin-series
+    # Content admin: every public text in German and English, the hero video source and the agent proposals to approve.
+    - id: admin-content
+      name: admin-content
+    # Settings admin: practice facts, legal fields, booking settings and team accounts.
+    - id: admin-settings
+      name: admin-settings
+    # Agent tools for the frame and box agent: read content and settings, propose changes; a person approves in /admin/vorschlaege.
+    - id: agent-tools
+      name: agent-tools
+    # The app's own health route.
+    - id: routes
+      name: routes
+    # Plugin folders without a row of their own (a live install with the door's `plugin add`); a folder with a row is the app's and starts by it.
+    # Read-only when NODE_ENV=production.
+    - id: extensions
+      name: extensions
+    # Sharing: `npm run acryl -- plugin pull github:<owner>/<repo>@<version>` installs a plugin someone released (development only).
+    - id: plugin-share
+      name: plugin-share
+    - id: server
+      name: acryl-node-server
+      config:
+        hostname: "{{parameters.hostname}}"
+    # The door: an agent working in this folder looks at the page and acts on it through .acryl/bin/acryl. Development only: src/app.ts leaves it out when NODE_ENV=production.
+    - id: acryl-door
+      name: acryl-door
