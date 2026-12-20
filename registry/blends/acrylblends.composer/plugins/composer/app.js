@@ -19,6 +19,7 @@ import { explore } from './explorer.js'
 import { roadmap } from './roadmap.js'
 import { patternOver, semitone } from './notePatterns.js'
 import { boldness, writeMelody } from './melody.js'
+import { develop } from './motif.js'
 
 const BASE = window.__BASE__ ?? ''
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
@@ -1030,6 +1031,11 @@ function wire() {
     }
   })
 
+  document.addEventListener('click', (event) => {
+    const button = event.target.closest('button[data-motif]')
+    if (button) developMotif(button.dataset.motif)
+  })
+
   $('wm-go').addEventListener('click', () => writeOverProgression())
 
   $('focus').addEventListener('click', () => applyFocus(!document.body.classList.contains('focus')))
@@ -1430,11 +1436,26 @@ function generateHooks() {
 }
 
 /** Keep a take: it becomes the melody track and plays over the progression. */
+/** Develop the last kept take: the motif transforms, each as the melody track. */
+function developMotif(kind) {
+  const source = state.motifSource
+  if (!Array.isArray(source) || source.length === 0) {
+    $('motif-row').dataset.note = 'press use on a take first'
+    return
+  }
+  const scale = state.key?.scale?.numbers ?? [1, 3, 5, 6, 8, 10, 12]
+  const notes = develop(source, kind, { scaleSize: scale.length, steps: 2, repeats: 2 })
+  state.melody = toMidi(notes, scale, 12 + 12 * (state.register ?? 0))
+  renderProgression()
+  $('motif-row').dataset.note = `${kind} · ${notes.length} notes`
+}
+
 function keepHook(index) {
   const take = state.hookTakes?.[index]
   if (!take) return
   const scale = state.key?.scale?.numbers ?? [1, 3, 5, 6, 8, 10, 12]
-  state.melody = toMidi(take.notes, scale)
+  state.melody = toMidi(take.notes, scale, 12 + 12 * (state.register ?? 0))
+  state.motifSource = take.notes.map((note) => ({ degree: note.degree, start: note.start ?? note.onset / 4, duration: note.duration ?? Math.max(1, note.steps) / 4 }))
   renderProgression()
   if (state.progression.length > 0) startBacking(state.loop)
 }
