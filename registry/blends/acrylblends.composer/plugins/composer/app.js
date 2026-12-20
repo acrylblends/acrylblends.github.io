@@ -20,6 +20,7 @@ import { roadmap } from './roadmap.js'
 import { patternOver, semitone } from './notePatterns.js'
 import { boldness, writeMelody } from './melody.js'
 import { develop } from './motif.js'
+import { samplePass, withProbability } from './probabilistic.js'
 
 const BASE = window.__BASE__ ?? ''
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
@@ -983,9 +984,12 @@ function wire() {
   more.addEventListener('click', () => setCompact(!transport.classList.contains('compact')))
 
   $('eu-clave').innerHTML = ['<option value="">clave…</option>', ...Object.keys(CLAVES).map((name) => `<option value="${name}">${name}</option>`)].join('')
+  $('eu-pass').addEventListener('click', () => nextPass())
   $('eu-clave').addEventListener('change', (event) => {
     if (event.target.value === '') return
     state.euclid = clave(event.target.value)
+    state.euclidBase = [...state.euclid]
+    state.pass = 0
     renderEuclidFrom(state.euclid)
   })
   for (const id of ['eu-steps', 'eu-pulses']) $(id).addEventListener('change', () => {
@@ -1005,6 +1009,8 @@ function wire() {
     const index = [...step.parentElement.children].indexOf(step)
     pattern[index] = pattern[index] ? 0 : 1
     state.euclid = pattern
+    state.euclidBase = [...pattern]
+    state.pass = 0
     renderEuclidFrom(state.euclid)
   })
   renderEuclid()
@@ -1829,6 +1835,7 @@ function renderTracks() {
 function renderEuclid() {
   const pattern = euclidean(Number($('eu-steps').value), Number($('eu-pulses').value))
   state.euclid = pattern
+  if ($('eu-grid')) state.euclidBase = state.euclidBase ?? [...pattern]
   $('eu-grid').innerHTML = pattern.map((on) => `<div class="step ${on ? 'on' : ''}"></div>`).join('')
   $('eu-even').textContent = `evenness ${Math.round(evenness(pattern) * 100)}% · ${patternString(pattern)}`
 }
@@ -1863,6 +1870,17 @@ function keepGrooveTake(index) {
   const notes = take.notes.map((note) => ({ degree: note.degree, start: note.onset / 4, duration: Math.max(1, note.steps) / 4 }))
   state.melody = toMidi(notes, scale, 12 + 12 * (state.register ?? 0))
   renderProgression()
+}
+
+/** Another pass through the same grid: each onset survives with the keep chance, seeded, so passes differ. */
+function nextPass() {
+  const base = state.euclidBase ?? state.euclid ?? []
+  if (base.length === 0) return
+  const probabilities = withProbability(base, Number($('eu-prob').value) / 100)
+  const pass = samplePass(probabilities, 7 + (state.pass ?? 0) * 101)
+  state.pass = (state.pass ?? 0) + 1
+  state.euclid = pass
+  renderEuclidFrom(pass)
 }
 
 function playEuclid() {
