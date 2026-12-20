@@ -1,6 +1,6 @@
 {
   "name": "ACRYL",
-  "version": "0.2.44",
+  "version": "0.2.45",
   "private": true,
   "type": "module",
   "imports": {
@@ -33,9 +33,9 @@
     "@acryldev/app-context": "0.4.0",
     "@acryldev/app-persistence": "0.3.0",
     "@acryldev/app-shell": "0.6.0",
-    "@acryldev/blends": "1.7.62",
+    "@acryldev/blends": "1.7.63",
     "@acryldev/blends-core": "0.8.0",
-    "@acryldev/blends-frame": "0.11.0",
+    "@acryldev/blends-frame": "0.12.0",
     "@acryldev/brand-client": "0.4.0",
     "@acryldev/cloud-sessions": "0.4.0",
     "@acryldev/desktop-shell": "0.5.0",

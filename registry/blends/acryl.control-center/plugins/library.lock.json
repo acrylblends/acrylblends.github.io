@@ -2,7 +2,7 @@
   "version": 1,
   "plugins": {
     "door": {
-      "from": "1.7.62",
+      "from": "1.7.63",
       "files": {
         "LICENSE": "b84342464fb19baab24f",
         "lib/page-runtime.js": "2f34f5122a5e971dedd8",
@@ -44,7 +44,7 @@
       }
     },
     "extensions": {
-      "from": "1.7.62",
+      "from": "1.7.63",
       "files": {
         "LICENSE": "0f98259ccb0f4cafebe9",
         "README.md": "c8936159cdf9413be38a",
@@ -58,7 +58,7 @@
       }
     },
     "home": {
-      "from": "1.7.62",
+      "from": "1.7.63",
       "files": {
         "LICENSE": "0f98259ccb0f4cafebe9",
         "README.md": "b1997dc16580e1b376c1",
@@ -66,7 +66,7 @@
       }
     },
     "manifest": {
-      "from": "1.7.62",
+      "from": "1.7.63",
       "files": {
         "LICENSE": "0f98259ccb0f4cafebe9",
         "README.md": "e5c0fb5a8d03a9f6c2d7",
@@ -79,7 +79,7 @@
       }
     },
     "node-server": {
-      "from": "1.7.62",
+      "from": "1.7.63",
       "files": {
         "LICENSE": "97e21f62916eb3787f2d",
         "src/adapter/conninfo.ts": "ecdf1ae9ccd7deee92e0",
@@ -111,7 +111,7 @@
       }
     },
     "page": {
-      "from": "1.7.62",
+      "from": "1.7.63",
       "files": {
         "LICENSE": "0f98259ccb0f4cafebe9",
         "src/favicon.ts": "06d5fb0711c521ac5380",
@@ -119,7 +119,7 @@
       }
     },
     "plugin-share": {
-      "from": "1.7.62",
+      "from": "1.7.63",
       "files": {
         "LICENSE": "0f98259ccb0f4cafebe9",
         "README.md": "936be1c599d82b5b90e3",
@@ -137,7 +137,7 @@
       }
     },
     "router": {
-      "from": "1.7.62",
+      "from": "1.7.63",
       "files": {
         "LICENSE": "fcf95a3a9e661936ca61",
         "src/browser/client.ts": "02d59cb4bbc4a494831e",
@@ -338,7 +338,7 @@
       }
     },
     "sandbox": {
-      "from": "1.7.62",
+      "from": "1.7.63",
       "files": {
         "LICENSE": "0f98259ccb0f4cafebe9",
         "README.md": "59e8a27d1ddca4210ef1",
@@ -347,7 +347,7 @@
       }
     },
     "save": {
-      "from": "1.7.62",
+      "from": "1.7.63",
       "files": {
         "LICENSE": "0f98259ccb0f4cafebe9",
         "README.md": "3ca5c183f7ea0bdf6b95",
@@ -358,7 +358,7 @@
       }
     },
     "web-server": {
-      "from": "1.7.62",
+      "from": "1.7.63",
       "files": {
         "src/compress.ts": "6d146dddfabdac49986b",
         "src/index.ts": "33e412657dfc0800ab85"

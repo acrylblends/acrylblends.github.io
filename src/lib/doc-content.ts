@@ -40,6 +40,17 @@ include:
   - acryl-development-canvas`;
 
 export const docContent: Record<string, DocEntry> = {
+  "whats-new/shared-box-answers-and-terminals-fit-everyone": {
+    intro: "ACRYL Control Center 0.2.45 runs on ACRYL Blends 1.7.63: the agent reads who asked a message in a shared box, and a shared terminal fits the smallest window attached to it.",
+    body: [
+      { heading: "The agent reads who asked", paragraphs: [
+        "In a shared box, the agent now receives a notice on the step that reads the person's message, saying who asked it. The speaker names are kept across a Host restart, and speaker arms expire so an old arm cannot label a later message.",
+      ]},
+      { heading: "A shared terminal fits everyone", paragraphs: [
+        "When several people drive one terminal, it now takes the smallest width and height any of them is using instead of the last resize winning. A larger resize does not push the terminal past a smaller attached window, and the terminal grows back when that smaller window leaves. Watchers still see the output without changing the terminal.",
+      ]},
+    ],
+  },
   "whats-new/watchers-keep-secrets-private": {
     intro: "ACRYL Control Center 0.2.44 runs on ACRYL Blends 1.7.62 and keeps secret files out of what a view-only watcher can see.",
     body: [
