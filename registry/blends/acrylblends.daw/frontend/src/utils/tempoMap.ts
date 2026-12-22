@@ -106,3 +106,21 @@ export function secondsToBeats(baseBpm: number, map: readonly TempoChange[], tim
 export function mapSpanSeconds(baseBpm: number, map: readonly TempoChange[], fromBar: number, toBar: number): number {
   return barStartTime(baseBpm, map, toBar) - barStartTime(baseBpm, map, fromBar)
 }
+
+/** The second where an absolute quarter-note position falls under the map (the inverse of secondsToBeats). */
+export function beatsToSeconds(baseBpm: number, map: readonly TempoChange[], beats: number): number {
+  if (beats <= 0) return 0
+  let remaining = beats
+  let t = 0
+  let from = 0
+  let bpm = finiteBpm(baseBpm)
+  for (const change of map) {
+    const segmentBeats = (change.bar - from) * TEMPO_BEATS_PER_BAR
+    if (remaining < segmentBeats) return t + remaining * (60 / bpm)
+    t += (60 / bpm) * segmentBeats
+    remaining -= segmentBeats
+    from = change.bar
+    bpm = change.bpm
+  }
+  return t + remaining * (60 / bpm)
+}

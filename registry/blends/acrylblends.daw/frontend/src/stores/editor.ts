@@ -6,6 +6,7 @@ import { clipEnd, clipDuration, projectDuration, stretchFactor } from '../audio/
 import { rippleAfterRemoval } from '../audio/ripple'
 import { transposeNotes } from '../utils/transpose'
 import { normalizeTempoMap, type TempoChange } from '../utils/tempoMap'
+import { retimeForTempoMap, type RetimeProject } from '../utils/tempoRetime'
 import type { Clip, TimelineLane, TimelineProject } from '../audio/timelineTypes'
 import { i18n } from '../i18n'
 
@@ -625,11 +626,25 @@ export const useEditorStore = defineStore('editor', {
       this.project.bpm = Math.max(20, Math.min(999, bpm))
       this.snapshot()
     },
-    /** A tempo map at bar boundaries (cleaned): bar 0 keeps the project's BPM; no changes at all clears the map. */
-    setTempoMap(changes: readonly TempoChange[]) {
-      const normalized = normalizeTempoMap(this.project.bpm || 120, changes)
-      if (normalized.length === 0) delete this.project.tempoMap
-      else this.project.tempoMap = normalized
+    /**
+     * A tempo map at bar boundaries (cleaned): bar 0 keeps the project's BPM; no changes at all clears the map. With
+     * `retime` the arrangement stays on its bars: every clip start, MIDI note time and length, section edge and the
+     * loop move to the second their beat now falls on (audio clips keep their length). One undo step.
+     */
+    setTempoMap(changes: readonly TempoChange[], retime = false) {
+      const bpm = this.project.bpm || 120
+      const normalized = normalizeTempoMap(bpm, changes)
+      if (retime) {
+        const result = retimeForTempoMap(this.project as unknown as RetimeProject, normalized)
+        this.project.lanes = result.project.lanes as unknown as typeof this.project.lanes
+        if (result.project.sections !== undefined) this.project.sections = result.project.sections as unknown as typeof this.project.sections
+        if (result.project.loopRegion !== undefined) this.project.loopRegion = result.project.loopRegion
+        if (normalized.length === 0) delete this.project.tempoMap
+        else this.project.tempoMap = normalized
+      } else {
+        if (normalized.length === 0) delete this.project.tempoMap
+        else this.project.tempoMap = normalized
+      }
       this.snapshot()
     },
     toggleSnap() {

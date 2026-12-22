@@ -879,6 +879,8 @@ function compSelected(): void {
 // ---- the tempo map: changes at bar boundaries; the grid, sections and MIDI export follow them ----
 const tempoOpen = ref(false)
 const tempoDraft = ref<TempoChange[]>([])
+/** Keep clips, notes, sections and the loop on their bars when the map changes (the default). */
+const tempoRetime = ref(true)
 function openTempo(): void {
   tempoDraft.value = tempoMap.value.map((change) => ({ ...change }))
   tempoOpen.value = true
@@ -895,7 +897,7 @@ function applyTempoMap(): void {
   store.setTempoMap(tempoDraft.value.map((change) => ({
     bar: Math.max(1, Math.round(Number(change.bar) || 1)),
     bpm: Math.min(999, Math.max(20, Number(change.bpm) || 120)),
-  })))
+  })), tempoRetime.value)
   tempoOpen.value = false
 }
 
@@ -2781,6 +2783,10 @@ onBeforeRouteLeave((_to, _from, next) => {
                   <span class="text-text-dim">{{ t('editor.tempoMapBpm') }}</span>
                   <button type="button" class="ms-auto rounded px-1.5 text-text-dim hover:text-text" :aria-label="t('common.remove')" @click="removeTempoChange(index)">✕</button>
                 </div>
+                <label class="flex items-start gap-2 text-xs leading-5 text-text">
+                  <input type="checkbox" v-model="tempoRetime" class="mt-0.5" />
+                  <span>{{ t('editor.tempoRetime') }}<span class="block text-[11px] text-text-dim">{{ t('editor.tempoRetimeHint') }}</span></span>
+                </label>
                 <div class="flex justify-between gap-2">
                   <button type="button" class="rounded-md border border-border px-2 py-1 text-xs text-text hover:bg-panel-2" @click="addTempoChange">{{ t('editor.tempoMapAdd') }}</button>
                   <button type="button" class="accent-gradient rounded-md px-3 py-1 text-xs font-medium text-white" @click="applyTempoMap">{{ t('editor.tempoMapApply') }}</button>
