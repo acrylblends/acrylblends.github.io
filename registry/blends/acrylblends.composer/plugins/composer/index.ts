@@ -321,6 +321,7 @@ function shell(base: string): string {
           <button type="button" data-motif="invert">invert</button>
           <button type="button" data-motif="retrograde">retrograde</button>
           <button type="button" data-motif="sequence">sequence</button>
+          <button type="button" data-motif="markov">markov</button>
         </div>
       </section>
     </section>
@@ -453,7 +454,7 @@ export function apply(ctx: Context): void {
     })
     .get(`${PAGE}/:file`, async (c) => {
       const file = c.req.param('file') ?? ''
-      const allowed = new Set(['app.js', 'app.css', 'roll.js', 'moods.js', 'arrange.js', 'patterns.js', 'hooks.js', 'piano.js', 'session.js', 'voicings.js', 'reharmonize.js', 'harmonize.js', 'tour.js', 'tracks.js', 'instruments.js', 'walking.js', 'rhythm.js', 'explorer.js', 'roadmap.js', 'notePatterns.js', 'melody.js', 'motif.js', 'probabilistic.js'])
+      const allowed = new Set(['app.js', 'app.css', 'roll.js', 'moods.js', 'arrange.js', 'patterns.js', 'hooks.js', 'piano.js', 'session.js', 'voicings.js', 'reharmonize.js', 'harmonize.js', 'tour.js', 'tracks.js', 'instruments.js', 'walking.js', 'rhythm.js', 'explorer.js', 'roadmap.js', 'notePatterns.js', 'melody.js', 'motif.js', 'probabilistic.js', 'markov.js'])
       if (!allowed.has(file)) return c.json({ error: 'no such file' }, 404)
       const type = file.endsWith('.css') ? 'text/css' : 'text/javascript'
       return c.body(await asset(file), 200, { 'content-type': `${type}; charset=utf-8`, 'cache-control': 'no-store' })

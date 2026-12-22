@@ -21,6 +21,7 @@ import { patternOver, semitone } from './notePatterns.js'
 import { boldness, writeMelody } from './melody.js'
 import { develop } from './motif.js'
 import { samplePass, withProbability } from './probabilistic.js'
+import { markovLine } from './markov.js'
 
 const BASE = window.__BASE__ ?? ''
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
@@ -1450,7 +1451,8 @@ function developMotif(kind) {
     return
   }
   const scale = state.key?.scale?.numbers ?? [1, 3, 5, 6, 8, 10, 12]
-  const notes = develop(source, kind, { scaleSize: scale.length, steps: 2, repeats: 2 })
+  // Markov learns the take's own transitions and walks them — a new line in the same idiom.
+  const notes = kind === 'markov' ? markovLine(source, { length: Math.max(8, source.length * 2), seed: 7, scaleSize: scale.length }) : develop(source, kind, { scaleSize: scale.length, steps: 2, repeats: 2 })
   state.melody = toMidi(notes, scale, 12 + 12 * (state.register ?? 0))
   renderProgression()
   $('motif-row').dataset.note = `${kind} · ${notes.length} notes`

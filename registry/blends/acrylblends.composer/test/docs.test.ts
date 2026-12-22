@@ -30,6 +30,7 @@ const FEATURES: [string, string][] = [
   ['mood-melody', 'mood-melody.png'],
   ['motif', 'motif.png'],
   ['probabilistic', 'probabilistic.png'],
+  ['markov', 'markov.png'],
 ]
 
 test('every released feature has a docs section and its screenshot', () => {
