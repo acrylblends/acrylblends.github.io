@@ -43,3 +43,18 @@ test('a tempo map writes one tempo event per change and ticks notes by the map',
   assert.ok(hex.includes('90,3c,50'), 'the note-on is present')
   assert.ok(noteTick === 4320)
 })
+
+test('a ramped tempo change is written as tempo events per beat, and the notes follow the ramp', () => {
+  const bytes = projectToMidi({
+    bpm: 120,
+    tempoMap: [{ bar: 2, bpm: 60, ramp: true }],
+    lanes: [{ name: 'Lead', instrument: 'triangle', clips: [{ type: 'midi', timelineStart: 0, trimStart: 0, notes: [{ note: 60, startSec: 5.333333, durationSec: 1, velocity: 80 }] }] }],
+  })
+  // count the tempo meta events (FF 51 03)
+  let tempos = 0
+  for (let i = 0; i + 2 < bytes.length; i += 1) if (bytes[i] === 0xff && bytes[i + 1] === 0x51 && bytes[i + 2] === 0x03) tempos += 1
+  // tick 0, seven beats inside the ramp and the change at bar 2
+  assert.equal(tempos, 9)
+  const hex = [...bytes].map((x) => x.toString(16).padStart(2, '0')).join(',')
+  assert.ok(hex.includes('90,3c,50'), 'the note-on is present')
+})

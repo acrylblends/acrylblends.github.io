@@ -897,6 +897,7 @@ function applyTempoMap(): void {
   store.setTempoMap(tempoDraft.value.map((change) => ({
     bar: Math.max(1, Math.round(Number(change.bar) || 1)),
     bpm: Math.min(999, Math.max(20, Number(change.bpm) || 120)),
+    ramp: change.ramp === true,
   })), tempoRetime.value)
   tempoOpen.value = false
 }
@@ -2781,6 +2782,9 @@ onBeforeRouteLeave((_to, _from, next) => {
                   <span class="text-text-dim">♩=</span>
                   <input type="number" min="20" max="999" v-model.number="change.bpm" class="w-20 rounded-md border border-border bg-panel-2 px-2 py-1 text-text" />
                   <span class="text-text-dim">{{ t('editor.tempoMapBpm') }}</span>
+                  <label class="flex items-center gap-1 text-[11px] text-text-dim" :title="t('editor.tempoRampTitle')">
+                    <input type="checkbox" v-model="change.ramp" /> {{ t('editor.tempoRamp') }}
+                  </label>
                   <button type="button" class="ms-auto rounded px-1.5 text-text-dim hover:text-text" :aria-label="t('common.remove')" @click="removeTempoChange(index)">✕</button>
                 </div>
                 <label class="flex items-start gap-2 text-xs leading-5 text-text">

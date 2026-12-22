@@ -1329,6 +1329,8 @@ title: 'Trash and tags', text: 'Deleted tracks go to the library\'s trash and st
     tempoMapAdd: 'Add a change at the playhead bar',
     tempoRetime: 'Keep the arrangement on its bars',
     tempoRetimeHint: 'Clips, notes (start and length), sections and the loop move to where their bar now falls — audio clips keep their length; a warped clip still stretches by the project BPM.',
+    tempoRamp: 'ramp',
+    tempoRampTitle: 'Ramp the tempo from the previous point to this one across the bars between, instead of stepping at this bar',
     tempoMapApply: 'Apply',
     tempoMapEmpty: 'No tempo changes: the project tempo everywhere.',
     roll: 'Roll',

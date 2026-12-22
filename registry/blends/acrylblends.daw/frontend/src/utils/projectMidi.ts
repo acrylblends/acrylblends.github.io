@@ -7,9 +7,9 @@ interface Note { note: number; startSec: number; durationSec: number; velocity?:
 interface Clip { type?: string; timelineStart?: number; trimStart?: number; notes?: Note[] }
 interface Lane { name?: string; clips?: Clip[]; instrument?: string }
 interface Section { name?: string; startSec?: number }
-interface Project { bpm?: number; lanes?: Lane[]; sections?: Section[]; tempoMap?: { bar: number; bpm: number }[] }
+interface Project { bpm?: number; lanes?: Lane[]; sections?: Section[]; tempoMap?: { bar: number; bpm: number; ramp?: boolean }[] }
 
-import { barStartTime, normalizeTempoMap, secondsToBeats, tempoAtBar } from './tempoMap.ts'
+import { normalizeTempoMap, secondsToBeats, tempoAtBar, tempoAtBeats } from './tempoMap.ts'
 
 const PPQ = 480
 const INSTRUMENT_PROGRAM: Record<string, number> = { piano: 0, triangle: 0, sine: 73, square: 80, sawtooth: 81 }
@@ -62,9 +62,20 @@ export function projectToMidi(project: Project): Uint8Array<ArrayBuffer> {
   }
   const conductorEvents: Event[] = [
     { tick: 0, order: 0, bytes: tempoBytes(tempoAtBar(bpm, map, 0)) },
-    ...map.map((change) => ({ tick: toTick(barStartTime(bpm, map, change.bar)), order: 1, bytes: tempoBytes(change.bpm) })),
     { tick: 0, order: 2, bytes: [0xff, 0x58, 0x04, 0x04, 0x02, 0x18, 0x08] },
   ]
+  // A step change is one tempo event at its bar; a ramp is sampled with one tempo event per beat between the
+  // previous point and the change (a MIDI file's tempo track is a step function).
+  let previousBar = 0
+  for (const change of map) {
+    if (change.ramp && change.bpm !== tempoAtBar(bpm, map, previousBar)) {
+      for (let beat = previousBar * 4 + 1; beat < change.bar * 4; beat += 1) {
+        conductorEvents.push({ tick: Math.round(beat * PPQ), order: 1, bytes: tempoBytes(tempoAtBeats(bpm, map, beat)) })
+      }
+    }
+    conductorEvents.push({ tick: Math.round(change.bar * 4 * PPQ), order: 1, bytes: tempoBytes(change.bpm) })
+    previousBar = change.bar
+  }
   // Section markers in the conductor track: a DAW that opens the file shows Intro, Verse, Chorus on its timeline.
   for (const section of project.sections ?? []) {
     const name = String(section.name ?? '').trim()
