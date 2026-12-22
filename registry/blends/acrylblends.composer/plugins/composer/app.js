@@ -22,6 +22,7 @@ import { boldness, writeMelody } from './melody.js'
 import { develop } from './motif.js'
 import { samplePass, withProbability } from './probabilistic.js'
 import { markovLine } from './markov.js'
+import { parse as parseDocument, serialize as serializeDocument } from './document.js'
 
 const BASE = window.__BASE__ ?? ''
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
@@ -496,9 +497,65 @@ function renderPicked() {
     : ''
 }
 
+const DOC_KEY = 'composer.document'
+
+/** The working state as the versioned document. */
+function documentOf() {
+  return {
+    key: { root: state.root, mode: state.mode, scaleId: state.scaleId },
+    progression: state.progression,
+    chart: $('chart-input')?.value ?? state.chartText ?? '',
+    melody: state.melody,
+    style: state.style,
+    bpm: state.bpm,
+    transpose: state.transpose,
+    signature: state.signature,
+  }
+}
+
+/** Persist the document; one key, versioned, and a browser that keeps nothing is fine. */
+function saveDocument() {
+  try {
+    localStorage.setItem(DOC_KEY, serializeDocument(documentOf()))
+  } catch {
+    /* ignore */
+  }
+}
+
+/** Restore the document at start, and fall back to the old progression key when there is none. */
+function restoreDocument() {
+  try {
+    const raw = localStorage.getItem(DOC_KEY)
+    if (raw === null) {
+      state.progression = JSON.parse(localStorage.getItem('composer.progression') ?? '[]')
+      return
+    }
+    const doc = parseDocument(raw)
+    state.root = doc.key.root
+    state.mode = doc.key.mode
+    state.scaleId = doc.key.scaleId
+    state.progression = doc.progression
+    state.melody = doc.melody
+    state.style = doc.style
+    state.bpm = doc.bpm
+    state.transpose = doc.transpose
+    state.signature = doc.signature
+    state.chartText = doc.chart
+    if ($('root')) $('root').value = String(state.root)
+    if ($('mode')) $('mode').value = state.mode
+    if ($('bpm')) $('bpm').value = String(state.bpm)
+    if ($('transpose')) $('transpose').value = String(state.transpose)
+    if ($('signature')) $('signature').value = state.signature
+    if ($('chart-input') && doc.chart !== '') $('chart-input').value = doc.chart
+  } catch {
+    state.progression = []
+  }
+}
+
 function saveProgression() {
   try {
     localStorage.setItem('composer.progression', JSON.stringify(state.progression))
+    saveDocument()
   } catch {
     /* a browser that keeps nothing is fine */
   }
@@ -1982,11 +2039,7 @@ function applySimple(simple) {
 }
 
 function start() {
-  try {
-    state.progression = JSON.parse(localStorage.getItem('composer.progression') ?? '[]')
-  } catch {
-    state.progression = []
-  }
+  restoreDocument()
   fillSelects()
   if ($('style')) {
     $('style').innerHTML = STYLES.map((style) => `<option value="${style.id}">${style.label}</option>`).join('')
@@ -1997,6 +2050,8 @@ function start() {
   wire()
   renderProgression()
   refresh()
+  addEventListener('beforeunload', saveDocument)
+  setInterval(saveDocument, 3000)
   drawRoll()
   route()
   addEventListener('hashchange', route)
