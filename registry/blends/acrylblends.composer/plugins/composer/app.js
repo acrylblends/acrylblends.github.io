@@ -23,6 +23,7 @@ import { develop } from './motif.js'
 import { samplePass, withProbability } from './probabilistic.js'
 import { markovLine } from './markov.js'
 import { parse as parseDocument, serialize as serializeDocument } from './document.js'
+import { filterCommands } from './commands.js'
 
 const BASE = window.__BASE__ ?? ''
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
@@ -1102,6 +1103,59 @@ function wire() {
 
   $('wm-go').addEventListener('click', () => writeOverProgression())
 
+  $('palette-open').addEventListener('click', () => openPalette())
+  $('palette-input').addEventListener('input', () => {
+    paletteIndex = 0
+    renderPalette()
+  })
+  $('palette-input').addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') closePalette()
+    if (event.key === 'ArrowDown') {
+      event.preventDefault()
+      paletteIndex = Math.min(paletteItems.length - 1, paletteIndex + 1)
+      renderPalette()
+    }
+    if (event.key === 'ArrowUp') {
+      event.preventDefault()
+      paletteIndex = Math.max(0, paletteIndex - 1)
+      renderPalette()
+    }
+    if (event.key === 'Enter' && paletteItems[paletteIndex]) runCommand(paletteItems[paletteIndex].id)
+  })
+  $('palette-list').addEventListener('click', (event) => {
+    const row = event.target.closest('[data-command]')
+    if (row) runCommand(row.dataset.command)
+  })
+  $('palette').addEventListener('click', (event) => {
+    if (event.target === $('palette')) closePalette()
+  })
+  document.addEventListener('keydown', (event) => {
+    const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(event.target?.tagName ?? '')
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+      event.preventDefault()
+      if ($('palette').hidden) openPalette()
+      else closePalette()
+      return
+    }
+    if (typing) return
+    if (event.key === '/') {
+      event.preventDefault()
+      openPalette()
+      return
+    }
+    if (event.key === 'Escape') closePalette()
+    if (event.key === ' ' && !event.metaKey && !event.ctrlKey) {
+      event.preventDefault()
+      if (backing !== null && backing !== undefined) $('stop-prog').click()
+      else $('play-prog').click()
+      return
+    }
+    if (/^[1-5]$/.test(event.key) && !event.metaKey && !event.ctrlKey) {
+      const screens = ['compose', 'identify', 'hook', 'chart', 'pack']
+      location.hash = `#/${screens[Number(event.key) - 1]}`
+    }
+  })
+
   $('focus').addEventListener('click', () => applyFocus(!document.body.classList.contains('focus')))
   try {
     applyFocus(localStorage.getItem('composer.focus') === '1')
@@ -2027,6 +2081,57 @@ async function writeOverProgression() {
   state.progression = state.progression
   $('wm-out').textContent = `· ${notes.length} notes · ${Math.round(boldness(notes, state.progression, scale) * 100)}% off the chord`
   renderProgression()
+}
+
+/** The command palette: type, arrow, Enter. Every entry runs the same action the page's own control does. */
+let paletteIndex = 0
+let paletteItems = []
+
+function renderPalette() {
+  const items = filterCommands($('palette-input').value)
+  paletteItems = items
+  paletteIndex = Math.max(0, Math.min(paletteIndex, items.length - 1))
+  $('palette-list').innerHTML =
+    items.length === 0
+      ? '<div class="palette-empty muted small">no command matches</div>'
+      : items
+          .map(
+            (command, index) => `<div class="palette-row ${index === paletteIndex ? 'sel' : ''}" data-command="${command.id}">
+              <span class="palette-group muted small">${command.group}</span>
+              <span class="grow"><strong>${command.label}</strong> <span class="muted small">${command.hint ?? ''}</span></span>
+            </div>`,
+          )
+          .join('')
+}
+
+function openPalette() {
+  const palette = $('palette')
+  palette.hidden = false
+  $('palette-input').value = ''
+  paletteIndex = 0
+  renderPalette()
+  $('palette-input').focus()
+}
+
+function closePalette() {
+  $('palette').hidden = true
+}
+
+/** Run one command. The palette is a front door onto the same controls, not a second implementation. */
+function runCommand(id) {
+  closePalette()
+  if (id.startsWith('screen:')) {
+    location.hash = `#/${id.slice(7)}`
+    return
+  }
+  if (id === 'transport:play') { $('play-prog').click(); return }
+  if (id === 'transport:stop') { $('stop-prog').click(); return }
+  if (id === 'toggle:loop') { $('loop').click(); return }
+  if (id === 'toggle:metronome') { $('metronome').click(); return }
+  if (id === 'toggle:focus') { applyFocus(!document.body.classList.contains('focus')); return }
+  if (id === 'action:write-melody') { writeOverProgression(); return }
+  if (id === 'action:export') { $('export-prog').click(); return }
+  if (id === 'action:tour') { startTour() }
 }
 
 function startTour() {

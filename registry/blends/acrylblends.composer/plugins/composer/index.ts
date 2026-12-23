@@ -127,6 +127,13 @@ function shell(base: string): string {
   <div class="row"><button id="tour-next" type="button" class="primary">Next</button><button id="tour-skip" type="button">Skip</button><span id="tour-count" class="muted small"></span></div>
 </div>
 
+<div id="palette" class="palette" hidden>
+  <div class="palette-box" role="dialog" aria-label="Commands">
+    <input id="palette-input" type="text" placeholder="type a command…" autocomplete="off" aria-label="Commands">
+    <div id="palette-list" class="palette-list"></div>
+  </div>
+</div>
+
 <div class="shell">
   <aside class="side">
     <a class="side-brand" href="#/compose"><img class="logo" src="${b}/logo.png" alt="" width="26" height="26"> ACRYL Composer</a>
@@ -138,6 +145,7 @@ function shell(base: string): string {
       <a href="#/pack" data-screen="pack">Pack</a>
     </nav>
     <div class="side-search"><input id="screen-search" type="search" placeholder="search…" aria-label="Search screens"></div>
+    <button id="palette-open" type="button" class="side-tour">Commands ⌘K</button>
     <button id="tour" type="button" class="side-tour">Show me</button>
     <button id="focus" type="button" class="side-tour" aria-pressed="false">Focus</button>
     <div class="segmented" id="mode-switch" role="group" aria-label="Controls">
@@ -454,7 +462,7 @@ export function apply(ctx: Context): void {
     })
     .get(`${PAGE}/:file`, async (c) => {
       const file = c.req.param('file') ?? ''
-      const allowed = new Set(['app.js', 'app.css', 'roll.js', 'moods.js', 'arrange.js', 'patterns.js', 'hooks.js', 'piano.js', 'session.js', 'voicings.js', 'reharmonize.js', 'harmonize.js', 'tour.js', 'tracks.js', 'instruments.js', 'walking.js', 'rhythm.js', 'explorer.js', 'roadmap.js', 'notePatterns.js', 'melody.js', 'motif.js', 'probabilistic.js', 'markov.js', 'document.js'])
+      const allowed = new Set(['app.js', 'app.css', 'roll.js', 'moods.js', 'arrange.js', 'patterns.js', 'hooks.js', 'piano.js', 'session.js', 'voicings.js', 'reharmonize.js', 'harmonize.js', 'tour.js', 'tracks.js', 'instruments.js', 'walking.js', 'rhythm.js', 'explorer.js', 'roadmap.js', 'notePatterns.js', 'melody.js', 'motif.js', 'probabilistic.js', 'markov.js', 'document.js', 'commands.js'])
       if (!allowed.has(file)) return c.json({ error: 'no such file' }, 404)
       const type = file.endsWith('.css') ? 'text/css' : 'text/javascript'
       return c.body(await asset(file), 200, { 'content-type': `${type}; charset=utf-8`, 'cache-control': 'no-store' })

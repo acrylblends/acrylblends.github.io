@@ -32,6 +32,7 @@ const FEATURES: [string, string][] = [
   ['probabilistic', 'probabilistic.png'],
   ['markov', 'markov.png'],
   ['persistence', 'persistence.png'],
+  ['palette', 'palette.png'],
 ]
 
 test('every released feature has a docs section and its screenshot', () => {
