@@ -12,7 +12,7 @@ import { pianoKey, playPianoNotes, type PianoPlayback } from '../../audio/pianoS
 import { drumVoice } from '../../audio/timelineEngine'
 import { defaultChannelSettings, defaultMasterSettings } from '../../audio/mixerEngine'
 import type { TimelineProject } from '../../audio/timelineTypes'
-import { parseMidiBytes } from '../../audio/midiParse'
+import { parseMidiBytes, type MidiNote } from '../../audio/midiParse'
 import { midiNumbersFromNotes, type NumberCount } from '../../utils/midiNumbers'
 import { identifyNumbers, identifyProgression, scalesForNumbers, type NumberIdentify, type ScaleFit } from '../../utils/harmonyIdentify'
 import { MOODS, moodBpmPct, moodChords, surpriseChoice, type Mood } from '../../utils/harmonyMoods'
@@ -315,7 +315,22 @@ const midiResult = ref<null | {
   tempoBpm: number
   scales: ScaleFit[]
   keys: NumberIdentify['keys']
+  notes: MidiNote[]
 }>(null)
+let midiPlayback: PianoPlayback | null = null
+const midiPlaying = ref(false)
+function stopMidi(): void {
+  midiPlayback?.stop()
+  midiPlayback = null
+  midiPlaying.value = false
+}
+function playMidiFile(): void {
+  const result = midiResult.value
+  if (result === null || result.notes.length === 0) return
+  stopMidi()
+  midiPlaying.value = true
+  midiPlayback = playPianoNotes(result.notes, 0, () => { midiPlaying.value = false; midiPlayback = null })
+}
 async function onMidiFile(event: Event): Promise<void> {
   const input = event.target as HTMLInputElement
   const file = input.files?.[0]
@@ -324,6 +339,7 @@ async function onMidiFile(event: Event): Promise<void> {
   midiName.value = file.name
   try {
     const parsed = parseMidiBytes(await file.arrayBuffer())
+    stopMidi()
     if (parsed.notes.length === 0) {
       midiResult.value = null
       midiError.value = t('harmony.midiEmpty')
@@ -333,6 +349,7 @@ async function onMidiFile(event: Event): Promise<void> {
         numbers: analysis.numbers, noteCount: analysis.noteCount, durationSec: parsed.durationSec, tempoBpm: parsed.tempoBpm,
         scales: scalesForNumbers(analysis.set, 8),
         keys: identifyNumbers(analysis.set).keys,
+        notes: parsed.notes,
       }
     }
   } catch {
@@ -344,7 +361,7 @@ async function onMidiFile(event: Event): Promise<void> {
 
 watch(tray, () => { if (playing.value) stop() }, { deep: true })
 watch([bpmPct, addBass, styleId, loop, metronome], () => { if (playing.value) stop() })
-onBeforeUnmount(stop)
+onBeforeUnmount(() => { stop(); stopMidi() })
 </script>
 
 <template>
@@ -591,7 +608,13 @@ onBeforeUnmount(stop)
         />
         <p v-if="midiError" class="mt-2 text-[11px] text-text-dim">{{ midiError }}</p>
         <div v-if="midiResult" class="mt-3 space-y-2 text-xs">
-          <p class="text-text-dim">{{ t('harmony.midiSummary', { name: midiName, notes: midiResult.noteCount, seconds: Math.round(midiResult.durationSec), bpm: Math.round(midiResult.tempoBpm) }) }}</p>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <p class="text-text-dim">{{ t('harmony.midiSummary', { name: midiName, notes: midiResult.noteCount, seconds: Math.round(midiResult.durationSec), bpm: Math.round(midiResult.tempoBpm) }) }}</p>
+            <button
+              type="button" class="rounded-md border border-accent1 px-2.5 py-1 text-xs font-medium text-text transition-colors hover:bg-accent1/10"
+              @click="midiPlaying ? stopMidi() : playMidiFile()"
+            >{{ midiPlaying ? t('harmony.stop') : t('harmony.play') }}</button>
+          </div>
           <div class="flex flex-wrap gap-1.5">
             <span v-for="item in midiResult.numbers" :key="item.number" class="inline-flex items-baseline gap-1 rounded-md border border-border bg-panel-2 px-2 py-1">
               <b class="text-text">{{ item.name }}</b><span class="tabular-nums text-text-dim">{{ item.number }} · ×{{ item.count }}</span>
