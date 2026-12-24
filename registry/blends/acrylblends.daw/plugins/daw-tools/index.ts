@@ -13,6 +13,9 @@ import { defineTool } from '@deepseek-ai/dsh-tools'
 import { apiBase, dawJson, engineUp } from '../daw/api.ts'
 import { sketch, CHANNEL, type SketchInput } from './sketch.ts'
 import { applyMixPatch, findLaneId, findSectionId, setSectionOverride, type MixPatch } from './mix.ts'
+import { chordInfo, identifyNumbersInfo, keysOfProgression, moodInfo, packInfo, progressionChords, scalesForInfo } from './harmonyTools.ts'
+import { harmonyTracks } from '../../frontend/src/utils/harmonyScore.ts'
+import { TRACK_COLORS } from '../../frontend/src/utils/trackColors.ts'
 
 export const name = 'daw-tools'
 export const inject = ['tools', 'harmony']
@@ -49,26 +52,31 @@ interface ProjectRow {
   data?: Record<string, unknown>
 }
 
+/** A fresh lane's channel strip: the studio's defaults (volume 1, no effects). */
+function laneSettings(): Record<string, unknown> {
+  return {
+    volume: 1,
+    muted: false,
+    solo: false,
+    pan: 0,
+    eq: { low: 0, mid: 0, high: 0 },
+    comp: { threshold: -24, ratio: 1 },
+    reverb: { mix: 0 },
+    filter: { enabled: false, type: 'lowpass', frequency: 22000, resonance: 1 },
+    distortion: { enabled: false, amount: 0.5, mix: 0 },
+    chorus: { enabled: false, rate: 1.5, depth: 0.002, mix: 0 },
+    bitcrusher: { enabled: false, bits: 8, mix: 0 },
+    delay: { enabled: false, time: 0.3, feedback: 0.4, mix: 0 },
+  }
+}
+
 /** The empty arrangement `daw_create_project` (and a sketch) starts from: two lanes, a master, a tempo. */
 function emptyProject(): Record<string, unknown> {
   const lane = (name: string, colorId: string) => ({
     id: crypto.randomUUID(),
     name,
     clips: [],
-    settings: {
-      volume: 1,
-      muted: false,
-      solo: false,
-      pan: 0,
-      eq: { low: 0, mid: 0, high: 0 },
-      comp: { threshold: -24, ratio: 1 },
-      reverb: { mix: 0 },
-      filter: { enabled: false, type: 'lowpass', frequency: 22000, resonance: 1 },
-      distortion: { enabled: false, amount: 0.5, mix: 0 },
-      chorus: { enabled: false, rate: 1.5, depth: 0.002, mix: 0 },
-      bitcrusher: { enabled: false, bits: 8, mix: 0 },
-      delay: { enabled: false, time: 0.3, feedback: 0.4, mix: 0 },
-    },
+    settings: laneSettings(),
     colorId,
   })
   return {
@@ -801,6 +809,119 @@ export function dawTools(ctx: Context): Array<ReturnType<typeof defineTool>> {
           return { id: (saved as { id: number }).id, section: String(section.name ?? sectionId), lane: String(lanes.find((l) => l.id === laneId)?.name ?? laneId), overrides: section.overrides }
         }, exec.signal),
     }),
+    // ---- the harmony tools: our own replacements for ACRYL Composer's identify / key / chord / mood / progression / pack tools ----
+    defineTool({
+      name: 'daw_chord',
+      description:
+        'Read a chord symbol with the harmony engine: its root, pitch-class numbers (1 = C … 12 = B), intervals above the root and the numbers relative to the root. E.g. Cm7 → C, numbers 1 4 8 11, intervals 0 3 7 10. Pure: works with no engine.',
+      parameters: { symbol: { type: 'string', required: true, description: 'A chord symbol, e.g. "Am7", "F#maj7", "Bb" (flats are read).' } },
+      output,
+      execute: async (args) => JSON.stringify(chordInfo(String(args.symbol))),
+    }),
+    defineTool({
+      name: 'daw_identify',
+      description:
+        'Identify pitch-class numbers (1 = C … 12 = B): the chords they can spell (one per possible root), the keys they fit with Roman numerals, and the scales that contain them. Pure: works with no engine.',
+      parameters: { numbers: { type: 'array', items: { type: 'number' }, required: true, description: 'Pitch classes 1–12, e.g. [1, 5, 8, 11] (C E G B).' } },
+      output,
+      execute: async (args) => JSON.stringify(identifyNumbersInfo((args.numbers ?? []) as number[])),
+    }),
+    defineTool({
+      name: 'daw_scales_for',
+      description:
+        'The scales that contain a chord — from a chord symbol or a set of pitch-class numbers (1–12): the scales, their roots and the parent scale. E.g. C major fits Ionian, pentatonic, augmented and more. Pure: works with no engine.',
+      parameters: {
+        chord: { type: 'string', description: 'A chord symbol, e.g. "Cmaj7" or "Am".' },
+        numbers: { type: 'array', items: { type: 'number' }, description: 'Or the pitch classes 1–12, e.g. [1, 5, 8].' },
+      },
+      output,
+      execute: async (args) => JSON.stringify(scalesForInfo({ chord: args.chord === undefined ? undefined : String(args.chord), numbers: (args.numbers ?? []) as number[] })),
+    }),
+    defineTool({
+      name: 'daw_keys',
+      description:
+        'The keys a chord progression fits: give chord symbols (a string like "C G Am F" — spaces, commas or pipes — or an array) and get the keys best first with each chord\'s Roman numeral there. Pure: works with no engine.',
+      parameters: { progression: { type: 'string', required: true, description: 'Chord symbols in order, e.g. "C G Am F" or "Am, F, C, G".' } },
+      output,
+      execute: async (args) => JSON.stringify(keysOfProgression(String(args.progression))),
+    }),
+    defineTool({
+      name: 'daw_mood',
+      description:
+        'The five moods (happy, sad, dark, epic, dreamy) from ACRYL Composer: each is a mode, a tempo and a progression. With a mood id (and an optional key: 1–12 or C … B) it returns the recipe — mode, bpm, tempo %, the chords with their Roman numerals; with surprise: true it picks a random key and mood; with no mood it lists them. Pure: works with no engine.',
+      parameters: {
+        mood: { type: 'string', enum: ['happy', 'sad', 'dark', 'epic', 'dreamy'], description: 'The mood id (or its label).' },
+        root: { type: 'string', description: 'The key: 1–12 or C … B (default C).' },
+        surprise: { type: 'boolean', description: 'Pick a random key and mood instead.' },
+      },
+      output,
+      execute: async (args) => JSON.stringify(moodInfo({ mood: args.mood === undefined ? undefined : String(args.mood), root: args.root, surprise: args.surprise === true })),
+    }),
+    defineTool({
+      name: 'daw_pack',
+      description:
+        'Our own chord & progression pack (generated, not a licensed library): with kind "chords" every chord quality on the 12 keys (search with query, one key with root); with kind "progressions" (the default) the progressions a key and mode build from its seven triads — bars 3 or 4, from the tonic or any start (tonic: false), filtered by query (numerals or chords), limit 1–50. With no arguments it also reports the pack\'s size. Pure: works with no engine.',
+      parameters: {
+        kind: { type: 'string', enum: ['progressions', 'chords'], description: 'What to search (default progressions).' },
+        root: { type: 'string', description: 'The key: 1–12 or C … B (default C).' },
+        mode: { type: 'string', description: 'A mode: Ionian … Locrian, or a scale id like major:1 (default Ionian).' },
+        bars: { type: 'integer', enum: [3, 4], description: 'Progression length (default 4).' },
+        tonic: { type: 'boolean', description: 'Only progressions that start on the tonic (default true; false for any start).' },
+        query: { type: 'string', description: 'Search: chord name / numbers for chords, numerals or chord names for progressions.' },
+        limit: { type: 'integer', description: 'How many items to return, 1–50 (default 12).' },
+      },
+      output,
+      execute: async (args) => JSON.stringify(packInfo({ kind: args.kind, root: args.root, mode: args.mode, bars: args.bars, tonic: args.tonic, query: args.query === undefined ? undefined : String(args.query), limit: args.limit })),
+    }),
+    defineTool({
+      name: 'daw_progression',
+      description:
+        'Write a chord progression into a project as MIDI lanes: Chords (piano), a Bass lane when asked, and Drums when a style is chosen (block, pop, ballad or drive — the kit on channel 10, a fill every fourth bar). Give the chords as symbols ("C Am F G"); optional bpm also sets the project tempo. The new lanes start at 0 and are appended; use daw_sketch for a whole new arrangement from a sentence.',
+      parameters: {
+        project: { type: 'integer', required: true, description: 'The project id.' },
+        progression: { type: 'string', required: true, description: 'Chord symbols in order, e.g. "C G Am F" or "Am | F | C | G".' },
+        style: { type: 'string', enum: ['', 'block', 'pop', 'ballad', 'drive'], description: 'The rhythm section: block, pop, ballad or drive; omit for none (no drums).' },
+        bass: { type: 'boolean', description: 'Add a bass lane (default: true when a style is chosen, else false).' },
+        bpm: { type: 'integer', description: 'Also set the project tempo, 40–240; the progression is written at this tempo.' },
+      },
+      output,
+      execute: (args, exec) =>
+        withEngine(async (url) => {
+          const current = await dawJson<{ id: number; name: string; data?: Record<string, unknown> }>(url, `/api/projects/${String(args.project)}`, { signal: exec.signal })
+          const data = { ...(current.data ?? {}) }
+          const lanes = Array.isArray(data.lanes) ? [...(data.lanes as Array<Record<string, unknown>>)] : []
+          const parsed = progressionChords(String(args.progression))
+          if (parsed.chords.length === 0) throw new Error('no chord could be read from the progression (try "C Am F G")')
+          if (parsed.unreadable.length > 0) throw new Error(`cannot read: ${parsed.unreadable.join(', ')}`)
+          const style = args.style === undefined ? '' : String(args.style)
+          const bpm = args.bpm === undefined ? (typeof data.bpm === 'number' && data.bpm > 0 ? data.bpm : 120) : Math.max(40, Math.min(240, Math.round(Number(args.bpm))))
+          const addBass = args.bass !== undefined ? args.bass === true : style !== ''
+          const tracks = harmonyTracks(parsed.chords.map((chord) => ({ numbers: chord.numbers })), { bpm, addBass, style })
+          const seconds = parsed.chords.length * (60 / bpm) * 4
+          const laneIds: string[] = []
+          tracks.forEach((track, index) => {
+            const color = TRACK_COLORS[(lanes.length + index) % TRACK_COLORS.length]?.id ?? 'blue'
+            const id = crypto.randomUUID()
+            laneIds.push(id)
+            lanes.push({
+              id, name: track.name, colorId: color, settings: laneSettings(),
+              clips: [{
+                id: crypto.randomUUID(), type: 'midi', sourceLabel: track.name, timelineStart: 0, trimStart: 0, trimEnd: seconds,
+                fadeInDuration: 0, fadeOutDuration: 0, instrument: track.instrument, notes: track.notes,
+              }],
+            })
+          })
+          data.lanes = lanes
+          data.bpm = bpm
+          await dawJson(url, `/api/projects/${String(args.project)}`, { method: 'PUT', body: { data }, signal: exec.signal })
+          return {
+            id: current.id, name: current.name, bpm, style: style || 'none', bass: addBass, chords: parsed.chords.map((chord) => chord.name),
+            lanes: tracks.map((track) => ({ name: track.name, notes: track.notes.length })), bars: parsed.chords.length, seconds,
+            open: `/editor/${current.id}`,
+          }
+        }, exec.signal),
+    }),
+
   ]
 }
 
