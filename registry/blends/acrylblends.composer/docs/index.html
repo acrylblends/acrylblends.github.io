@@ -489,6 +489,8 @@ git commit -am "Cut 0.8.0: …"
 git tag -a v0.8.0 -m v0.8.0
 git push origin main &amp;&amp; git push origin v0.8.0</code></pre>
       <p>Then sync the registry copy (its <code>blend.yaml</code> carries the same version), regenerate <code>registry/index.json</code>, build the site, and merge the pull request. The registry is what every box and desktop copy updates from.</p>
+      <h3>One command</h3>
+      <p><code>node scripts/release.mjs 0.41.0 --message "Cut 0.41.0: …"</code> does the whole cut: refuses a dirty tree, bumps <code>package.json</code> and <code>blend.yaml</code>, regenerates the lock, runs the tests and the typecheck, commits, tags <code>v0.41.0</code> and pushes main and the tag. <code>--dry</code> shows the steps without touching anything. A test guards the two version lines against drifting apart.</p>
       <h3>Identity</h3>
       <p>This repository's <code>blend.yaml</code> and the registry entry must agree: <code>id: acrylblends.composer</code>, <code>visibility: public</code>, <code>license: MIT</code>. A copy made straight from the repository inherits whatever the file says, so a private or differently named id there would follow it around.</p>
       <h3>Desktop copies</h3>
