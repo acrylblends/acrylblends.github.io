@@ -22,7 +22,7 @@ import { boldness, writeMelody } from './melody.js'
 import { develop } from './motif.js'
 import { samplePass, withProbability } from './probabilistic.js'
 import { markovLine } from './markov.js'
-import { parse as parseDocument, serialize as serializeDocument } from './document.js'
+import { emptyDocument, parse as parseDocument, serialize as serializeDocument } from './document.js'
 import { filterCommands } from './commands.js'
 
 const BASE = window.__BASE__ ?? ''
@@ -30,9 +30,24 @@ const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
 const nameOf = (n) => NAMES[(((n - 1) % 12) + 12) % 12]
 const $ = (id) => document.getElementById(id)
 
-const state = { root: 1, mode: 'major', scaleId: 'major:0', sevenths: true, stack: 'thirds', chordSize: 4, keyType: 'major', harmonyKind: 'stacked', progression: [], tempo: 100, transpose: 0, bpm: 100, loop: false, metronome: false, key: null, picking: false, picked: [], bass: false, melody: [], recording: false, style: 'block',
-  signature: '4/4', countIn: true, loopRange: false, loopFrom: 1, loopTo: 4, walking: false,
+// The working state: the document's fields are accessors over one document object, so there is one place the key,
+// the progression, the melody, style, tempo, transpose and signature live — no copies to drift apart.
+const state = { sevenths: true, stack: 'thirds', chordSize: 4, keyType: 'major', harmonyKind: 'stacked', tempo: 100, loop: false, metronome: false, key: null, picking: false, picked: [], bass: false, recording: false,
+  countIn: true, loopRange: false, loopFrom: 1, loopTo: 4, walking: false,
   mix: { chords: 1, bass: 1, drums: 1, melody: 1 }, tracks: defaultTracks(), selected: null }
+
+let workDoc = emptyDocument()
+const bind = (key, read, write) => Object.defineProperty(state, key, { get: read, set: write, enumerable: true })
+bind('root', () => workDoc.key.root, (v) => { workDoc.key.root = Number(v) || 1 })
+bind('mode', () => workDoc.key.mode, (v) => { workDoc.key.mode = v === 'minor' ? 'minor' : 'major' })
+bind('scaleId', () => workDoc.key.scaleId, (v) => { workDoc.key.scaleId = String(v) })
+bind('progression', () => workDoc.progression, (v) => { workDoc.progression = Array.isArray(v) ? v : [] })
+bind('melody', () => workDoc.melody, (v) => { workDoc.melody = Array.isArray(v) ? v : [] })
+bind('style', () => workDoc.style, (v) => { workDoc.style = String(v) })
+bind('bpm', () => workDoc.bpm, (v) => { workDoc.bpm = Number(v) || 100 })
+bind('transpose', () => workDoc.transpose, (v) => { workDoc.transpose = Number(v) || 0 })
+bind('signature', () => workDoc.signature, (v) => { workDoc.signature = String(v) })
+bind('chartText', () => workDoc.chart, (v) => { workDoc.chart = String(v) })
 
 /** The falling-note roll: what is playing, when it started, and how long it lasts. */
 const roll = { items: null, label: '', startedAt: 0 }
@@ -500,18 +515,10 @@ function renderPicked() {
 
 const DOC_KEY = 'composer.document'
 
-/** The working state as the versioned document. */
+/** The working document, with the chart text taken from the page when it is there. */
 function documentOf() {
-  return {
-    key: { root: state.root, mode: state.mode, scaleId: state.scaleId },
-    progression: state.progression,
-    chart: $('chart-input')?.value ?? state.chartText ?? '',
-    melody: state.melody,
-    style: state.style,
-    bpm: state.bpm,
-    transpose: state.transpose,
-    signature: state.signature,
-  }
+  if ($('chart-input')) workDoc.chart = $('chart-input').value
+  return workDoc
 }
 
 /** Persist the document; one key, versioned, and a browser that keeps nothing is fine. */
