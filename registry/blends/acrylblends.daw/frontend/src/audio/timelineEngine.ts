@@ -211,7 +211,8 @@ function noiseBuffer(ctx: BaseAudioContext): AudioBuffer {
  * noise hat. Returns the sources it started (for stop()), or null for a drum number it does not know (the caller
  * then plays it as an ordinary note).
  */
-function drumVoice(
+/** One drum hit (GM pitch) at an audio-clock time; exported for the Harmony workspace's backing player. */
+export function drumVoice(
   ctx: BaseAudioContext,
   destination: AudioNode,
   midi: number,

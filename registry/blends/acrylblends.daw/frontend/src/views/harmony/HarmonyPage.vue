@@ -1,14 +1,28 @@
 <script setup lang="ts">
 // The Harmony workspace: our own generated chord & progression pack (all 22 chord qualities on the 12 roots; the
-// progressions the seven modes of the major family build from their own triads) on the shared harmony engine. Play
-// a chord or a progression with the studio's piano, build a progression in the tray, and take it to the editor.
-import { computed, onBeforeUnmount, ref } from 'vue'
+// progressions the seven modes of the major family build from their own triads) on the shared harmony engine. A
+// progression tray with move / duplicate / remove, borrowed chords, a bass line, a backing style with its drums,
+// 50–150 % tempo, a looped player with a metronome, MIDI export and "open in the editor".
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
+import { createProject } from '../../api/projects'
+import { getSharedAudioCtx } from '../../composables/audioPlayback'
 import { pianoKey, playPianoNotes, type PianoPlayback } from '../../audio/pianoSynth'
-import type { MidiNote } from '../../audio/midiParse'
-import { KEY_NAMES, PACK_MODES, chordPack, progressionPack, type PackChord, type PackProgression } from '../../utils/harmonyPack'
+import { drumVoice } from '../../audio/timelineEngine'
+import { defaultChannelSettings, defaultMasterSettings } from '../../audio/mixerEngine'
+import type { TimelineProject } from '../../audio/timelineTypes'
+import { BACKING_STYLES } from '../../utils/backingStyles'
+import { TRACK_COLORS } from '../../utils/trackColors'
+import { projectToMidi } from '../../utils/projectMidi'
+import { harmonyDrumHits, harmonyPlaybackNotes, harmonyTracks } from '../../utils/harmonyScore'
+import {
+  BORROWED_CHORDS, KEY_NAMES, PACK_MODES, borrowedChord, chordPack, progressionPack,
+  type PackChord, type PackProgression,
+} from '../../utils/harmonyPack'
 
 const { t } = useI18n()
+const router = useRouter()
 
 const root = ref(1)
 const modeIndex = ref(0)
@@ -27,60 +41,114 @@ const pack = computed(() => progressionPack(root.value, mode.value.id, {
   limit: progLimit.value,
 }))
 
-const BPM = 120
-const barSec = (60 / BPM) * 4
-
-/** Pitch-class numbers (1–12) as MIDI notes in the octave around middle C (1 → 60 = C4). */
-const midiOf = (numbers: number[]): number[] => numbers.map((n) => 60 + ((n - 1) % 12))
-
+// ---- the progression tray and its sound ----
 interface TrayChord {
   name: string
   roman: string
+  root: number
   numbers: number[]
 }
 const tray = ref<TrayChord[]>([])
+const trayValid = computed(() => tray.value.length > 0)
 
-let playback: PianoPlayback | null = null
+/** The tempo control is a percentage of the studio's 120: 50 % = 60 BPM, 150 % = 180 BPM. */
+const BASE_BPM = 120
+const bpmPct = ref(100)
+const bpm = computed(() => Math.round((BASE_BPM * bpmPct.value) / 100))
+const barSec = computed(() => (60 / bpm.value) * 4)
+const addBass = ref(true)
+const styleId = ref('')
+const loop = ref(true)
+const metronome = ref(true)
+
+let playbacks: PianoPlayback[] = []
+const sources: AudioScheduledSourceNode[] = []
+let loopTimer: ReturnType<typeof setTimeout> | null = null
 const playing = ref(false)
+
 function stop(): void {
-  playback?.stop()
-  playback = null
+  if (loopTimer !== null) {
+    clearTimeout(loopTimer)
+    loopTimer = null
+  }
+  for (const playback of playbacks) playback.stop()
+  playbacks = []
+  for (const source of sources.splice(0)) {
+    try { source.stop() } catch { /* already ended */ }
+  }
   playing.value = false
 }
+
+function click(at: number, accent: boolean): void {
+  const audio = getSharedAudioCtx()
+  const osc = audio.createOscillator()
+  const gain = audio.createGain()
+  osc.frequency.value = accent ? 1500 : 1000
+  gain.gain.setValueAtTime(0.0001, at)
+  gain.gain.exponentialRampToValueAtTime(accent ? 0.22 : 0.12, at + 0.004)
+  gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.06)
+  osc.connect(gain)
+  gain.connect(audio.destination)
+  osc.start(at)
+  osc.stop(at + 0.08)
+  sources.push(osc)
+}
+
+function schedulePass(startAt: number): void {
+  if (!playing.value || tray.value.length === 0) return
+  const audio = getSharedAudioCtx()
+  const options = { bpm: bpm.value, addBass: addBass.value, style: styleId.value }
+  const passLen = tray.value.length * barSec.value
+  playbacks.push(playPianoNotes(harmonyPlaybackNotes(tray.value, options), 0, loop.value ? undefined : () => stop(), startAt))
+  if (styleId.value !== '') {
+    const out = audio.createGain()
+    out.gain.value = 0.9
+    out.connect(audio.destination)
+    for (const hit of harmonyDrumHits(tray.value, options)) {
+      const voice = drumVoice(audio, out, hit.note, startAt + hit.startSec, hit.velocity)
+      if (voice) sources.push(...voice.sources)
+    }
+  }
+  if (metronome.value) {
+    const beatSec = 60 / bpm.value
+    for (let beat = 0; beat < tray.value.length * 4; beat += 1) click(startAt + beat * beatSec, beat % 4 === 0)
+  }
+  if (loop.value) {
+    loopTimer = setTimeout(() => schedulePass(startAt + passLen), Math.max(0, (startAt + passLen - audio.currentTime - 0.3) * 1000))
+  }
+}
+
+function play(): void {
+  if (tray.value.length === 0) return
+  stop()
+  const audio = getSharedAudioCtx()
+  if (audio.state === 'suspended') void audio.resume()
+  playing.value = true
+  schedulePass(audio.currentTime + 0.12)
+}
+
 function preview(numbers: number[]): void {
   stop()
-  for (const note of midiOf(numbers)) pianoKey(note, 90)
-}
-function notesOf(chords: number[][]): MidiNote[] {
-  const notes: MidiNote[] = []
-  chords.forEach((numbers, index) => {
-    const start = index * barSec
-    for (const note of midiOf(numbers)) notes.push({ note, startSec: start, durationSec: barSec * 0.92, velocity: 80, channel: 1 })
-    // the root an octave lower, for weight
-    notes.push({ note: 48 + (((numbers[0] ?? 1) - 1) % 12), startSec: start, durationSec: barSec * 0.92, velocity: 70, channel: 1 })
-  })
-  return notes
-}
-function play(chords: number[][]): void {
-  stop()
-  if (chords.length === 0) return
-  playing.value = true
-  playback = playPianoNotes(notesOf(chords), 0, () => { playing.value = false; playback = null })
+  for (const number of numbers) pianoKey(60 + ((Math.round(number) - 1) % 12 + 12) % 12, 90)
 }
 function playChord(chord: PackChord): void {
-  stop()
   preview(chord.numbers)
+}
+
+function pushChord(chord: { name: string; roman?: string; numbers: number[] }): void {
+  tray.value = [...tray.value, { name: chord.name, roman: chord.roman ?? '', root: chord.numbers[0] ?? 1, numbers: chord.numbers }]
 }
 function addChord(chord: PackChord): void {
-  tray.value = [...tray.value, { name: chord.name, roman: '', numbers: chord.numbers }]
+  pushChord(chord)
   preview(chord.numbers)
 }
-function playPack(prog: PackProgression): void {
-  play(prog.numbers)
+function addBorrowed(id: string): void {
+  const chord = borrowedChord(root.value, id)
+  if (chord) addChord(chord)
 }
 function usePack(prog: PackProgression): void {
   stop()
-  tray.value = prog.names.map((name, i) => ({ name, roman: prog.romans[i] ?? '', numbers: prog.numbers[i] ?? [] }))
+  tray.value = prog.names.map((name, i) => ({ name, roman: prog.romans[i] ?? '', root: prog.numbers[i]?.[0] ?? 1, numbers: prog.numbers[i] ?? [] }))
 }
 function removeTray(index: number): void {
   tray.value = tray.value.filter((_, i) => i !== index)
@@ -89,10 +157,87 @@ function clearTray(): void {
   stop()
   tray.value = []
 }
-function playTray(): void {
-  play(tray.value.map((item) => item.numbers))
+function moveChord(index: number, by: -1 | 1): void {
+  const next = index + by
+  if (next < 0 || next >= tray.value.length) return
+  const copy = [...tray.value]
+  const [moving] = copy.splice(index, 1)
+  copy.splice(next, 0, moving!)
+  tray.value = copy
 }
-const trayValid = computed(() => tray.value.length > 0)
+function duplicateChord(index: number): void {
+  const copy = [...tray.value]
+  copy.splice(index + 1, 0, { ...tray.value[index]! })
+  tray.value = copy
+}
+function playPack(prog: PackProgression): void {
+  stop()
+  const notes = harmonyPlaybackNotes(prog.numbers.map((numbers) => ({ numbers })), { bpm: bpm.value, addBass: addBass.value, style: '' })
+  playing.value = true
+  playbacks = [playPianoNotes(notes, 0, () => { playing.value = false; playbacks = [] }, getSharedAudioCtx().currentTime + 0.08)]
+}
+
+const options = computed(() => ({ bpm: bpm.value, addBass: addBass.value, style: styleId.value }))
+
+function download(name: string, bytes: Uint8Array): void {
+  const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'audio/midi' }))
+  const link = document.createElement('a')
+  link.href = url
+  link.download = name
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(url), 2000)
+}
+function label(): string {
+  return `${KEY_NAMES[root.value - 1]} ${mode.value.name}`
+}
+function exportMidi(): void {
+  if (tray.value.length === 0) return
+  stop()
+  const tracks = harmonyTracks(tray.value, options.value)
+  const bytes = projectToMidi({
+    bpm: bpm.value,
+    lanes: tracks.map((track) => ({
+      name: track.name, instrument: track.instrument,
+      clips: [{ type: 'midi', timelineStart: 0, trimStart: 0, notes: track.notes }],
+    })),
+  })
+  download(`${label().replace(' ', '-').toLowerCase()}-harmony.mid`, bytes)
+}
+
+const opening = ref(false)
+async function openInEditor(): Promise<void> {
+  if (tray.value.length === 0 || opening.value) return
+  stop()
+  opening.value = true
+  try {
+    const tracks = harmonyTracks(tray.value, options.value)
+    const endSec = tray.value.length * barSec.value
+    const lanes = tracks.map((track, index) => ({
+      id: crypto.randomUUID(),
+      name: track.name,
+      clips: [{
+        id: crypto.randomUUID(), type: 'midi' as const, sourceLabel: track.name,
+        timelineStart: 0, trimStart: 0, trimEnd: endSec, fadeInDuration: 0, fadeOutDuration: 0,
+        instrument: track.instrument, notes: track.notes,
+      }],
+      settings: defaultChannelSettings(),
+      colorId: TRACK_COLORS[index % TRACK_COLORS.length]!.id,
+    }))
+    const project: TimelineProject = {
+      version: 1, lanes, master: defaultMasterSettings(), pxPerSecond: 60, bpm: bpm.value, snapEnabled: true,
+      sections: [{ id: crypto.randomUUID(), name: label(), startSec: 0, endSec }],
+    }
+    const saved = await createProject(`${label()} harmony`, project)
+    await router.push(`/editor/${saved.id}`)
+  } catch (error) {
+    console.error('harmony: could not open the editor', error)
+  } finally {
+    opening.value = false
+  }
+}
+
+watch(tray, () => { if (playing.value) stop() }, { deep: true })
+watch([bpmPct, addBass, styleId, loop, metronome], () => { if (playing.value) stop() })
 onBeforeUnmount(stop)
 </script>
 
@@ -143,7 +288,7 @@ onBeforeUnmount(stop)
             <div class="flex items-center gap-1.5">
               <button
                 type="button" class="rounded-lg border border-accent1 px-3 py-1 text-xs font-medium text-text transition-colors hover:bg-accent1/10 disabled:opacity-40"
-                :disabled="!trayValid && !playing" @click="playing ? stop() : playTray()"
+                :disabled="!trayValid && !playing" @click="playing ? stop() : play()"
               >{{ playing ? t('harmony.stop') : t('harmony.play') }}</button>
               <button
                 type="button" class="rounded-lg border border-border px-3 py-1 text-xs text-text-dim transition-colors hover:bg-panel-2 hover:text-text disabled:opacity-40"
@@ -153,10 +298,44 @@ onBeforeUnmount(stop)
           </div>
           <div v-if="tray.length === 0" class="py-3 text-xs text-text-dim">{{ t('harmony.emptyProgression') }}</div>
           <div v-else class="flex flex-wrap gap-1.5" :aria-label="t('harmony.progression')">
-            <span v-for="(item, i) in tray" :key="i" class="inline-flex items-center gap-1 rounded-md border border-border bg-panel-2 px-2 py-1 text-xs">
+            <span v-for="(item, i) in tray" :key="i" class="inline-flex items-center gap-0.5 rounded-md border border-border bg-panel-2 py-1 ps-2 pe-1 text-xs">
               <b class="font-semibold text-text">{{ item.name }}</b>
-              <span v-if="item.roman" class="text-text-dim">{{ item.roman }}</span>
-              <button type="button" class="ms-0.5 rounded px-1 text-text-dim transition-colors hover:text-text" :aria-label="t('harmony.remove')" @click="removeTray(i)">✕</button>
+              <span v-if="item.roman" class="ms-1 text-text-dim">{{ item.roman }}</span>
+              <button v-if="i > 0" type="button" class="ms-1 rounded px-0.5 text-text-dim transition-colors hover:text-text" :title="t('harmony.moveLeft')" :aria-label="t('harmony.moveLeft')" @click="moveChord(i, -1)">←</button>
+              <button v-if="i < tray.length - 1" type="button" class="rounded px-0.5 text-text-dim transition-colors hover:text-text" :title="t('harmony.moveRight')" :aria-label="t('harmony.moveRight')" @click="moveChord(i, 1)">→</button>
+              <button type="button" class="rounded px-0.5 text-text-dim transition-colors hover:text-text" :title="t('harmony.duplicate')" :aria-label="t('harmony.duplicate')" @click="duplicateChord(i)">⧉</button>
+              <button type="button" class="rounded px-0.5 text-text-dim transition-colors hover:text-text" :title="t('harmony.remove')" :aria-label="t('harmony.remove')" @click="removeTray(i)">✕</button>
+            </span>
+          </div>
+
+          <!-- Playback and backing controls -->
+          <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border pt-3 text-xs text-text-dim">
+            <label class="flex items-center gap-2">
+              {{ t('harmony.tempo') }}
+              <input v-model.number="bpmPct" type="range" min="50" max="150" step="5" class="w-28 accent-accent1" :aria-label="t('harmony.tempo')" />
+              <span class="tabular-nums text-text">{{ bpmPct }}% · {{ bpm }} BPM</span>
+            </label>
+            <label class="flex items-center gap-1.5"><input v-model="loop" type="checkbox" /> {{ t('harmony.loop') }}</label>
+            <label class="flex items-center gap-1.5"><input v-model="metronome" type="checkbox" /> {{ t('harmony.metronome') }}</label>
+            <label class="flex items-center gap-1.5"><input v-model="addBass" type="checkbox" /> {{ t('harmony.addBass') }}</label>
+            <label class="flex items-center gap-1.5">
+              {{ t('harmony.backing') }}
+              <select v-model="styleId" class="rounded-md border border-border bg-panel-2 px-1.5 py-0.5 text-xs text-text" :aria-label="t('harmony.backing')">
+                <option value="">{{ t('harmony.backingNone') }}</option>
+                <option v-for="style in BACKING_STYLES" :key="style.id" :value="style.id">{{ style.label }}</option>
+              </select>
+            </label>
+          </div>
+          <div class="mt-2 flex flex-wrap items-center gap-2">
+            <span class="text-[11px] text-text-dim">{{ t('harmony.borrow') }}</span>
+            <button
+              v-for="item in BORROWED_CHORDS" :key="item.id" type="button"
+              class="rounded-md border border-border px-2 py-0.5 text-xs text-text-dim transition-colors hover:bg-panel-2 hover:text-text"
+              @click="addBorrowed(item.id)"
+            >{{ item.id }}</button>
+            <span class="ms-auto flex gap-1.5">
+              <button type="button" class="rounded-md border border-border px-2.5 py-1 text-xs text-text transition-colors hover:bg-panel-2 disabled:opacity-40" :disabled="!trayValid" @click="exportMidi">{{ t('harmony.exportMidi') }}</button>
+              <button type="button" class="rounded-md border border-accent1 px-2.5 py-1 text-xs font-medium text-text transition-colors hover:bg-accent1/10 disabled:opacity-40" :disabled="!trayValid || opening" @click="openInEditor">{{ t('harmony.openEditor') }}</button>
             </span>
           </div>
         </section>

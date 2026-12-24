@@ -4,7 +4,7 @@
  * (Ionian … Locrian) build from their own seven triads. Nothing is stored: the pack is computed from the same
  * engine the Theory drawer uses, so it is always in step. Import-free (the engine is pure).
  */
-import { QUALITIES, chordFromIntervals, chordsOf, familyModes, nameOf, type ChordSpec } from '../../../plugins/harmony/engine.ts'
+import { QUALITIES, chordFromIntervals, chordsOf, familyModes, nameOf, transpose, type ChordSpec } from '../../../plugins/harmony/engine.ts'
 
 export interface PackChord {
   /** 1–12 (C … B). */
@@ -148,3 +148,27 @@ export function chordNotes(chord: PackChord): number[] {
 
 /** The 12 key names. */
 export const KEY_NAMES = PC_NAME as readonly string[]
+
+/** The borrowed chords (from outside the mode): minor iv and the major chords on the lowered 6th, 7th, 3rd and 2nd. */
+export interface BorrowedChord extends PackChord {
+  id: string
+  roman: string
+}
+
+export const BORROWED_CHORDS: readonly { id: string; roman: string; semitones: number; intervals: number[]; quality: string }[] = [
+  { id: 'iv', roman: 'iv', semitones: 5, intervals: [0, 3, 7], quality: 'm' },
+  { id: 'bVI', roman: 'bVI', semitones: 8, intervals: [0, 4, 7], quality: '' },
+  { id: 'bVII', roman: 'bVII', semitones: 10, intervals: [0, 4, 7], quality: '' },
+  { id: 'bIII', roman: 'bIII', semitones: 3, intervals: [0, 4, 7], quality: '' },
+  { id: 'bII', roman: 'bII', semitones: 1, intervals: [0, 4, 7], quality: '' },
+]
+
+/** The borrowed chord `id` relative to a key's tonic (C → iv = Fm, bVI = Ab, bVII = Bb, bIII = Eb, bII = Db). */
+export function borrowedChord(keyRoot: number, id: string): BorrowedChord | null {
+  const entry = BORROWED_CHORDS.find((item) => item.id === id)
+  if (entry === undefined) return null
+  const root = transpose(Math.max(1, Math.min(12, Math.round(keyRoot))), entry.semitones)
+  const name = `${nameOf(root)}${entry.quality}`
+  const chord = chordFromIntervals(root, entry.intervals, name)
+  return { id: entry.id, roman: entry.roman, root, name, numbers: chord.numbers, relative: chord.relative, intervals: chord.intervals, quality: entry.quality }
+}

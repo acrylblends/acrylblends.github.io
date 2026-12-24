@@ -58,3 +58,13 @@ test('a ramped tempo change is written as tempo events per beat, and the notes f
   const hex = [...bytes].map((x) => x.toString(16).padStart(2, '0')).join(',')
   assert.ok(hex.includes('90,3c,50'), 'the note-on is present')
 })
+
+test('a note on channel 10 is written on channel 10 (the GM drum kit)', () => {
+  const bytes = projectToMidi({
+    bpm: 120,
+    lanes: [{ name: 'Drums', instrument: 'triangle', clips: [{ type: 'midi', timelineStart: 0, trimStart: 0, notes: [{ note: 36, startSec: 0, durationSec: 0.1, velocity: 100, channel: 10 }] }] }],
+  })
+  const hex = [...bytes].map((x) => x.toString(16).padStart(2, '0')).join(',')
+  assert.ok(hex.includes('99,24,64'), 'note-on channel 10 (0x99), kick 36, velocity 100')
+  assert.ok(hex.includes('89,24,00'), 'note-off on channel 10')
+})

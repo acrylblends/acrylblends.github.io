@@ -3,7 +3,7 @@
  * MIDI notes. Audio clips are left out — there is no audio in a MIDI file — so the result is the arrangement's notes:
  * what a DAW or a notation app can open.
  */
-interface Note { note: number; startSec: number; durationSec: number; velocity?: number }
+interface Note { note: number; startSec: number; durationSec: number; velocity?: number; channel?: number }
 interface Clip { type?: string; timelineStart?: number; trimStart?: number; notes?: Note[] }
 interface Lane { name?: string; clips?: Clip[]; instrument?: string }
 interface Section { name?: string; startSec?: number }
@@ -96,8 +96,10 @@ export function projectToMidi(project: Project): Uint8Array<ArrayBuffer> {
         const start = toTick(baseSec + Number(note.startSec ?? 0))
         const end = Math.max(start + 1, toTick(baseSec + Number(note.startSec ?? 0) + Number(note.durationSec ?? 0.1)))
         const velocity = Math.max(1, Math.min(127, Math.round((note.velocity ?? 80) * (note.velocity && note.velocity > 1 ? 1 : 127))))
-        events.push({ tick: start, order: 1, bytes: [0x90, pitch, velocity] })
-        events.push({ tick: end, order: 0, bytes: [0x80, pitch, 0] })
+        // A note's channel (1–16): drums keep channel 10, General MIDI's kit.
+        const channel = Math.max(1, Math.min(16, Math.round(Number(note.channel) || 1)))
+        events.push({ tick: start, order: 1, bytes: [0x90 | (channel - 1), pitch, velocity] })
+        events.push({ tick: end, order: 0, bytes: [0x80 | (channel - 1), pitch, 0] })
       }
     }
     if (events.length === 0) continue
