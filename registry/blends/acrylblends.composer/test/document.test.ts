@@ -44,3 +44,11 @@ test('progression edits add, remove, move and replace', () => {
   doc = editProgression(doc, { type: 'remove', index: 1 })
   assert.equal(doc.progression.length, 1)
 })
+
+test('a recorded melody of note objects survives the round-trip', () => {
+  const doc = update(emptyDocument(), { melody: [{ midi: 64, time: 0, duration: 0.5 }, { midi: 67, time: 0.5, duration: 0.5 }] })
+  const back = parse(serialize(doc))
+  assert.equal(back.melody.length, 2)
+  assert.equal((back.melody[0] as { midi?: number })?.midi, 64)
+  assert.deepEqual(parse({ melody: [64, { midi: 60 }, 'x'] }).melody, [64, { midi: 60 }], 'junk entries are dropped')
+})

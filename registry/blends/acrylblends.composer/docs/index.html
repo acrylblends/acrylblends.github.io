@@ -405,7 +405,7 @@
 
 <section id="persistence" data-title="Your work survives a reload">
       <h2>Your work survives a reload</h2>
-      <p>Key, mode, scale, the progression, the chart text, the melody, style, tempo, transpose and signature are saved as one versioned <strong>document</strong> — written a few seconds after a change and when the page is left, restored on the next visit. Old progression-only saves are picked up too; a corrupt or outdated payload falls back instead of throwing.</p>
+      <p>Key, mode, scale, the progression, the chart text, the melody, style, tempo, transpose and signature are saved as one versioned <strong>document</strong> — written a few seconds after a change and when the page is left, restored on the next visit. The page's own state fields are accessors over that one object now — the key, progression, melody, style, tempo, transpose and signature have a single source of truth, not copies (a recorded melody of note objects included; it used to be dropped on load). Old progression-only saves are picked up too; a corrupt or outdated payload falls back instead of throwing.</p>
       <img src="persistence.png" alt="After a reload: key 6 F, 132 BPM and the progression are back">
     </section>
 

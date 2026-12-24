@@ -52,7 +52,8 @@ export function parse(raw) {
     },
     progression,
     chart,
-    melody: Array.isArray(source.melody) ? source.melody.filter((note) => Number.isFinite(note)) : [],
+    // A melody entry is either a bare pitch or a recorded note { midi, time, duration } — both survive the round-trip.
+    melody: Array.isArray(source.melody) ? source.melody.filter((note) => Number.isFinite(note) || (note && typeof note === 'object' && Number.isFinite(note.midi))) : [],
     style: typeof source.style === 'string' && source.style !== '' ? source.style : base.style,
     bpm: clamp(source.bpm, 40, 200, 100),
     transpose: clamp(source.transpose, -12, 12, 0),

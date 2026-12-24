@@ -5,7 +5,7 @@ export interface ComposerDocument {
   key: { root: number; mode: 'major' | 'minor'; scaleId: string }
   progression: ProgressionChord[]
   chart: string
-  melody: number[]
+  melody: (number | { midi: number; time?: number; duration?: number })[]
   style: string
   bpm: number
   transpose: number
