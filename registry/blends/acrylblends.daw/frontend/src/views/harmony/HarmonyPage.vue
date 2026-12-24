@@ -19,10 +19,10 @@ import { MOODS, moodBpmPct, moodChords, surpriseChoice, type Mood } from '../../
 import { BACKING_STYLES } from '../../utils/backingStyles'
 import { TRACK_COLORS } from '../../utils/trackColors'
 import { projectToMidi } from '../../utils/projectMidi'
-import { harmonyDrumHits, harmonyPlaybackNotes, harmonyTracks } from '../../utils/harmonyScore'
+import { harmonyDrumHits, harmonyPlaybackNotes, harmonyTracks, voicedMidis } from '../../utils/harmonyScore'
 import {
-  BORROWED_CHORDS, KEY_NAMES, PACK_MODES, borrowedChord, chordPack, progressionPack,
-  type PackChord, type PackProgression,
+  BORROWED_CHORDS, KEY_NAMES, PACK_MODES, borrowedChord, chordPack, progressionPack, voicingPack,
+  type PackChord, type PackProgression, type PackVoicing,
 } from '../../utils/harmonyPack'
 
 const { t } = useI18n()
@@ -38,6 +38,14 @@ const progLimit = ref(60)
 
 const mode = computed(() => PACK_MODES[modeIndex.value] ?? PACK_MODES[0]!)
 const chords = computed(() => chordPack(undefined, chordQuery.value))
+const voicingMode = ref(false)
+const voicings = computed(() => (voicingMode.value ? voicingPack(undefined, chordQuery.value) : []))
+const chordLimit = ref(120)
+const chordSlice = computed(() => chords.value.slice(0, chordLimit.value))
+const voicingSlice = computed(() => voicings.value.slice(0, chordLimit.value))
+const chordShown = computed(() => (voicingMode.value ? voicingSlice.value.length : chordSlice.value.length))
+const chordTotal = computed(() => (voicingMode.value ? voicings.value.length : chords.value.length))
+watch([chordQuery, voicingMode], () => { chordLimit.value = 120 })
 const pack = computed(() => progressionPack(root.value, mode.value.id, {
   bars: bars.value,
   startOnTonic: startOnTonic.value,
@@ -51,6 +59,10 @@ interface TrayChord {
   roman: string
   root: number
   numbers: number[]
+  /** A voicing's semitone offsets above its bass (set for an inversion added from the voicing pack). */
+  voicing?: number[]
+  /** The lowest note's pitch class for a voicing. */
+  bass?: number
 }
 const tray = ref<TrayChord[]>([])
 const trayValid = computed(() => tray.value.length > 0)
@@ -137,6 +149,16 @@ function preview(numbers: number[]): void {
 }
 function playChord(chord: PackChord): void {
   preview(chord.numbers)
+}
+function previewVoicing(voicing: PackVoicing): void {
+  stop()
+  for (const note of voicedMidis({ numbers: voicing.numbers, voicing: voicing.intervals, bass: voicing.bass })) pianoKey(note, 90)
+}
+function addVoicing(voicing: PackVoicing): void {
+  tray.value = [...tray.value, {
+    name: voicing.name, roman: '', root: voicing.root, numbers: voicing.numbers, voicing: voicing.intervals, bass: voicing.bass,
+  }]
+  previewVoicing(voicing)
 }
 
 function pushChord(chord: { name: string; roman?: string; numbers: number[] }): void {
@@ -420,23 +442,42 @@ onBeforeUnmount(stop)
         <section class="rounded-xl border border-border bg-panel p-4">
           <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
             <h2 class="text-sm font-semibold text-text">{{ t('harmony.chordPack') }}</h2>
-            <input
-              v-model="chordQuery" type="search" :placeholder="t('harmony.searchChords')" :aria-label="t('harmony.searchChords')"
-              class="w-44 rounded-md border border-border bg-panel-2 px-2 py-1 text-xs text-text placeholder:text-text-dim"
-            />
-          </div>
-          <p class="mb-2 text-[11px] leading-4 text-text-dim">{{ t('harmony.chordPackCount', { count: chords.length }) }}</p>
-          <div class="max-h-80 overflow-auto pe-1">
-            <div v-if="chords.length === 0" class="py-3 text-xs text-text-dim">{{ t('harmony.noChords') }}</div>
-            <div v-else class="flex flex-wrap gap-1.5">
-              <span v-for="chord in chords" :key="chord.name" class="inline-flex items-center overflow-hidden rounded-md border border-border text-xs">
-                <button type="button" class="flex items-baseline gap-1.5 px-2 py-1 transition-colors hover:bg-panel-2" :title="t('harmony.playChord')" @click="playChord(chord)">
-                  <span class="font-medium text-text">{{ chord.name }}</span>
-                  <span class="text-[10px] tabular-nums text-text-dim">{{ chord.numbers.join('·') }}</span>
-                </button>
-                <button type="button" class="border-s border-border px-1.5 py-1 text-text-dim transition-colors hover:bg-accent1/10 hover:text-text" :title="t('harmony.addChord')" :aria-label="`${t('harmony.addChord')} ${chord.name}`" @click="addChord(chord)">+</button>
-              </span>
+            <div class="flex flex-wrap items-center gap-2">
+              <label class="flex items-center gap-1.5 text-xs text-text-dim">
+                <input v-model="voicingMode" type="checkbox" :aria-label="t('harmony.voicings')" /> {{ t('harmony.voicings') }}
+              </label>
+              <input
+                v-model="chordQuery" type="search" :placeholder="t('harmony.searchChords')" :aria-label="t('harmony.searchChords')"
+                class="w-40 rounded-md border border-border bg-panel-2 px-2 py-1 text-xs text-text placeholder:text-text-dim"
+              />
             </div>
+          </div>
+          <p class="mb-2 text-[11px] leading-4 text-text-dim">{{ voicingMode ? t('harmony.voicingPackCount', { count: chordTotal }) : t('harmony.chordPackCount', { count: chords.length }) }}</p>
+          <div class="max-h-80 overflow-auto pe-1">
+            <div v-if="chordShown === 0" class="py-3 text-xs text-text-dim">{{ t('harmony.noChords') }}</div>
+            <div v-else class="flex flex-wrap gap-1.5">
+              <template v-if="voicingMode">
+                <span v-for="voicing in voicingSlice" :key="voicing.name" class="inline-flex items-center overflow-hidden rounded-md border border-border text-xs">
+                  <button type="button" class="flex items-baseline gap-1.5 px-2 py-1 transition-colors hover:bg-panel-2" :title="t('harmony.playChord')" @click="previewVoicing(voicing)">
+                    <span class="font-medium text-text">{{ voicing.name }}</span>
+                    <span class="text-[10px] tabular-nums text-text-dim">{{ voicing.numbers.join('·') }}</span>
+                  </button>
+                  <button type="button" class="border-s border-border px-1.5 py-1 text-text-dim transition-colors hover:bg-accent1/10 hover:text-text" :title="t('harmony.addChord')" :aria-label="`${t('harmony.addChord')} ${voicing.name}`" @click="addVoicing(voicing)">+</button>
+                </span>
+              </template>
+              <template v-else>
+                <span v-for="chord in chordSlice" :key="chord.name" class="inline-flex items-center overflow-hidden rounded-md border border-border text-xs">
+                  <button type="button" class="flex items-baseline gap-1.5 px-2 py-1 transition-colors hover:bg-panel-2" :title="t('harmony.playChord')" @click="playChord(chord)">
+                    <span class="font-medium text-text">{{ chord.name }}</span>
+                    <span class="text-[10px] tabular-nums text-text-dim">{{ chord.numbers.join('·') }}</span>
+                  </button>
+                  <button type="button" class="border-s border-border px-1.5 py-1 text-text-dim transition-colors hover:bg-accent1/10 hover:text-text" :title="t('harmony.addChord')" :aria-label="`${t('harmony.addChord')} ${chord.name}`" @click="addChord(chord)">+</button>
+                </span>
+              </template>
+            </div>
+          </div>
+          <div v-if="chordShown < chordTotal" class="mt-2">
+            <button type="button" class="rounded-lg border border-border px-3 py-1 text-xs text-text-dim transition-colors hover:bg-panel-2 hover:text-text" @click="chordLimit += 240">{{ t('harmony.showMoreChords') }}</button>
           </div>
         </section>
       </div>

@@ -4,7 +4,7 @@
  * (Ionian … Locrian) build from their own seven triads. Nothing is stored: the pack is computed from the same
  * engine the Theory drawer uses, so it is always in step. Import-free (the engine is pure).
  */
-import { QUALITIES, chordFromIntervals, chordsOf, familyModes, nameOf, transpose, type ChordSpec } from '../../../plugins/harmony/engine.ts'
+import { NAMES, QUALITIES, chordFromIntervals, chordsOf, familyModes, nameOf, transpose, type ChordSpec } from '../../../plugins/harmony/engine.ts'
 
 export interface PackChord {
   /** 1–12 (C … B). */
@@ -171,4 +171,54 @@ export function borrowedChord(keyRoot: number, id: string): BorrowedChord | null
   const name = `${nameOf(root)}${entry.quality}`
   const chord = chordFromIntervals(root, entry.intervals, name)
   return { id: entry.id, roman: entry.roman, root, name, numbers: chord.numbers, relative: chord.relative, intervals: chord.intervals, quality: entry.quality }
+}
+
+/** One voicing (inversion) of a chord: the close voicing from its bass note up. */
+export interface PackVoicing {
+  /** `Cmaj7` for the root position, `Cmaj7/E` for an inversion. */
+  name: string
+  /** The base chord's name. */
+  chord: string
+  root: number
+  quality: string
+  /** 0 = root position, 1 = first inversion, … */
+  inversion: number
+  /** The lowest note's pitch class (1–12). */
+  bass: number
+  /** Semitone offsets above the bass, starting at 0. */
+  intervals: number[]
+  /** The pitch classes sounding from the bass up. */
+  numbers: number[]
+}
+
+/** The inversions of a chord (root position first), as close voicings from each note up. */
+export function chordVoicings(chord: Pick<PackChord, 'root' | 'name' | 'intervals' | 'quality'>): PackVoicing[] {
+  const intervals = [...chord.intervals].sort((a, b) => a - b)
+  const out: PackVoicing[] = []
+  intervals.forEach((bassOffset, index) => {
+    const rel = intervals.map((i) => (((i - bassOffset) % 12) + 12) % 12).sort((a, b) => a - b)
+    const bass = (((chord.root - 1 + bassOffset) % 12) + 12) % 12 + 1
+    const name = index === 0 ? chord.name : `${chord.name}/${NAMES[bass - 1]}`
+    out.push({
+      name, chord: chord.name, root: chord.root, quality: chord.quality, inversion: index, bass, intervals: rel,
+      numbers: rel.map((offset) => (((bass - 1 + offset) % 12) + 12) % 12 + 1),
+    })
+  })
+  return out
+}
+
+/** The voicing pack: every inversion of every chord (root, 1st, 2nd, …), searchable by name or by numbers. */
+export function voicingPack(root?: number, query = ''): PackVoicing[] {
+  const needle = query.trim().toLowerCase()
+  const out: PackVoicing[] = []
+  for (const chord of chordPack(root)) {
+    for (const voicing of chordVoicings(chord)) {
+      if (needle !== '') {
+        const numbers = voicing.numbers.join(' ')
+        if (!voicing.name.toLowerCase().includes(needle) && !numbers.includes(needle)) continue
+      }
+      out.push(voicing)
+    }
+  }
+  return out
 }

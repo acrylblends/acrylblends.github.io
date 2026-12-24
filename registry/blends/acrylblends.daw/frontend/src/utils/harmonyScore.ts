@@ -8,6 +8,10 @@ import { BACKING_DRUM, BACKING_DRUM_CHANNEL, backingStyleById, barEvents } from 
 export interface ScoreChord {
   /** The chord's pitch-class numbers (1–12), root first. */
   numbers: number[]
+  /** A voicing's semitone offsets above its bass (a chord inversion); absent for root position. */
+  voicing?: number[]
+  /** The lowest note's pitch class when the chord is voiced from an inversion (default: the chord's root). */
+  bass?: number
 }
 
 export interface ScoreOptions {
@@ -40,11 +44,20 @@ export function chordMidis(numbers: readonly number[]): number[] {
   return numbers.map((n) => 60 + pcOf(n))
 }
 
+/** The chord's notes as MIDI: its inversion from the bass up when it has a voicing, else its numbers around C4. */
+export function voicedMidis(chord: ScoreChord): number[] {
+  if (chord.voicing !== undefined && chord.voicing.length > 0) {
+    const base = 60 + pcOf(chord.bass ?? chord.numbers[0] ?? 1)
+    return chord.voicing.map((offset) => base + offset)
+  }
+  return chordMidis(chord.numbers)
+}
+
 function chordPadNotes(chords: readonly ScoreChord[], bpm: number): MidiNoteOut[] {
   const barSec = (60 / safeBpm(bpm)) * 4
   const notes: MidiNoteOut[] = []
   chords.forEach((chord, index) => {
-    for (const note of chordMidis(chord.numbers)) {
+    for (const note of voicedMidis(chord)) {
       notes.push({ note, startSec: index * barSec, durationSec: barSec * 0.92, velocity: 80, channel: 1 })
     }
   })
@@ -56,7 +69,7 @@ function bassNotes(chords: readonly ScoreChord[], bpm: number, styleId: string):
   const beatSec = 60 / safeBpm(bpm)
   const notes: MidiNoteOut[] = []
   chords.forEach((chord, index) => {
-    const rootPc = pcOf(chord.numbers[0] ?? 1)
+    const rootPc = pcOf(chord.bass ?? chord.numbers[0] ?? 1)
     const bar = index
     const events = styleId !== '' ? barEvents(backingStyleById(styleId), bar).bass : [
       { beat: 0, length: 2, interval: 0 },
