@@ -5,6 +5,7 @@ import LibraryPage from './views/library/LibraryPage.vue'
 import ProjectsListPage from './views/editor/ProjectsListPage.vue'
 import EditorPage from './views/editor/EditorPage.vue'
 import ModelsPage from './views/models/ModelsPage.vue'
+import HarmonyPage from './views/harmony/HarmonyPage.vue'
 
 const router = createRouter({
   // The app's own base: '/' on its server, '/app/' inside the ACRYL frame (a <base> the server injects).
@@ -16,6 +17,8 @@ const router = createRouter({
     { path: '/create', name: 'create', component: CreatePage, meta: { wide: true } },
     // Every saved track, whatever made it.
     { path: '/library', name: 'library', component: LibraryPage, meta: { wide: true } },
+    // The harmony workshop: our own chord & progression pack, moods, identify.
+    { path: '/harmony', name: 'harmony', component: HarmonyPage, meta: { wide: true } },
     // The engines' old addresses open Create with that engine.
     { path: '/ace-music', name: 'ace-music', redirect: { name: 'create', query: { engine: 'ace_music' } } },
     { path: '/ace-step', name: 'ace-step', redirect: { name: 'create', query: { engine: 'ace_step' } } },

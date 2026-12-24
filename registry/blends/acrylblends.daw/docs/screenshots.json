@@ -152,6 +152,10 @@
     {
       "file": "docs.png",
       "caption": "The documentation, served by the app at /docs: twelve sections with a fuzzy search over all of them"
+    },
+    {
+      "file": "harmony.png",
+      "caption": "The Harmony page on D Dorian: key and mode, the 264-chord pack, your progression and the progression pack"
     }
   ]
 }

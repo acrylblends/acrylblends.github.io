@@ -250,7 +250,7 @@ export const QUALITIES: readonly ChordQuality[] = [
 const QUALITY_BY_KEY = new Map(
   QUALITIES.map((q) => [[...new Set(q.intervals)].sort((a, b) => a - b).join(','), q.symbol]),
 )
-const QUALITY_BY_SYMBOL = new Map(QUALITIES.map((q) => [q.symbol, q]))
+export const QUALITY_BY_SYMBOL = new Map(QUALITIES.map((q) => [q.symbol, q]))
 
 /** Normalise the interval set of a chord: root-relative, sorted, deduplicated. */
 export function normalizeIntervals(root: N, numbers: readonly N[]): number[] {

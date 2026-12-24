@@ -15,12 +15,14 @@ import HeaderMore from './HeaderMore.vue'
 import TimelineIcon from './icons/TimelineIcon.vue'
 import SparklesIcon from './icons/SparklesIcon.vue'
 import LibraryIcon from './icons/LibraryIcon.vue'
+import HarmonyIcon from './icons/HarmonyIcon.vue'
 import NotesHelp from '../score/help/NotesHelp.vue'
 
 const orchestrator = useOrchestratorStore()
 const route = useRoute()
 const onEditor = computed(() => route.path.startsWith('/editor'))
 const onLibrary = computed(() => route.name === 'library')
+const onHarmony = computed(() => route.name === 'harmony')
 // Create covers the engines' forms and ACE-Step's LoRA training. Home (with From an idea) is not a section.
 const onCreate = computed(() => ['create', 'ace-step-lora'].includes(String(route.name)))
 const { t } = useI18n()
@@ -63,6 +65,7 @@ onUnmounted(() => observer?.disconnect())
  *  reader); from sm up all three are named. */
 const sections = computed(() => [
   { to: '/create', label: t('header.create'), title: t('header.desc.create'), icon: SparklesIcon, current: onCreate.value },
+  { to: '/harmony', label: t('header.harmony'), title: t('header.desc.harmony'), icon: HarmonyIcon, current: onHarmony.value },
   { to: '/library', label: t('header.library'), title: t('header.desc.library'), icon: LibraryIcon, current: onLibrary.value },
   { to: '/editor', label: t('header.editor'), title: t('header.desc.editor'), icon: TimelineIcon, current: onEditor.value },
 ])
