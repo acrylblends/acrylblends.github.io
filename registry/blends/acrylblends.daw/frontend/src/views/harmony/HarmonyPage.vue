@@ -12,6 +12,10 @@ import { pianoKey, playPianoNotes, type PianoPlayback } from '../../audio/pianoS
 import { drumVoice } from '../../audio/timelineEngine'
 import { defaultChannelSettings, defaultMasterSettings } from '../../audio/mixerEngine'
 import type { TimelineProject } from '../../audio/timelineTypes'
+import { parseMidiBytes } from '../../audio/midiParse'
+import { midiNumbersFromNotes, type NumberCount } from '../../utils/midiNumbers'
+import { identifyNumbers, identifyProgression, scalesForNumbers, type NumberIdentify, type ScaleFit } from '../../utils/harmonyIdentify'
+import { MOODS, moodBpmPct, moodChords, surpriseChoice, type Mood } from '../../utils/harmonyMoods'
 import { BACKING_STYLES } from '../../utils/backingStyles'
 import { TRACK_COLORS } from '../../utils/trackColors'
 import { projectToMidi } from '../../utils/projectMidi'
@@ -236,6 +240,69 @@ async function openInEditor(): Promise<void> {
   }
 }
 
+// ---- moods, identify and a MIDI file's numbers ----
+function applyMood(mood: Mood): void {
+  stop()
+  const index = PACK_MODES.findIndex((m) => m.id === mood.scaleId)
+  if (index >= 0) modeIndex.value = index
+  bpmPct.value = moodBpmPct(mood)
+  tray.value = moodChords(root.value, mood).map((chord) => ({ name: chord.name, roman: chord.roman, root: chord.numbers[0] ?? 1, numbers: chord.numbers }))
+}
+function surprise(): void {
+  stop()
+  const pick = surpriseChoice()
+  root.value = pick.root
+  applyMood(pick.mood)
+}
+
+const identifyText = ref('')
+const identifyResult = computed(() => identifyProgression(identifyText.value))
+function useIdentified(): void {
+  const result = identifyResult.value
+  if (result.parsed.chords.length === 0) return
+  stop()
+  const romans = result.keys[0]?.romans ?? []
+  tray.value = result.parsed.chords.map((chord, index) => ({
+    name: chord.name, roman: romans[index] ?? '', root: chord.root, numbers: chord.numbers,
+  }))
+}
+
+const midiName = ref('')
+const midiError = ref('')
+const midiResult = ref<null | {
+  numbers: NumberCount[]
+  noteCount: number
+  durationSec: number
+  tempoBpm: number
+  scales: ScaleFit[]
+  keys: NumberIdentify['keys']
+}>(null)
+async function onMidiFile(event: Event): Promise<void> {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  if (!file) return
+  midiError.value = ''
+  midiName.value = file.name
+  try {
+    const parsed = parseMidiBytes(await file.arrayBuffer())
+    if (parsed.notes.length === 0) {
+      midiResult.value = null
+      midiError.value = t('harmony.midiEmpty')
+    } else {
+      const analysis = midiNumbersFromNotes(parsed.notes)
+      midiResult.value = {
+        numbers: analysis.numbers, noteCount: analysis.noteCount, durationSec: parsed.durationSec, tempoBpm: parsed.tempoBpm,
+        scales: scalesForNumbers(analysis.set, 8),
+        keys: identifyNumbers(analysis.set).keys,
+      }
+    }
+  } catch {
+    midiResult.value = null
+    midiError.value = t('harmony.midiBad')
+  }
+  input.value = ''
+}
+
 watch(tray, () => { if (playing.value) stop() }, { deep: true })
 watch([bpmPct, addBass, styleId, loop, metronome], () => { if (playing.value) stop() })
 onBeforeUnmount(stop)
@@ -276,6 +343,15 @@ onBeforeUnmount(stop)
             >{{ m.name }}</button>
           </div>
         </div>
+      </div>
+      <div class="mt-4 flex flex-wrap items-center gap-2 border-t border-border pt-3">
+        <span class="text-xs font-semibold text-text-dim">{{ t('harmony.moods') }}</span>
+        <button
+          v-for="mood in MOODS" :key="mood.id" type="button"
+          class="rounded-md border border-border px-2.5 py-1 text-xs text-text-dim transition-colors hover:bg-panel-2 hover:text-text"
+          :title="mood.hint" @click="applyMood(mood)"
+        >{{ mood.label }}</button>
+        <button type="button" class="ms-auto rounded-md border border-accent1 px-2.5 py-1 text-xs font-medium text-text transition-colors hover:bg-accent1/10" @click="surprise">{{ t('harmony.surprise') }}</button>
       </div>
     </section>
 
@@ -399,6 +475,55 @@ onBeforeUnmount(stop)
         </div>
         <div v-if="pack.items.length < pack.total && pack.items.length >= progLimit" class="mt-2">
           <button type="button" class="rounded-lg border border-border px-3 py-1 text-xs text-text-dim transition-colors hover:bg-panel-2 hover:text-text" @click="progLimit += 60">{{ t('harmony.showMore') }}</button>
+        </div>
+      </section>
+    </div>
+
+    <div class="grid grid-cols-1 items-start gap-5 xl:grid-cols-2">
+      <!-- Identify: a pasted progression to its key -->
+      <section class="rounded-xl border border-border bg-panel p-4">
+        <h2 class="mb-2 text-sm font-semibold text-text">{{ t('harmony.identify') }}</h2>
+        <p class="mb-2 text-[11px] leading-4 text-text-dim">{{ t('harmony.identifyHint') }}</p>
+        <div class="flex gap-2">
+          <input
+            v-model="identifyText" type="text" :placeholder="t('harmony.identifyPlaceholder')" :aria-label="t('harmony.identify')"
+            class="min-w-0 flex-1 rounded-md border border-border bg-panel-2 px-2 py-1 text-xs text-text placeholder:text-text-dim"
+          />
+          <button
+            type="button" class="rounded-md border border-accent1 px-2.5 py-1 text-xs font-medium text-text transition-colors hover:bg-accent1/10 disabled:opacity-40"
+            :disabled="identifyResult.parsed.chords.length === 0" @click="useIdentified"
+          >{{ t('harmony.use') }}</button>
+        </div>
+        <p v-if="identifyResult.parsed.unreadable.length > 0" class="mt-2 text-[11px] text-text-dim">{{ t('harmony.unreadable', { list: identifyResult.parsed.unreadable.join(' ') }) }}</p>
+        <p v-if="identifyResult.parsed.chords.length > 0 && identifyResult.keys.length === 0" class="mt-2 text-[11px] text-text-dim">{{ t('harmony.noKey') }}</p>
+        <ul v-else-if="identifyResult.keys.length > 0" class="mt-2 space-y-1">
+          <li v-for="(key, i) in identifyResult.keys" :key="i" class="flex flex-wrap items-baseline gap-2 text-xs">
+            <b class="text-text">{{ KEY_NAMES[key.root - 1] }} {{ key.scale }}</b>
+            <span class="tabular-nums text-text-dim">{{ Math.round(key.score * 100) }}%</span>
+            <span class="text-text-dim">{{ key.romans.map((roman) => roman ?? '–').join(' ') }}</span>
+          </li>
+        </ul>
+      </section>
+
+      <!-- A MIDI file's numbers -->
+      <section class="rounded-xl border border-border bg-panel p-4">
+        <h2 class="mb-2 text-sm font-semibold text-text">{{ t('harmony.midiNumbers') }}</h2>
+        <p class="mb-2 text-[11px] leading-4 text-text-dim">{{ t('harmony.midiHint') }}</p>
+        <input
+          type="file" accept=".mid,.midi,audio/midi" :aria-label="t('harmony.midiNumbers')"
+          class="block w-full text-xs text-text-dim file:me-3 file:rounded-md file:border file:border-border file:bg-panel-2 file:px-2 file:py-1 file:text-xs file:text-text"
+          @change="onMidiFile"
+        />
+        <p v-if="midiError" class="mt-2 text-[11px] text-text-dim">{{ midiError }}</p>
+        <div v-if="midiResult" class="mt-3 space-y-2 text-xs">
+          <p class="text-text-dim">{{ t('harmony.midiSummary', { name: midiName, notes: midiResult.noteCount, seconds: Math.round(midiResult.durationSec), bpm: Math.round(midiResult.tempoBpm) }) }}</p>
+          <div class="flex flex-wrap gap-1.5">
+            <span v-for="item in midiResult.numbers" :key="item.number" class="inline-flex items-baseline gap-1 rounded-md border border-border bg-panel-2 px-2 py-1">
+              <b class="text-text">{{ item.name }}</b><span class="tabular-nums text-text-dim">{{ item.number }} · ×{{ item.count }}</span>
+            </span>
+          </div>
+          <p v-if="midiResult.keys.length > 0" class="text-text-dim"><span class="font-semibold text-text">{{ t('harmony.keys') }}</span> {{ midiResult.keys.slice(0, 3).map((key) => `${KEY_NAMES[key.root - 1]} ${key.scale}`).join(' · ') }}</p>
+          <p v-if="midiResult.scales.length > 0" class="text-text-dim"><span class="font-semibold text-text">{{ t('harmony.scales') }}</span> {{ midiResult.scales.map((scale) => scale.label).join(' · ') }}</p>
         </div>
       </section>
     </div>
