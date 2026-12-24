@@ -1664,6 +1664,8 @@ title: 'Trash and tags', text: 'Deleted tracks go to the library\'s trash and st
     backing: 'Drums',
     backingNone: 'None',
     borrow: 'Borrow',
+    common: 'Common',
+    next: 'Next',
     exportMidi: 'Export .mid',
     openEditor: 'Open in the editor',
     moveLeft: 'Move left',

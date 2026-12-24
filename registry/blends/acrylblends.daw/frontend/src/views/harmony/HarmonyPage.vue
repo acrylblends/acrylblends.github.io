@@ -16,6 +16,7 @@ import { parseMidiBytes } from '../../audio/midiParse'
 import { midiNumbersFromNotes, type NumberCount } from '../../utils/midiNumbers'
 import { identifyNumbers, identifyProgression, scalesForNumbers, type NumberIdentify, type ScaleFit } from '../../utils/harmonyIdentify'
 import { MOODS, moodBpmPct, moodChords, surpriseChoice, type Mood } from '../../utils/harmonyMoods'
+import { COMMON_PROGRESSIONS, commonProgression, nextChordIdeas, type ChordIdea } from '../../utils/harmonyCommon'
 import { BACKING_STYLES } from '../../utils/backingStyles'
 import { TRACK_COLORS } from '../../utils/trackColors'
 import { projectToMidi } from '../../utils/projectMidi'
@@ -182,6 +183,22 @@ function removeTray(index: number): void {
 function clearTray(): void {
   stop()
   tray.value = []
+}
+/** Loads one of the Composer's named progressions in the current key and mode. */
+function useCommon(id: string): void {
+  stop()
+  tray.value = commonProgression(root.value, mode.value.id, id).map((chord) => ({
+    name: chord.name, roman: chord.roman, root: chord.numbers[0] ?? 1, numbers: chord.numbers,
+  }))
+}
+/** The next-chord ideas: the mode's own triads, then the borrowed ones, without the chord just used. */
+const nextIdeas = computed<ChordIdea[]>(() => {
+  const last = tray.value[tray.value.length - 1]
+  return nextChordIdeas(root.value, mode.value.id, last?.name ?? '')
+})
+function addIdea(idea: ChordIdea): void {
+  pushChord({ name: idea.name, roman: idea.roman, numbers: idea.numbers })
+  preview(idea.numbers)
 }
 function moveChord(index: number, by: -1 | 1): void {
   const next = index + by
@@ -404,6 +421,23 @@ onBeforeUnmount(stop)
               <button type="button" class="rounded px-0.5 text-text-dim transition-colors hover:text-text" :title="t('harmony.duplicate')" :aria-label="t('harmony.duplicate')" @click="duplicateChord(i)">⧉</button>
               <button type="button" class="rounded px-0.5 text-text-dim transition-colors hover:text-text" :title="t('harmony.remove')" :aria-label="t('harmony.remove')" @click="removeTray(i)">✕</button>
             </span>
+          </div>
+
+          <!-- The named progressions and ideas for the next chord -->
+          <div class="mt-3 flex flex-wrap items-center gap-1.5 text-xs">
+            <span class="text-text-dim">{{ t('harmony.common') }}</span>
+            <button
+              v-for="named in COMMON_PROGRESSIONS" :key="named.id" type="button"
+              class="rounded-md border border-border px-2 py-0.5 text-xs text-text-dim transition-colors hover:bg-panel-2 hover:text-text"
+              @click="useCommon(named.id)"
+            >{{ named.label }}</button>
+            <span class="ms-3 text-text-dim">{{ t('harmony.next') }}</span>
+            <button
+              v-for="idea in nextIdeas" :key="idea.name" type="button"
+              class="rounded-md border border-border px-2 py-0.5 text-xs transition-colors hover:bg-panel-2 hover:text-text"
+              :class="idea.borrowed ? 'text-accent1-text' : 'text-text-dim'"
+              @click="addIdea(idea)"
+            >{{ idea.label }}</button>
           </div>
 
           <!-- Playback and backing controls -->
