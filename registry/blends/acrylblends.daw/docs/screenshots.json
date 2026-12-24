@@ -156,6 +156,10 @@
     {
       "file": "harmony.png",
       "caption": "The Harmony workspace: key and mode with moods, the progression tray, the packs, Identify a progression and a MIDI file's numbers"
+    },
+    {
+      "file": "harmony-voicings.png",
+      "caption": "The chord pack with Voicings on: inversions like Cmaj7/E, searchable by name or numbers"
     }
   ]
 }
