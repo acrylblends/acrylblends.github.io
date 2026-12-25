@@ -2,13 +2,13 @@
   "formatVersion": 3,
   "generator": {
     "name": "@acryldev/blends-core",
-    "version": "0.6.4"
+    "version": "0.8.0"
   },
   "origin": {
     "id": "acrylblends.daw",
     "kind": "Blueprint",
-    "version": "0.19.3",
-    "digest": "f85caf293bc971b44c19b380fdf52c51bc4652c1600b4b1d6fcf136590b68baa"
+    "version": "0.19.4",
+    "digest": "473f4278659b42d22c05812ff0bae55b3fc310fcc6d8a32722ea743b1f018241"
   },
   "parameters": {
     "hostname": "127.0.0.1"
