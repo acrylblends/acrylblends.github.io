@@ -7,8 +7,8 @@
   "origin": {
     "id": "acrylblends.composer",
     "kind": "Blueprint",
-    "version": "0.42.6",
-    "digest": "d6f6b255ce396f6eba669ce3de24d7a9d3e2e80a7a44fecd60c6c02be615dcd9"
+    "version": "0.42.7",
+    "digest": "5cf6ddf3d1820d94ae1ce9f320613cfe8dd9db2249903255987fcb1f2abe70ad"
   },
   "parameters": {
     "approval": false,
@@ -118,7 +118,7 @@
     {
       "name": "${name}",
       "origin": "local",
-      "digest": "sha256:0578476190175ab7cc868190604c1c7ea9609f84a347c86723086577d742fbe3",
+      "digest": "sha256:9536a3f7f119d37779fcd8cfa1e676921f50eb87805180595c4c6bed86281089",
       "source": "plugins/extensions"
     },
     {
@@ -154,7 +154,7 @@
     {
       "name": "door",
       "origin": "local",
-      "digest": "sha256:f8f01d1fbc8c43eded9ae368f821c7b47ca4244cbadc36f83b4c4fc62e92b133",
+      "digest": "sha256:11e6555c2e39b39903bd2c1af99d9cad6081ec710f53f554c3c612b7b1965cba",
       "source": "plugins/door"
     },
     {
@@ -178,13 +178,13 @@
     {
       "name": "manifest",
       "origin": "local",
-      "digest": "sha256:ecd867b60194c05d86051fc7929c0a2a28c9197924d28b17c6848fe4d048e641",
+      "digest": "sha256:f26cee3a528ea6216758d227401e728e4b9121e00d5927f892ccffc770009f56",
       "source": "plugins/manifest"
     },
     {
       "name": "node-server",
       "origin": "local",
-      "digest": "sha256:d7c5ae195e783f4ad12cf7b9fb72aa008a7bbd0ee4880dc6fe97cfe8c33b0876",
+      "digest": "sha256:fe036ed39782b96d66a6fe8414555ea051704f6657ced520cb71de744c0bfc52",
       "source": "plugins/node-server"
     },
     {
@@ -202,7 +202,7 @@
     {
       "name": "page",
       "origin": "local",
-      "digest": "sha256:1935035c8e1ece435fee2eb6ee61a76aa5ae8b6e7c7035367d45587f1de22686",
+      "digest": "sha256:ccebb8b70c9895b0ecc79798716f65fbd9935f58fa3c95451a3cfb97ab0960a3",
       "source": "plugins/page"
     },
     {
@@ -226,7 +226,7 @@
     {
       "name": "save",
       "origin": "local",
-      "digest": "sha256:2a6e3a83562087492264697cc7d5b74bd18e0ecc15a54b8a7f4ad3cfa4cdae23",
+      "digest": "sha256:08691cafd8d19c8cbf9ce9657d372730f1df407ed68c7a8e93c0eb4bd0db546d",
       "source": "plugins/save"
     },
     {
@@ -244,7 +244,7 @@
     {
       "name": "web-server",
       "origin": "local",
-      "digest": "sha256:8aea9216006f128c8a784edb21d701b0fa7f6b427dbe2dff1717bd4d3991eb51",
+      "digest": "sha256:09da14f12339f4f0a284021b1e1b4bf14ec5aafe98e24ea31f4c814e6e4c6b87",
       "source": "plugins/web-server"
     }
   ]

@@ -5,6 +5,8 @@
 A composer's harmony workstation, in numbers. Pick a key on the circle of fifths, see its chords and modes, find the
 scales that fit a chord (and the chords that fit a scale), and audition the Unison MIDI chord pack by shape.
 
+It is five screens — Compose, Identify, Hook, Chart, Pack — around one transport bar.
+
 It is an ACRYL Blend: a Cordis app whose every part is a plugin, with the ACRYL agent built in. **It opens on the
 composer** — the instrument is the first screen, not a starter page.
 
@@ -50,13 +52,18 @@ parent scale. `1 3 5 6 8 10 12 13` is a major scale written out from C.
   it, then exports as MIDI.
 - **Tempo and transpose**: 50–150% and ±6 semitones, applied to what you hear and to the roll — transposition is
   addition in `1–12`.
+- **A sampled piano**: the Salamander Grand Piano, ~2 MB of samples shipped with the app, decoded once and played
+  offline (CC BY 3.0, see `assets/piano/ATTRIBUTION.txt`). The synth is only a fallback.
 - **Hook lab**: a lyric line's syllables become a rhythm, the key turns degrees into numbers, and four takes are
   offered on different contours and rhythm skeletons — keep one and it plays over the progression.
 - **Melody scratchpad**: record over the loop with a s d f g h j k (one per scale degree), quantised to 1/8, played back with the progression and exported as its own track.
 - **The roll**: a falling-note view of whatever is playing — a chord, a scale, or a file from the pack — onto the
   twelve numbers, with the keys lit while each note sounds. Written from scratch after Orfeo's idea, not from its code
   (see [CLEAN-ROOM.md](CLEAN-ROOM.md)).
+- **Prompter and timing**: current/next chord in numbers, time signature, tap tempo, count-in and a bar-range loop.
+- **Voicings**: inversions, drop-2, drop-3, shell and quartal from the inspector, each playable.
 - **Rhythm styles**: block chords, pop, ballad or drive — a generated kit, bass line and comping, with a fill every fourth bar, played live and exported as separate tracks (drums on channel 10).
+- **Charts**: paste a lead-sheet chart with sections and `%` repeats; it becomes sections of bars and plays as a song.
 - **Progression editing**: move, duplicate, remove, borrow (iv, bVI, bVII, bIII, bII), add a bass, and export as many tracks as you have; kept in the browser.
 
 ## The agent

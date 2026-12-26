@@ -1,0 +1,7 @@
+node_modules/
+.acrylblends/
+.acryl/
+.env
+.env.*
+
+.DS_Store

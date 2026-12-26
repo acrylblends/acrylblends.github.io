@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ACRYL Composer — UX refactor mockups</title>
+<style>
+  :root{
+    --bg:#0f1117; --fg:#e8eaf0; --muted:#98a0b3; --surface:#161a23; --border:#252b38;
+    --accent:#6ea8fe; --warn:#f0b46a; --ok:#7ad6a6; --pin:#6ea8fe;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font:15px/1.6 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--fg)}
+  a{color:var(--accent)}
+  header.top{border-bottom:1px solid var(--border);padding:28px 32px}
+  header.top h1{margin:0;font-size:26px}
+  header.top p{margin:6px 0 0;color:var(--muted);max-width:70ch}
+  .wrap{max-width:1180px;margin:0 auto;padding:26px 28px 90px}
+  h2{font-size:20px;margin:34px 0 6px}
+  h3{font-size:15px;margin:20px 0 4px;color:var(--fg)}
+  p{max-width:74ch}
+  ul{max-width:74ch}
+  li{margin:4px 0}
+  .muted{color:var(--muted)}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  @media (max-width:900px){.grid2{grid-template-columns:1fr}}
+  .frame{border:1px solid var(--border);border-radius:10px;overflow:hidden;background:var(--surface)}
+  .frame .caption{font-size:12px;color:var(--muted);padding:8px 12px;border-bottom:1px solid var(--border);text-transform:uppercase;letter-spacing:.06em}
+  .wire{position:relative;display:grid;min-height:340px}
+  .wire .rail{background:#12161e;border-right:1px solid var(--border);padding:10px;font-size:12px;color:var(--muted)}
+  .wire .rail b{display:block;color:var(--fg);font-size:12px;margin-bottom:8px}
+  .wire .rail span{display:block;padding:4px 6px;border-radius:5px;margin-bottom:2px}
+  .wire .rail span.on{background:rgba(110,168,254,.16);color:var(--accent)}
+  .wire .body{padding:10px;display:flex;flex-direction:column;gap:8px}
+  .wire .bar{border:1px dashed var(--border);border-radius:7px;padding:8px 10px;color:var(--muted);font-size:12px}
+  .wire .transport{border-top:1px solid var(--border);padding:8px 10px;display:flex;gap:8px;align-items:center;font-size:11px;color:var(--muted)}
+  .btn{display:inline-block;border:1px solid var(--border);border-radius:6px;padding:3px 9px;font-size:11px;color:var(--fg)}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#08101f;font-weight:600}
+  .pin{display:inline-flex;width:19px;height:19px;border-radius:50%;background:var(--pin);color:#08101f;font:600 11px/19px system-ui;text-align:center;justify-content:center;flex:none}
+  .note{display:flex;gap:10px;margin:8px 0}
+  .note .txt{font-size:13px;color:var(--muted)}
+  .note .txt b{color:var(--fg)}
+  .bad{border-left:2px solid var(--warn);padding-left:10px}
+  .good{border-left:2px solid var(--ok);padding-left:10px}
+  table{border-collapse:collapse;width:100%;max-width:80ch;margin:10px 0}
+  th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--border);vertical-align:top;font-size:14px}
+  th{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.06em}
+  .q{border:1px solid var(--border);border-left:3px solid var(--accent);background:var(--surface);border-radius:0 8px 8px 0;padding:10px 14px;margin:10px 0;max-width:78ch}
+  .labels{display:flex;gap:12px;flex-wrap:wrap;margin:8px 0 0}
+  .tag{font-size:11px;border:1px solid var(--border);border-radius:99px;padding:2px 9px;color:var(--muted)}
+  .scroll{overflow:auto}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>ACRYL Composer — UX refactor</h1>
+  <p>Milestone <code>001-composer-refactor-improvements-and-tech-debt</code>. The question for this page: <b>the shell is five screens now — what should the interaction model inside them be?</b> Below: how it looks today, three proposed states, and the gaps against the Tonal.js apps. Annotate anything.</p>
+</header>
+
+<div class="wrap">
+
+  <h2>1. How it looks now</h2>
+  <div class="frame">
+    <div class="caption">Compose, 0.9.0 — as shipped</div>
+    <div class="wire" style="grid-template-columns:150px 1fr;grid-template-rows:1fr auto">
+      <div class="rail">
+        <b>ACRYL Composer</b>
+        <span class="on">Compose</span><span>Identify</span><span>Hook</span><span>Chart</span><span>Pack</span>
+        <span style="margin-top:20px;color:var(--muted)">Documentation →</span>
+      </div>
+      <div class="body">
+        <div class="bar" style="height:150px;display:flex;align-items:center;justify-content:center">the roll (170 px) + twelve keys — empty until something plays</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">
+          <div class="bar" style="height:120px">wheel</div>
+          <div class="bar" style="height:120px">key, chords, modes</div>
+          <div class="bar" style="height:120px">progression, moods</div>
+        </div>
+        <div class="bar">melody recording, export</div>
+      </div>
+      <div style="grid-column:1 / -1" class="transport">
+        <span class="btn primary">Play</span><span class="btn">Stop</span>
+        style <span class="btn">block chords ▾</span> ☐ loop ☐ metronome BPM 100 tempo ▬▬▬ 100% transpose <span class="btn">0 ▾</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="note bad"><span class="pin">1</span><div class="txt"><b>The first screen is mostly empty.</b> The roll is 40% of the viewport and shows nothing until you press something. A newcomer sees a keyboard and no next step.</div></div>
+  <div class="note bad"><span class="pin">2</span><div class="txt"><b>The transport is a settings bar.</b> Nine controls; play/stop are the only ones used every minute, and the rest compete with them.</div></div>
+  <div class="note bad"><span class="pin">3</span><div class="txt"><b>Key/mode/scale live only on Compose</b>, though Identify, Hook and Chart all depend on them. Off Compose, the dependency is invisible.</div></div>
+  <div class="note bad"><span class="pin">4</span><div class="txt"><b>Edits do not survive a screen change.</b> Chart text and Hook takes are lost when you visit Pack and come back.</div></div>
+
+  <h2>2. Proposed — default state</h2>
+  <div class="grid2">
+    <div class="frame">
+      <div class="caption">Default: context bar + inspector</div>
+      <div class="wire" style="grid-template-columns:130px 1fr 210px;grid-template-rows:auto 1fr auto">
+        <div class="rail" style="grid-row:1 / span 3">
+          <b>Composer</b>
+          <span class="on">Compose</span><span>Identify</span><span>Hook</span><span>Chart</span><span>Pack</span>
+        </div>
+        <div class="body" style="grid-column:2;grid-row:2">
+          <div class="bar" style="height:110px;display:flex;align-items:center;justify-content:center">roll</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+            <div class="bar" style="height:96px">wheel</div>
+            <div class="bar" style="height:96px">chords / modes</div>
+          </div>
+        </div>
+        <div class="body" style="grid-column:3;grid-row:2;border-left:1px solid var(--border)">
+          <div class="bar" style="min-height:210px">
+            <b style="color:var(--fg)">Inspector</b><br>
+            selected chord → numbers, function, voicings, alternatives
+          </div>
+        </div>
+        <div class="bar" style="grid-column:2;grid-row:1;display:flex;gap:10px;align-items:center">
+          <span>key <b>4 D#</b></span> <span>mode <b>minor</b></span> <span>style <b>drive</b></span> <span>100 BPM</span> <span class="muted">— one context for every screen</span>
+        </div>
+        <div style="grid-column:2 / -1;grid-row:3" class="transport"><span class="btn primary">Play</span><span class="btn">Stop</span><span class="muted">…secondary settings behind an “⛭”</span></div>
+      </div>
+    </div>
+    <div>
+      <div class="note good"><span class="pin">A</span><div class="txt"><b>One context bar.</b> Key, mode, style, tempo above the screens — every screen interprets them, so the dependency becomes visible.</div></div>
+      <div class="note good"><span class="pin">B</span><div class="txt"><b>An inspector, not a table.</b> The selected chord shows its numbers, its function in the key, its voicings and its alternatives — the place where reharmonization and voicings land without new screens.</div></div>
+      <div class="note good"><span class="pin">C</span><div class="txt"><b>A real transport.</b> Play/stop/tempo only; style, loop, metronome and transpose move behind one “⛭” popover.</div></div>
+      <div class="note good"><span class="pin">D</span><div class="txt"><b>One document.</b> The progression, chart, melody and context are a single persisted object; a screen is a view over it, so switching never loses an edit.</div></div>
+    </div>
+  </div>
+
+  <h2>3. Proposed — focus mode</h2>
+  <div class="frame">
+    <div class="caption">Focus: the roll gets the room</div>
+    <div class="wire" style="grid-template-columns:56px 1fr 210px;grid-template-rows:1fr auto">
+      <div class="rail" style="grid-row:1 / span 2;padding:8px 6px">
+        <b style="font-size:18px">◧</b>
+        <span class="on" title="compose">▣</span><span>◎</span><span>♪</span><span>▤</span><span>▦</span>
+      </div>
+      <div class="body" style="grid-column:2">
+        <div class="bar" style="height:250px;display:flex;align-items:center;justify-content:center">the roll, full width and 250 px — a performance view</div>
+        <div class="bar" style="height:54px">twelve keys, bigger hit targets</div>
+      </div>
+      <div class="body" style="grid-column:3;border-left:1px solid var(--border)">
+        <div class="bar" style="min-height:150px">inspector</div>
+        <div class="bar" style="min-height:80px">melody takes</div>
+      </div>
+      <div style="grid-column:2 / -1" class="transport"><span class="btn primary">Play</span><span class="btn">Stop</span> <span class="muted">recording armed · count-in 1 bar</span></div>
+    </div>
+  </div>
+  <div class="note good"><span class="pin">E</span><div class="txt"><b>Focus is a state, not a screen.</b> It collapses the rail to icons and the wheel/key area, and remembers the choice. This is the mode you use while playing, not while reading.</div></div>
+  <div class="note good"><span class="pin">F</span><div class="txt"><b>Bigger keys in focus.</b> The twelve keys become real hit targets (44 px), which also makes the melody scratchpad playable with a trackpad.</div></div>
+
+  <h2>4. Proposed — editing a chart</h2>
+  <div class="frame">
+    <div class="caption">Chart: the bar is the object</div>
+    <div class="wire" style="grid-template-columns:1fr 240px;grid-template-rows:1fr auto">
+      <div class="body">
+        <div class="bar" style="height:40px">[A] &nbsp; Fmaj7 &nbsp; Dm7 &nbsp;|&nbsp; Gm7 &nbsp; C7 &nbsp;|&nbsp; Am7 &nbsp; D7 &nbsp;|&nbsp; <span style="outline:2px solid var(--accent);padding:2px 6px">Gm7&nbsp; C7</span></div>
+        <div class="bar" style="height:40px">[B] &nbsp; Bbmaj7 &nbsp;|&nbsp; Abm7 &nbsp; Db7 &nbsp;|&nbsp; Gbmaj7 &nbsp;|&nbsp; Em7 &nbsp; A7</div>
+        <div class="bar" style="height:60px;color:var(--muted)">click a bar to select it · ⇥/⇧⇥ move · ⌫ delete · ⏎ play from here · drag a chord here from Pack</div>
+      </div>
+      <div class="body" style="border-left:1px solid var(--border)">
+        <div class="bar" style="min-height:120px">
+          <b style="color:var(--fg)">Bar 4 — Gm7 C7</b><br>
+          <span class="muted">ii–V in F major</span><br><br>
+          <span class="muted">alternatives:</span><br>
+          Gø7 · Bbm6 · Db7#11
+        </div>
+      </div>
+      <div style="grid-column:1 / -1" class="transport"><span class="btn primary">Play from bar 4</span><span class="btn">Loop bars 4–5</span></div>
+    </div>
+  </div>
+  <div class="note good"><span class="pin">G</span><div class="txt"><b>The chart becomes the workspace.</b> Today a textarea is input and the roadmap is read-only; the proposal is a bar grid you edit, with the inspector offering substitutions for the selected bar.</div></div>
+
+  <h2>5. What we are still missing from the reference apps</h2>
+  <table>
+    <tr><th>Capability</th><th>Today</th><th>Proposed home</th></tr>
+    <tr><td>Voicings (inversions, drop-2, open, shell)</td><td>one block chord</td><td>inspector, on selection</td></tr>
+    <tr><td>Reharmonization</td><td>a fixed row of borrowed chords</td><td>inspector, per bar, ranked</td></tr>
+    <tr><td>Walking bass</td><td>roots and fifths</td><td>style menu</td></tr>
+    <tr><td>Scale harmonizer</td><td>—</td><td>Hook screen: melody → chord per note</td></tr>
+    <tr><td>Note / rhythm patterns as parameters</td><td>four fixed styles</td><td>style menu, with a small editor</td></tr>
+    <tr><td>Keyboard-first use</td><td>none</td><td>command palette + shortcuts</td></tr>
+  </table>
+
+  <h2>6. Questions for you</h2>
+  <div class="q"><b>Q1.</b> Is the inspector the right home for voicings and reharmonization, or do you want a dedicated “Chords” screen?</div>
+  <div class="q"><b>Q2.</b> Focus mode: should it hide the rail entirely (pure performance) or keep icons?</div>
+  <div class="q"><b>Q3.</b> The chart bar grid: edit in place, or a separate editor with the text as source of truth?</div>
+  <div class="q"><b>Q4.</b> Which two of the missing generators matter first — voicings/reharmonizer, or walking bass/scale harmonizer?</div>
+
+  <h2>7. How this lands in the spec</h2>
+  <p>Each accepted answer becomes a task in <code>tasks.md</code> with a proof: a unit test for the model, a Playwright assertion for the interaction, a screenshot for the visual. The milestone closes when the walkthrough in <code>acceptance/</code> passes on a clean profile.</p>
+
+</div>
+</body>
+</html>

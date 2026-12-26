@@ -9,6 +9,7 @@
  */
 import { AsyncLocalStorage } from 'node:async_hooks'
 import type { IncomingHttpHeaders } from 'node:http'
+import { brotliDecompressSync, gunzipSync, inflateRawSync, inflateSync } from 'node:zlib'
 
 /** The lowest level: reads everything, changes nothing. */
 export const WATCH_LEVEL = 1
@@ -101,11 +102,30 @@ const pathOf = (target: string | undefined): string => {
 const SECRET_FILE = /^(\.env(\..*)?|.*\.(pem|key|p12|pfx|keystore|jks)|id_(rsa|dsa|ecdsa|ed25519)(\.pub)?|\.npmrc|\.netrc|\.pgpass|credentials(\.json)?|secrets?\.(json|ya?ml|toml))$/iu
 /** The workspace's file reads, whose `file` query names the file. */
 const FILE_READS = /^\/api\/acryl-workspace\/files\/(read|entry)$/u
+/** The workspace's per-file diff, whose `file` query names the file. */
+const GIT_DIFF = /^\/api\/acryl-workspace\/git\/diff$/u
+/**
+ * POST paths that write even though their last segment looks like a read verb: a watcher may look at the project list, a brief or an agent's
+ * status with GET, never change them with POST. (files/entry renames or deletes a file; left open, a watcher could rename a .env to a plain name
+ * and read it.)
+ */
+const WATCH_REFUSED_POST = new Set([
+  '/api/acryl-workspace/files/entry',
+  '/api/acryl-workspace/projects',
+  '/api/acryl-workspace/brief',
+  '/api/acryl-workspace/agent-status',
+])
 
 /** Whether a file, by its path in the workspace, is one a watcher does not read. */
 export function isSecretFile(file: string): boolean {
-  const name = file.split(/[\\/]/u).pop() ?? ''
+  const parts = file.split(/[\\/]+/u).filter(part => part !== '' && part !== '.')
+  const name = parts.at(-1) ?? ''
   return SECRET_FILE.test(name)
+}
+
+/** Whether the request names a secret file in its `file` query. */
+function secretFileQuery(path: string, target: string | undefined): boolean {
+  return (FILE_READS.test(path) || GIT_DIFF.test(path)) && isSecretFile(searchOf(target).get('file') ?? '')
 }
 
 /** Whether a person of this level may make this request. Today only the watch level is limited: everything above it is as before. */
@@ -116,10 +136,13 @@ export function mayRequest(person: Person, method: string, target: string | unde
   const verb = method.toUpperCase()
   if (verb === 'GET' || verb === 'HEAD' || verb === 'OPTIONS') {
     if (GET_THAT_ACTS.test(path)) return false
-    if (FILE_READS.test(path) && isSecretFile(searchOf(target).get('file') ?? '')) return false
+    if (secretFileQuery(path, target)) return false
+    // The diff route answers one named file only; a missing or empty file (which could mean the whole repository) is refused at the watch level.
+    if (GIT_DIFF.test(path) && (searchOf(target).get('file') ?? '') === '') return false
     // the one GET that acts by a query: the remote's state is read, `fetch=1` also fetches it
     return !(GIT_REMOTE.test(path) && searchOf(target).get('fetch') === '1')
   }
+  if (WATCH_REFUSED_POST.has(path)) return false
   return READ_VERBS.has(path.slice(path.lastIndexOf('/') + 1))
 }
 
@@ -139,7 +162,7 @@ const SECRET_MESSAGE = 'This file holds secrets: watchers of this box do not rea
  */
 export async function refusal(request: Request): Promise<Response> {
   const headers = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-webbox-refused': 'watch' }
-  const secret = FILE_READS.test(pathOf(request.url)) && isSecretFile(searchOf(request.url).get('file') ?? '')
+  const secret = secretFileQuery(pathOf(request.url), request.url)
   const error = secret ? { code: 'watch_secret', message: SECRET_MESSAGE } : { code: 'watch_only', message: WATCH_MESSAGE }
   if (request.method === 'POST' && Number(request.headers.get('content-length') ?? 0) <= 262_144) {
     try {
@@ -151,4 +174,315 @@ export async function refusal(request: Request): Promise<Response> {
     }
   }
   return new Response(JSON.stringify({ error, message: error.message }), { status: 403, headers })
+}
+
+
+const SECRET_PATH_KEYS = ['path', 'file', 'oldPath', 'display', 'absolutePath', 'filePath', 'dir'] as const
+const SECRET_STRING_ARRAYS = new Set(['files', 'paths'])
+const SECRET_NAME_ARRAYS = new Set(['entries', 'files'])
+
+function isRecordValue(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+function recordNamesSecretFile(record: Record<string, unknown>): boolean {
+  for (const key of SECRET_PATH_KEYS) {
+    const value = record[key]
+    if (typeof value === 'string' && value !== '' && isSecretFile(value)) return true
+  }
+  return false
+}
+
+interface RemovedChangedFile {
+  readonly added: number
+  readonly deleted: number
+}
+
+/** One JSON value cleaned for a watcher: secret file paths are dropped from collections, and a response about one secret file is refused. */
+export interface WatcherJsonFilter {
+  readonly value: unknown
+  /** True when the response describes a secret file's content (a diff, a read, file metadata) and must be refused as a whole. */
+  readonly secret: boolean
+}
+
+function filterArray(items: readonly unknown[], key: string): { value: unknown[]; secret: boolean; removed: RemovedChangedFile[] } {
+  const kept: unknown[] = []
+  const removed: RemovedChangedFile[] = []
+  for (const item of items) {
+    if (typeof item === 'string') {
+      if (SECRET_STRING_ARRAYS.has(key) && isSecretFile(item)) continue
+      kept.push(item)
+      continue
+    }
+    if (Array.isArray(item)) {
+      const nested = filterArray(item, key)
+      if (nested.secret) return { value: [], secret: true, removed }
+      kept.push(nested.value)
+      continue
+    }
+    if (isRecordValue(item)) {
+      const named = recordNamesSecretFile(item) || (SECRET_NAME_ARRAYS.has(key) && typeof item.name === 'string' && isSecretFile(item.name))
+      if (named) {
+        if (key === 'files' && typeof item.added === 'number' && typeof item.deleted === 'number') removed.push({ added: item.added, deleted: item.deleted })
+        continue
+      }
+      const nested = filterObject(item)
+      if (nested.secret) return { value: [], secret: true, removed }
+      kept.push(nested.value)
+      continue
+    }
+    kept.push(item)
+  }
+  return { value: kept, secret: false, removed }
+}
+
+function diffPathTokens(line: string, prefix: 'diff --git ' | '--- ' | '+++ '): string[] {
+  const rest = line.slice(prefix.length)
+  if (prefix === 'diff --git ') {
+    const tokens: string[] = []
+    let i = 0
+    while (i < rest.length && tokens.length < 2) {
+      while (rest[i] === ' ') i += 1
+      if (rest[i] === '"') {
+        let j = i + 1
+        let token = ''
+        while (j < rest.length && rest[j] !== '"') {
+          if (rest[j] === '\\' && j + 1 < rest.length) {
+            token += rest[j + 1]
+            j += 2
+          } else {
+            token += rest[j]
+            j += 1
+          }
+        }
+        tokens.push(token)
+        i = j + 1
+      } else {
+        let j = i
+        while (j < rest.length && rest[j] !== ' ') j += 1
+        tokens.push(rest.slice(i, j))
+        i = j
+      }
+    }
+    return tokens
+  }
+  const path = rest.split('\t')[0] ?? ''
+  const token = path.startsWith('"') && path.endsWith('"') ? path.slice(1, -1) : path
+  return token === '/dev/null' ? [] : [token]
+}
+
+function unifiedDiffSectionIsSecret(lines: readonly string[]): boolean {
+  for (const line of lines) {
+    if (line.startsWith('diff --git ')) {
+      if (diffPathTokens(line, 'diff --git ').some(path => isSecretFile(path.replace(/^[ab]\//u, '')))) return true
+    } else if (line.startsWith('--- ')) {
+      if (diffPathTokens(line, '--- ').some(path => isSecretFile(path.replace(/^a\//u, '')))) return true
+    } else if (line.startsWith('+++ ')) {
+      if (diffPathTokens(line, '+++ ').some(path => isSecretFile(path.replace(/^b\//u, '')))) return true
+    } else if (/^(?:rename|copy) (?:from|to) /u.test(line)) {
+      if (isSecretFile(line.replace(/^(?:rename|copy) (?:from|to) /u, ''))) return true
+    }
+  }
+  return false
+}
+
+/** Remove every unified-diff section for a secret path, keeping the other files' sections. */
+export function redactUnifiedDiff(text: string): string {
+  if (!text.startsWith('diff --git ') && !text.includes('\ndiff --git ')) return text
+  const kept: string[] = []
+  let section: string[] = []
+  let secret = false
+  let changed = false
+  const flush = (): void => {
+    if (section.length === 0) return
+    if (secret) changed = true
+    else kept.push(...section)
+    section = []
+    secret = false
+  }
+  for (const line of text.split('\n')) {
+    if (line.startsWith('diff --git ') && section.length > 0) flush()
+    section.push(line)
+    if (line.startsWith('diff --git ') || line.startsWith('--- ') || line.startsWith('+++ ') || /^(?:rename|copy) (?:from|to) /u.test(line)) {
+      if (unifiedDiffSectionIsSecret([line])) secret = true
+    }
+  }
+  flush()
+  return changed ? kept.join('\n') : text
+}
+
+function filterObject(record: Record<string, unknown>): { value: Record<string, unknown>; secret: boolean } {
+  if (recordNamesSecretFile(record)) return { value: {}, secret: true }
+  const kept: Record<string, unknown> = {}
+  let removedFiles: RemovedChangedFile[] | undefined
+  for (const [key, value] of Object.entries(record)) {
+    if (Array.isArray(value)) {
+      const nested = filterArray(value, key)
+      if (nested.secret) return { value: {}, secret: true }
+      kept[key] = nested.value
+      if (key === 'files' && nested.removed.length > 0) removedFiles = nested.removed
+    } else if (isRecordValue(value)) {
+      const nested = filterObject(value)
+      if (nested.secret) return { value: {}, secret: true }
+      kept[key] = nested.value
+    } else if (typeof value === 'string') {
+      kept[key] = redactUnifiedDiff(value)
+    } else {
+      kept[key] = value
+    }
+  }
+  if (removedFiles !== undefined && typeof record.total === 'number' && Number.isSafeInteger(record.total)) {
+    kept.total = Math.max(0, record.total - removedFiles.length)
+    if (typeof record.added === 'number') kept.added = Math.max(0, record.added - removedFiles.reduce((sum, file) => sum + file.added, 0))
+    if (typeof record.deleted === 'number') kept.deleted = Math.max(0, record.deleted - removedFiles.reduce((sum, file) => sum + file.deleted, 0))
+  }
+  return { value: kept, secret: false }
+}
+
+/**
+ * Clean one JSON response before a watcher-level person receives it. Secret file entries are dropped from every diff, search, status, tree,
+ * changes summary, chat-save or RPC list (including the entries' content), and a response describing one secret file (a diff or read) is marked
+ * secret so the caller refuses it. Prompt-level and local persons are never filtered.
+ */
+export function filterWatcherJson(value: unknown): WatcherJsonFilter {
+  if (Array.isArray(value)) {
+    const { value: filtered, secret } = filterArray(value, '')
+    return { value: filtered, secret }
+  }
+  if (isRecordValue(value)) return filterObject(value)
+  return { value, secret: false }
+}
+
+/** The plain 403 a watcher gets when a response describes a secret file's content. */
+export const SECRET_REFUSAL = {
+  status: 403,
+  headers: {
+    'content-type': 'application/json; charset=utf-8',
+    'cache-control': 'no-store',
+    'x-webbox-refused': 'watch',
+  },
+  body: JSON.stringify({ error: { code: 'watch_secret', message: SECRET_MESSAGE }, message: SECRET_MESSAGE }),
+} as const
+
+/** A 403 Response for a secret file's content refused to a watcher. */
+export function secretRefusal(): Response {
+  return new Response(SECRET_REFUSAL.body, { status: SECRET_REFUSAL.status, headers: SECRET_REFUSAL.headers })
+}
+
+/** Whether a Content-Type names JSON (application/json or a +json type). */
+export function isJsonResponseType(contentType: string | undefined): boolean {
+  return contentType !== undefined && /^application\/(?:json|[^;]+\+json)(?:;|$)/iu.test(contentType.trim())
+}
+
+/** The text routes a watcher may still read as non-JSON: the project-registry stream carries no file content or diff. */
+const WATCH_SAFE_TEXT_ROUTES = new Set(['/api/acryl-workspace/projects/events'])
+
+/**
+ * Whether a watcher-level response on this route must be JSON (or a known-safe text stream). A non-JSON body from the workspace, git,
+ * versions, changes, workspaceFiles, chat-saves or session-export routes is refused instead of passing unfiltered.
+ */
+export function watcherNeedsJsonResponse(target: string | undefined): boolean {
+  const path = pathOf(target)
+  if (WATCH_SAFE_TEXT_ROUTES.has(path)) return false
+  return path.startsWith('/api/acryl-workspace/')
+    || path.startsWith('/api/acryl-versions/')
+    || path === '/api/acryl-blends-frame/chat-saves'
+    || path.startsWith('/api/changes.')
+    || path.startsWith('/api/workspaceFiles/')
+    || path === '/api/session.export'
+    || path === '/api/session.markdown'
+}
+
+/** Decode a response body through one or more Content-Encodings (gzip, br, deflate); undefined when any encoding cannot be decoded. */
+export function decodeContentEncoding(body: Buffer, header: string): Buffer | undefined {
+  const encodings = header.split(',').map(part => part.trim().toLowerCase()).filter(part => part !== '' && part !== 'identity')
+  let current = body
+  for (const encoding of encodings.reverse()) {
+    try {
+      if (encoding === 'gzip' || encoding === 'x-gzip') current = gunzipSync(current)
+      else if (encoding === 'br') current = brotliDecompressSync(current)
+      else if (encoding === 'deflate') {
+        try {
+          current = inflateSync(current)
+        } catch {
+          current = inflateRawSync(current)
+        }
+      } else return undefined
+    } catch {
+      return undefined
+    }
+  }
+  return current
+}
+
+/** What a watcher's response body needs after filtering: pass it unchanged, refuse it, or replace it with the filtered bytes. */
+export type WatcherPayloadResult =
+  | { readonly kind: 'pass' }
+  | { readonly kind: 'refuse' }
+  | { readonly kind: 'replace'; readonly body: Buffer }
+
+/**
+ * The fail-closed body filter for a watcher: decode any Content-Encoding (refuse what cannot be decoded), filter JSON values with
+ * {@link filterWatcherJson}, and refuse non-JSON or undecodable bodies from routes that must answer JSON (unless on the safe text allowlist).
+ */
+export function filterWatcherPayload(
+  target: string | undefined,
+  body: Buffer,
+  contentType: string | undefined,
+  contentEncoding: string | undefined,
+): WatcherPayloadResult {
+  let decoded = body
+  let stripped = false
+  if (contentEncoding !== undefined && contentEncoding.trim() !== '' && contentEncoding.trim().toLowerCase() !== 'identity') {
+    const value = decodeContentEncoding(decoded, contentEncoding)
+    if (value === undefined) return { kind: 'refuse' }
+    decoded = value
+    stripped = true
+  }
+  const mustJson = watcherNeedsJsonResponse(target)
+  if (!isJsonResponseType(contentType)) {
+    if (mustJson) return { kind: 'refuse' }
+    return stripped ? { kind: 'replace', body: decoded } : { kind: 'pass' }
+  }
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(decoded.toString('utf8')) as unknown
+  } catch {
+    return { kind: 'refuse' }
+  }
+  const filtered = filterWatcherJson(parsed)
+  if (filtered.secret) return { kind: 'refuse' }
+  return { kind: 'replace', body: Buffer.from(JSON.stringify(filtered.value)) }
+}
+
+/**
+ * Filter a Fetch response for a watcher-level person: encoded bodies are decoded first and refused when unreadable; JSON responses have secret
+ * file entries removed and a secret file response becomes the 403 secret refusal; non-JSON from a route that must answer JSON is refused.
+ * Non-sensitive non-JSON responses without an encoding pass unchanged.
+ */
+export async function filterWatcherResponse(url: string, response: Response): Promise<Response> {
+  if (response.status === 204 || response.status === 205 || response.status === 304) return response
+  const type = response.headers.get('content-type') ?? undefined
+  const encoding = response.headers.get('content-encoding') ?? undefined
+  const mustJson = watcherNeedsJsonResponse(url)
+  const json = isJsonResponseType(type)
+  const encoded = encoding !== undefined && encoding.trim() !== '' && encoding.trim().toLowerCase() !== 'identity'
+  if (!json && !encoded) return mustJson ? secretRefusal() : response
+  let body: Buffer
+  try {
+    body = Buffer.from(await response.arrayBuffer())
+  } catch {
+    return secretRefusal()
+  }
+  const filtered = filterWatcherPayload(url, body, type, encoding)
+  if (filtered.kind === 'refuse') return secretRefusal()
+  if (filtered.kind === 'pass') return response
+  const headers = new Headers(response.headers)
+  headers.delete('content-length')
+  headers.delete('content-encoding')
+  headers.delete('etag')
+  headers.delete('content-md5')
+  const bytes = new Uint8Array(filtered.body.length)
+  bytes.set(filtered.body)
+  return new Response(bytes, { status: response.status, statusText: response.statusText, headers })
 }
