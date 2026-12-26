@@ -3,12 +3,14 @@
 // progressions the seven modes of the major family build from their own triads) on the shared harmony engine. A
 // progression tray with move / duplicate / remove, borrowed chords, a bass line, a backing style with its drums,
 // 50–150 % tempo, a looped player with a metronome, MIDI export and "open in the editor".
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { createProject } from '../../api/projects'
 import { getSharedAudioCtx } from '../../composables/audioPlayback'
 import { pianoKey, playPianoNotes, type PianoPlayback } from '../../audio/pianoSynth'
+import { pianoLoaded, loadPianoSamples } from '../../audio/sampledPiano'
+import { playSampledPianoNotes } from '../../audio/sampledPianoPlayback'
 import { drumVoice } from '../../audio/timelineEngine'
 import { defaultChannelSettings, defaultMasterSettings } from '../../audio/mixerEngine'
 import type { TimelineProject } from '../../audio/timelineTypes'
@@ -78,6 +80,56 @@ const styleId = ref('')
 const loop = ref(true)
 const metronome = ref(true)
 
+// ---- the sound: the sampled Salamander grand piano (the editor's Piano bank) or the synth voice it replaced ----
+type HarmonySound = 'piano' | 'synth'
+const SOUND_KEY = 'acryldaw_harmony_sound'
+function readSound(): HarmonySound {
+  try {
+    if (localStorage.getItem(SOUND_KEY) === 'synth') return 'synth'
+  } catch {
+    // private mode: the piano stays the default
+  }
+  return 'piano'
+}
+const sound = ref<HarmonySound>(readSound())
+const pianoReady = ref(pianoLoaded())
+const pianoLoading = ref(false)
+/** Fetches and decodes the 30 Salamander samples once; true when the sampled piano can sound. */
+async function ensurePiano(): Promise<boolean> {
+  if (pianoLoaded()) {
+    pianoReady.value = true
+    return true
+  }
+  pianoLoading.value = true
+  try {
+    const ok = await loadPianoSamples()
+    pianoReady.value = ok
+    return ok
+  } finally {
+    pianoLoading.value = false
+  }
+}
+/** The notes on whichever sound is on (the synth when the piano samples could not be decoded). */
+function startNotes(notes: MidiNote[], onEnded?: () => void, startAt?: number): PianoPlayback {
+  return sound.value === 'piano' && pianoReady.value
+    ? playSampledPianoNotes(notes, 0, onEnded, startAt)
+    : playPianoNotes(notes, 0, onEnded, startAt)
+}
+/** A quick chord audition (pack click, borrowed chord): the sampled piano when on, else the synth's keys. */
+async function previewMidis(midis: number[]): Promise<void> {
+  stop()
+  const audio = getSharedAudioCtx()
+  if (audio.state === 'suspended') void audio.resume()
+  if (sound.value === 'piano' && (await ensurePiano())) {
+    const notes = midis.map((note) => ({ note, startSec: 0, durationSec: 1.8, velocity: 90, channel: 1 }))
+    const preview = playSampledPianoNotes(notes, 0)
+    playbacks.push(preview)
+    setTimeout(() => { playbacks = playbacks.filter((item) => item !== preview) }, 2600)
+    return
+  }
+  for (const note of midis) pianoKey(note, 90)
+}
+
 let playbacks: PianoPlayback[] = []
 const sources: AudioScheduledSourceNode[] = []
 let loopTimer: ReturnType<typeof setTimeout> | null = null
@@ -116,7 +168,7 @@ function schedulePass(startAt: number): void {
   const audio = getSharedAudioCtx()
   const options = { bpm: bpm.value, addBass: addBass.value, style: styleId.value }
   const passLen = tray.value.length * barSec.value
-  playbacks.push(playPianoNotes(harmonyPlaybackNotes(tray.value, options), 0, loop.value ? undefined : () => stop(), startAt))
+  playbacks.push(startNotes(harmonyPlaybackNotes(tray.value, options), loop.value ? undefined : () => stop(), startAt))
   if (styleId.value !== '') {
     const out = audio.createGain()
     out.gain.value = 0.9
@@ -135,25 +187,25 @@ function schedulePass(startAt: number): void {
   }
 }
 
-function play(): void {
+async function play(): Promise<void> {
   if (tray.value.length === 0) return
   stop()
+  playing.value = true
+  if (sound.value === 'piano') await ensurePiano()
+  if (!playing.value) return
   const audio = getSharedAudioCtx()
   if (audio.state === 'suspended') void audio.resume()
-  playing.value = true
   schedulePass(audio.currentTime + 0.12)
 }
 
 function preview(numbers: number[]): void {
-  stop()
-  for (const number of numbers) pianoKey(60 + ((Math.round(number) - 1) % 12 + 12) % 12, 90)
+  void previewMidis(numbers.map((number) => 60 + (((Math.round(number) - 1) % 12) + 12) % 12))
 }
 function playChord(chord: PackChord): void {
   preview(chord.numbers)
 }
 function previewVoicing(voicing: PackVoicing): void {
-  stop()
-  for (const note of voicedMidis({ numbers: voicing.numbers, voicing: voicing.intervals, bass: voicing.bass })) pianoKey(note, 90)
+  void previewMidis(voicedMidis({ numbers: voicing.numbers, voicing: voicing.intervals, bass: voicing.bass }))
 }
 function addVoicing(voicing: PackVoicing): void {
   tray.value = [...tray.value, {
@@ -213,11 +265,13 @@ function duplicateChord(index: number): void {
   copy.splice(index + 1, 0, { ...tray.value[index]! })
   tray.value = copy
 }
-function playPack(prog: PackProgression): void {
+async function playPack(prog: PackProgression): Promise<void> {
   stop()
-  const notes = harmonyPlaybackNotes(prog.numbers.map((numbers) => ({ numbers })), { bpm: bpm.value, addBass: addBass.value, style: '' })
   playing.value = true
-  playbacks = [playPianoNotes(notes, 0, () => { playing.value = false; playbacks = [] }, getSharedAudioCtx().currentTime + 0.08)]
+  if (sound.value === 'piano') await ensurePiano()
+  if (!playing.value) return
+  const notes = harmonyPlaybackNotes(prog.numbers.map((numbers) => ({ numbers })), { bpm: bpm.value, addBass: addBass.value, style: '' })
+  playbacks = [startNotes(notes, () => { playing.value = false; playbacks = [] }, getSharedAudioCtx().currentTime + 0.08)]
 }
 
 const options = computed(() => ({ bpm: bpm.value, addBass: addBass.value, style: styleId.value }))
@@ -324,12 +378,14 @@ function stopMidi(): void {
   midiPlayback = null
   midiPlaying.value = false
 }
-function playMidiFile(): void {
+async function playMidiFile(): Promise<void> {
   const result = midiResult.value
   if (result === null || result.notes.length === 0) return
   stopMidi()
   midiPlaying.value = true
-  midiPlayback = playPianoNotes(result.notes, 0, () => { midiPlaying.value = false; midiPlayback = null })
+  if (sound.value === 'piano') await ensurePiano()
+  if (!midiPlaying.value) return
+  midiPlayback = startNotes(result.notes, () => { midiPlaying.value = false; midiPlayback = null })
 }
 async function onMidiFile(event: Event): Promise<void> {
   const input = event.target as HTMLInputElement
@@ -361,6 +417,12 @@ async function onMidiFile(event: Event): Promise<void> {
 
 watch(tray, () => { if (playing.value) stop() }, { deep: true })
 watch([bpmPct, addBass, styleId, loop, metronome], () => { if (playing.value) stop() })
+watch(sound, (value) => {
+  if (playing.value) stop()
+  try { localStorage.setItem(SOUND_KEY, value) } catch { /* private mode */ }
+  if (value === 'piano') void ensurePiano()
+})
+onMounted(() => { if (sound.value === 'piano') void ensurePiano() })
 onBeforeUnmount(() => { stop(); stopMidi() })
 </script>
 
@@ -467,6 +529,20 @@ onBeforeUnmount(() => { stop(); stopMidi() })
             <label class="flex items-center gap-1.5"><input v-model="loop" type="checkbox" /> {{ t('harmony.loop') }}</label>
             <label class="flex items-center gap-1.5"><input v-model="metronome" type="checkbox" /> {{ t('harmony.metronome') }}</label>
             <label class="flex items-center gap-1.5"><input v-model="addBass" type="checkbox" /> {{ t('harmony.addBass') }}</label>
+            <span class="flex items-center gap-1 text-xs">
+              <span class="text-text-dim">{{ t('harmony.sound') }}</span>
+              <button
+                type="button" class="rounded-md border px-2 py-0.5 text-xs transition-colors"
+                :class="sound === 'piano' ? 'border-accent1 bg-accent1/15 font-semibold text-text' : 'border-border text-text-dim hover:bg-panel-2 hover:text-text'"
+                :aria-pressed="sound === 'piano'" :title="t('harmony.soundPianoHint')" @click="sound = 'piano'"
+              >{{ t('harmony.soundPiano') }}</button>
+              <button
+                type="button" class="rounded-md border px-2 py-0.5 text-xs transition-colors"
+                :class="sound === 'synth' ? 'border-accent1 bg-accent1/15 font-semibold text-text' : 'border-border text-text-dim hover:bg-panel-2 hover:text-text'"
+                :aria-pressed="sound === 'synth'" :title="t('harmony.soundSynthHint')" @click="sound = 'synth'"
+              >{{ t('harmony.soundSynth') }}</button>
+              <span v-if="pianoLoading" class="text-[11px] text-text-dim">{{ t('harmony.soundLoading') }}</span>
+            </span>
             <label class="flex items-center gap-1.5">
               {{ t('harmony.backing') }}
               <select v-model="styleId" class="rounded-md border border-border bg-panel-2 px-1.5 py-0.5 text-xs text-text" :aria-label="t('harmony.backing')">
