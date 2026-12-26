@@ -1,7 +1,19 @@
-# acryl-composer-init
+# ACRYL Composer
 
 A Cordis app on the ACRYL framework: TypeScript that Node 22.19 or newer runs directly (no build step; erasable syntax only, so no enums and no
 parameter properties). Every part of it is a Cordis plugin.
+
+## This app: ACRYL Composer
+
+A harmony workstation in the 1–12 chromatic number system: `1 = C` … `12 = B`, sharps only, no flats, no enharmonic
+spellings. Answer questions in numbers and gloss with letter names, never the other way round. The full notation and
+the tools are in the skill `acryl-composer` (`.agents/skills/` and `.claude/skills/`).
+
+- `plugins/harmony` — the engine (`ctx.harmony`) and `/harmony/*`: scales, modes, parents, diatonic chords, circle of fifths.
+- `plugins/pack` — the Unison MIDI chord pack indexed by content (`ctx.pack`) and `/pack/*`; the folder is set with
+  `POST /pack/root` and remembered in the app's home. The pack is licensed content, never bundled.
+- `plugins/composer` — the page at `/composer` (plain HTML/CSS/JS served from the plugin, no build step) and its home widget.
+- `plugins/composer-tools` — `composer_key`, `composer_scales_for`, `composer_chord`, `pack_status`, `pack_find`.
 
 ## Using the interface is not changing the app
 

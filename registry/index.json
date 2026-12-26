@@ -197,7 +197,7 @@
       "id": "acrylblends.composer",
       "name": "ACRYL Composer",
       "kind": "Blueprint",
-      "version": "0.42.6",
+      "version": "0.42.7",
       "path": "blends/acrylblends.composer",
       "license": "MIT",
       "category": "media",

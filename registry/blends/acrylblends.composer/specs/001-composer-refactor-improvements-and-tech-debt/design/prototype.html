@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ACRYL Composer — prototype</title>
+<style>
+  :root{--bg:#0f1117;--fg:#e8eaf0;--muted:#98a0b3;--surface:#161a23;--border:#252b38;--accent:#6ea8fe;--ok:#7ad6a6;--warn:#f0b46a;--bad:#f08a8a}
+  *{box-sizing:border-box}
+  body{margin:0;font:14px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--fg)}
+  a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
+  .top{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1px solid var(--border);padding:9px 16px;display:flex;gap:12px;align-items:baseline}
+  .top b{font-size:13.5px}.top span{color:var(--muted);font-size:11.5px}
+  .top .search{position:relative;margin-left:auto;width:280px}
+  .top .search input{width:100%;background:var(--surface);border:1px solid var(--border);border-radius:7px;color:var(--fg);font:12.5px system-ui;padding:5px 10px}
+  .top .search input:focus{outline:2px solid var(--accent);outline-offset:1px}
+  .top .hits{position:absolute;top:calc(100% + 5px);left:0;right:0;background:var(--surface);border:1px solid var(--border);border-radius:8px;overflow:hidden;display:none;z-index:30}
+  .top .hits.on{display:block}
+  .top .hits a{display:block;padding:7px 10px;border-top:1px solid var(--border);color:var(--fg);font-size:12.5px}
+  .top .hits a:first-child{border-top:0}
+  .top .hits a:hover,.top .hits a.sel{background:color-mix(in srgb,var(--accent) 14%,var(--surface))}
+  .top .hits small{display:block;color:var(--muted);font-size:11px}
+  .app{display:grid;grid-template-columns:170px minmax(0,1fr);min-height:calc(100vh - 50px)}
+  .rail{border-right:1px solid var(--border);padding:10px;font-size:12.5px;color:var(--muted)}
+  .rail a{display:block;padding:5px 8px;border-radius:6px;color:var(--muted)}
+  .rail a:hover{background:var(--surface);color:var(--fg);text-decoration:none}
+  .rail a.on{background:color-mix(in srgb,var(--accent) 16%,var(--surface));color:var(--accent);font-weight:600}
+  main{padding:18px 20px 90px;min-width:0}
+  h1{font-size:21px;margin:2px 0 4px}h2{font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin:18px 0 6px}
+  p{max-width:80ch}.muted{color:var(--muted)}.small{font-size:12px}
+  .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;margin-top:12px}
+  .card{border:1px solid var(--border);border-radius:10px;background:var(--surface);padding:12px;color:var(--fg);display:block}
+  .card:hover{border-color:var(--accent);text-decoration:none}
+  .card .n{font:600 10.5px/1 ui-monospace,Menlo,monospace;color:var(--muted);letter-spacing:.08em}
+  .card strong{display:block;margin:5px 0 2px;font-size:14.5px}
+  .card p{margin:0;font-size:12px;color:var(--muted)}
+  .st{display:inline-block;margin-top:8px;font-size:10px;letter-spacing:.06em;text-transform:uppercase;border:1px solid var(--border);border-radius:99px;padding:2px 7px;color:var(--muted)}
+  .st.ship{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 45%,var(--border))}
+  .st.part{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 45%,var(--border))}
+  .st.miss{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 45%,var(--border))}
+  .layout{display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:12px;margin-top:14px;align-items:start}
+  .panel{border:1px solid var(--border);border-radius:10px;background:var(--surface);padding:12px;margin-bottom:12px}
+  .panel h3{margin:0 0 8px;font-size:11.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted)}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0}
+  .chip{border:1px solid var(--border);border-radius:99px;padding:3px 9px;font-size:12px}
+  .chip.on{background:var(--accent);border-color:var(--accent);color:#08101f;font-weight:600}
+  .num{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px}
+  .keys{display:grid;grid-template-columns:repeat(12,1fr);gap:3px;margin-top:6px}
+  .key{border:1px solid var(--border);border-radius:5px;text-align:center;padding:5px 0;font-size:10.5px;color:var(--muted)}
+  .key b{display:block;font-size:12px;color:var(--fg)}
+  .key.lit{background:color-mix(in srgb,var(--accent) 62%,var(--surface));border-color:var(--accent)}
+  .key.lit b,.key.lit{color:#08101f}
+  table{border-collapse:collapse;width:100%;font-size:12.5px}
+  th,td{text-align:left;padding:5px 7px;border-bottom:1px solid var(--border)}
+  th{color:var(--muted);font-size:10.5px;text-transform:uppercase;letter-spacing:.05em}
+  .bars{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .bar{border:1px solid var(--border);border-radius:7px;padding:7px 9px;min-width:92px;background:var(--bg)}
+  .bar b{display:block;font-size:9.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+  .bar.sel{outline:2px solid var(--accent)}
+  .grid16{display:grid;grid-template-columns:repeat(16,1fr);gap:3px;margin-top:6px}
+  .step{height:20px;border:1px solid var(--border);border-radius:3px}.step.on{background:var(--accent);border-color:var(--accent)}
+  .note-grid{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;margin-top:6px}
+  .note{height:24px;border:1px solid var(--border);border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--muted)}
+  .note.on{background:color-mix(in srgb,var(--accent) 55%,var(--surface));color:#08101f;border-color:var(--accent)}
+  .ann{border:1px solid var(--border);border-left:3px solid var(--accent);background:var(--surface);padding:9px 12px;border-radius:0 8px 8px 0;margin:12px 0}
+  .bottom{position:fixed;left:0;right:0;bottom:0;height:50px;display:flex;align-items:center;gap:10px;padding:0 14px;background:var(--surface);border-top:1px solid var(--border);font-size:12px;color:var(--muted);z-index:20;overflow-x:auto}
+  .btn{border:1px solid var(--border);border-radius:6px;padding:2px 9px;font-size:12px;color:var(--fg)}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#08101f;font-weight:600}
+</style>
+</head>
+<body>
+<div class="top"><b>ACRYL Composer — prototype</b><span>annotate off to navigate · every card opens a screen · ← back returns</span>
+  <div class="search"><input id="q" type="search" placeholder="search capabilities…  ( / )" autocomplete="off" aria-label="Search capabilities"><div class="hits" id="hits"></div></div>
+</div>
+<div class="app"><nav class="rail" id="rail"></nav><main id="view"></main></div>
+<div class="bottom"><span class="btn primary">Play</span><span class="btn">Stop</span><span class="num">100 BPM</span><span class="chip">key 4 D#</span><span class="chip">style drive</span><span>·</span><span class="muted">global, on every screen</span></div>
+
+<script>
+const C = [
+ ['compose','01','Compose','ship','wheel, key, chords, modes, progression, roll',`
+  <div class="layout"><div>
+   <div class="panel"><h3>The key · 1 C major</h3><table><tr><th>deg</th><th>chord</th><th>numbers</th></tr>
+    <tr><td>I</td><td>Cmaj7</td><td class="num">1 5 8 12</td></tr><tr><td>ii</td><td>Dm7</td><td class="num">3 6 10 1</td></tr><tr><td>IV</td><td>Fmaj7</td><td class="num">6 10 1 5</td></tr><tr><td>V</td><td>G7</td><td class="num">8 12 3 6</td></tr></table></div>
+   <div class="panel"><h3>Progression</h3><div class="row"><span class="chip">I Cmaj7</span><span class="chip">vi Am7</span><span class="chip">IV Fmaj7</span><span class="chip">V G7</span></div></div>
+  </div><aside><div class="panel"><h3>Inspector</h3><p class="small muted">Cmaj7 · function I · voicings · alternatives</p></div></aside></div>
+  <div class="ann"><b>Improvement:</b> a context bar (key · mode · style · tempo) above every screen; one document behind all views.</div>`],
+
+ ['identify','02','Identify','ship','notes → chord → keys',`
+  <div class="layout"><div><div class="panel"><h3>Picked</h3><div class="keys">
+   <div class="key lit"><b>1</b>C</div><div class="key"><b>2</b></div><div class="key"><b>3</b></div><div class="key"><b>4</b></div><div class="key lit"><b>5</b>E</div><div class="key"><b>6</b></div><div class="key"><b>7</b></div><div class="key lit"><b>8</b>G</div><div class="key"><b>9</b></div><div class="key"><b>10</b></div><div class="key"><b>11</b></div><div class="key lit"><b>12</b>B</div></div></div>
+   <div class="panel"><h3>This is</h3><p class="num" style="font-size:19px">Cmaj7</p></div></div>
+   <aside><div class="panel"><h3>Keys</h3><table><tr><td>1 C</td><td class="num">I iii V vii°</td></tr><tr><td>6 F</td><td class="num">V vii° ii IV</td></tr><tr><td>8 G</td><td class="num">IV vi I iii</td></tr></table></div></aside></div>
+  <div class="ann"><b>Improvement:</b> a pivot tab — the chords two keys share.</div>`],
+
+ ['finder','03','Chord finder','ship','type or pick, get name and voicing',`
+  <div class="panel"><h3>B3 C4 E4 G4</h3><p class="num" style="font-size:19px">Cmaj7/B</p><p class="small muted">first inversion · bass 12</p></div>
+  <div class="ann"><b>Missing:</b> show the voicing on the keys and let it cycle.</div>`],
+
+ ['voicings','04','Voicings','miss','inversions, drop-2/3, open, shell',`
+  <div class="panel"><h3>Cmaj7 — 1 5 8 12</h3><div class="bars"><div class="bar sel"><b>root</b><span class="num">1 5 8 12</span></div><div class="bar"><b>1st</b><span class="num">5 8 12 1</span></div><div class="bar"><b>2nd</b><span class="num">8 12 1 5</span></div><div class="bar"><b>drop-2</b><span class="num">1 8 12 5</span></div><div class="bar"><b>drop-3</b><span class="num">1 5 12 8</span></div><div class="bar"><b>shell</b><span class="num">1 5 12</span></div></div></div>
+  <div class="ann"><b>Missing.</b> Inspector offers these per chord; play one, keep it.</div>`],
+
+ ['reharm','05','Reharmonizer','part','substitutions per bar',`
+  <div class="panel"><h3>Bar 3 — Dm7 G7 (ii–V in C)</h3><table><tr><th>sub</th><th>numbers</th><th>why</th></tr><tr><td>Fm6</td><td class="num">6 9 1 4</td><td>iv6 for ii7</td></tr><tr><td>Ab7#11</td><td class="num">9 1 4 6</td><td>tritone of G7</td></tr><tr><td>Bbmaj7</td><td class="num">11 3 6 9</td><td>relative major</td></tr></table></div>
+  <div class="ann"><b>Partial:</b> five fixed borrowed chords today; this is per bar and ranked.</div>`],
+
+ ['bass','06','Walking bass','part','quarter-note line',`
+  <div class="panel"><h3>F7</h3><div class="bars"><div class="bar"><b>1</b><span class="num">6</span></div><div class="bar"><b>2</b><span class="num">10</span></div><div class="bar"><b>3</b><span class="num">1</span></div><div class="bar"><b>4</b><span class="num">5</span></div></div><p class="small muted">root · third · fifth · approach</p></div>
+  <div class="ann"><b>Partial:</b> roots and fifths today.</div>`],
+
+ ['notes','07','Note patterns','part','a cell through the changes',`
+  <div class="panel"><h3>Cell over | Dm7 | G7 | Cmaj7 |</h3><div class="note-grid"><div class="note on">1</div><div class="note">2</div><div class="note on">3</div><div class="note">4</div><div class="note on">5</div><div class="note">6</div><div class="note on">7</div><div class="note">8</div></div></div>
+  <div class="ann"><b>Partial:</b> Hook takes exist; a transposable pattern does not.</div>`],
+
+ ['rhythm','08','Rhythm patterns','part','16-step grid per part',`
+  <div class="panel"><h3>Kick</h3><div class="grid16"><div class="step on"></div><div class="step"></div><div class="step"></div><div class="step"></div><div class="step on"></div><div class="step"></div><div class="step"></div><div class="step"></div><div class="step on"></div><div class="step"></div><div class="step"></div><div class="step"></div><div class="step on"></div><div class="step"></div><div class="step"></div><div class="step"></div></div></div>
+  <div class="ann"><b>Partial:</b> four fixed styles; this is editable.</div>`],
+
+ ['harmonizer','09','Scale harmonizer','miss','melody → chord per note',`
+  <div class="panel"><h3>1 3 5 6 8 10 12 13</h3><table><tr><th>note</th><th>chord</th><th>voices</th></tr><tr><td>1</td><td>Cmaj7</td><td>4</td></tr><tr><td>3</td><td>Dm7</td><td>4</td></tr><tr><td>5</td><td>Em7</td><td>2</td></tr><tr><td>6</td><td>Fmaj7</td><td>4</td></tr></table></div>
+  <div class="ann"><b>Missing.</b> The partner of the Hook lab.</div>`],
+
+ ['families','10','Scale families','part','modes of a parent',`
+  <div class="panel"><h3>Harmonic minor · 4</h3><table><tr><th>mode</th><th>numbers</th></tr><tr><td>harmonic minor</td><td class="num">1 3 4 6 8 9 12 13</td></tr><tr><td>locrian ♮6</td><td class="num">1 2 4 6 7 9 11 13</td></tr><tr><td>phrygian dominant</td><td class="num">1 2 4 5 7 8 10 13</td></tr></table></div>
+  <div class="ann"><b>Partial:</b> a table today; walking a family is the improvement.</div>`],
+
+ ['chart','11','Chart / roadmap','ship','lead sheet as workspace',`
+  <div class="panel"><h3>[A]</h3><div class="bars"><div class="bar"><b>A1</b><span class="num">6 10 1 5</span></div><div class="bar"><b>A2</b><span class="num">3 6 10 1 · 8 12 3 6</span></div><div class="bar sel"><b>A3</b><span class="num">10 1 5 8</span></div></div></div>
+  <div class="ann"><b>Shipped as parser + playback.</b> Next: the bar is the object.</div>`],
+
+ ['keys','12','Key explorer','ship','relatives and neighbours',`
+  <div class="panel"><h3>C major · 1</h3><div class="row"><span class="chip">dominant 8</span><span class="chip">subdominant 6</span><span class="chip">relative 10</span><span class="chip">parallel 1m</span></div></div>
+  <div class="ann"><b>Shipped.</b> Move it into the context bar.</div>`],
+
+ ['scalechords','13','Scale chords','ship','every chord a scale builds',`
+  <div class="panel"><h3>C major · sevenths</h3><table><tr><td>I</td><td class="num">1 5 8 12</td></tr><tr><td>ii</td><td class="num">3 6 10 1</td></tr><tr><td>V</td><td class="num">8 12 3 6</td></tr></table></div>
+  <div class="ann"><b>Shipped</b> in the key panel; stand it alone for any scale.</div>`],
+
+ ['hook','14','Hook lab','ship','lyric → melody',`
+  <div class="panel"><h3>never gonna give you up</h3><p class="small muted">7 syllables · 2 bars · key 1</p><table><tr><td>arch</td><td class="num">1 1 4 6 5 4 1</td></tr><tr><td>rising</td><td class="num">1 3 4 4 5 7 7</td></tr><tr><td>falling</td><td class="num">1 2 2 3 4 1 3</td></tr><tr><td>wave</td><td class="num">1 4 1 3 6 3 3</td></tr></table></div>
+  <div class="ann"><b>Shipped.</b> Next: harmonize a take.</div>`],
+
+ ['pack','15','Pack','ship','2,176 Unison chords by shape',`
+  <div class="panel"><h3>1 5 8 12</h3><table><tr><td>I - Cmaj7</td><td>1</td></tr><tr><td>III - Cmaj7</td><td>10m</td></tr><tr><td>IV - Cmaj7</td><td>8</td></tr><tr><td>VI - Cmaj7</td><td>5m</td></tr></table></div>
+  <div class="ann"><b>Shipped.</b> Next: drag a shape onto a bar.</div>`],
+
+ ['transport','16','Transport','ship','what is global, what is local',`
+  <div class="panel"><h3>Global</h3><div class="row"><span class="btn primary">Play</span><span class="btn">Stop</span><span class="num">100 BPM</span><span class="chip">key 4 D#</span><span class="chip">style drive</span></div></div>
+  <div class="panel"><h3>Behind one control</h3><div class="row"><span class="chip">loop</span><span class="chip">metronome</span><span class="chip">transpose</span></div></div>
+  <div class="ann"><b>Improvement:</b> four controls visible, the rest behind ⛭.</div>`]
+]
+
+const view = document.getElementById('view'), rail = document.getElementById('rail')
+const badge = (s) => `<span class="st ${s}">${s === 'ship' ? 'shipped' : s === 'part' ? 'partial' : 'missing'}</span>`
+
+function home() {
+  return `<h1>Capabilities</h1><p class="muted">Every capability, one screen each. Badge: shipped · partial · missing.</p>
+   <div class="cards">${C.map(([id,n,title,st,blurb]) => `<a class="card" href="#/${id}"><span class="n">${n}</span><strong>${title}</strong><p>${blurb}</p>${badge(st)}</a>`).join('')}</div>`
+}
+
+function screen([id,n,title,st,blurb,body]) {
+  return `<a class="small muted" href="#/">← all capabilities</a>
+    <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;border-bottom:1px solid var(--border);padding-bottom:8px;margin-top:6px">
+      <div><h1>${title}</h1><p class="muted small" style="margin:0">${blurb}</p></div>${badge(st)}</div>${body}`
+}
+
+function route() {
+  const id = location.hash.replace(/^#\/?/, '')
+  const cap = C.find((c) => c[0] === id)
+  view.innerHTML = cap ? screen(cap) : home()
+  rail.innerHTML = `<a href="#/" class="${cap ? '' : 'on'}">All</a>` + C.slice(0,6).map(([cid,,t]) => `<a href="#/${cid}" class="${cap && cap[0] === cid ? 'on' : ''}">${t}</a>`).join('')
+  scrollTo(0, 0)
+}
+// Search: filter the capabilities by title and description, Enter opens the first, Esc closes.
+const q = document.getElementById('q'), hits = document.getElementById('hits')
+let picked = 0
+const matches = (needle) => {
+  const n = needle.toLowerCase()
+  return C.filter(([, , title, , blurb]) => (title + ' ' + blurb).toLowerCase().includes(n))
+}
+function renderHits() {
+  const found = q.value.trim() === '' ? [] : matches(q.value)
+  picked = 0
+  hits.innerHTML = found.length === 0
+    ? '<a href="#" aria-disabled="true">no capability matches</a>'
+    : found.map(([id, n, title, , blurb], i) => `<a href="#/${id}" data-i="${i}" class="${i === 0 ? 'sel' : ''}"><b>${title}</b><small>${n} · ${blurb}</small></a>`).join('')
+  hits.classList.toggle('on', q.value.trim() !== '')
+  hits.querySelectorAll('a[data-i]').forEach((a) => a.addEventListener('click', () => { q.value = ''; hits.classList.remove('on') }))
+}
+q.addEventListener('input', renderHits)
+q.addEventListener('focus', renderHits)
+q.addEventListener('keydown', (e) => {
+  const links = [...hits.querySelectorAll('a[data-i]')]
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault()
+    links[picked]?.classList.remove('sel')
+    picked = (picked + (e.key === 'ArrowDown' ? 1 : links.length - 1)) % Math.max(1, links.length)
+    links[picked]?.classList.add('sel')
+  }
+  if (e.key === 'Enter' && links[picked]) { location.hash = links[picked].getAttribute('href'); q.value = ''; hits.classList.remove('on') }
+  if (e.key === 'Escape') { q.value = ''; hits.classList.remove('on'); q.blur() }
+})
+addEventListener('keydown', (e) => { if (e.key === '/' && document.activeElement !== q) { e.preventDefault(); q.focus() } })
+document.addEventListener('click', (e) => { if (!e.target.closest('.search')) hits.classList.remove('on') })
+addEventListener('hashchange', route); route()
+</script>
+</body>
+</html>

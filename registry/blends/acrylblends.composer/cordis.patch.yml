@@ -9,7 +9,7 @@
         appBase: /app
     - id: app-plugins
       name: ./frame/app-plugins.mjs
-      isolate: {"agent":true,"extensions":true,"home":true,"memory":true,"model":true,"sandbox":true,"state":true,"tasks":true,"tools":true}
+      isolate: {"agent":true,"composer":true,"extensions":true,"harmony":true,"home":true,"memory":true,"model":true,"pack":true,"sandbox":true,"state":true,"tasks":true,"tools":true}
     - id: app-routes
       name: ./src/frame.ts
     - id: acryl-router
@@ -22,6 +22,8 @@
       name: '@acryldev/web'
     - id: acryl-settings
       name: '@acryldev/settings'
+    - id: '@acryl/ui'
+      name: '@acryldev/ui'
     - id: acryl-app-shell
       name: '@acryldev/app-shell'
     - id: acryl-versions
@@ -30,8 +32,14 @@
       name: '@acryldev/blends-frame'
       config:
         appPage: /app
+    - id: '@acryldev/cloud-sessions'
+      name: '@acryldev/cloud-sessions'
     - id: acryl-plugin-admin
       name: '@acryldev/plugin-admin'
+    - id: acryl-agent-control
+      name: '@acryldev/agent-control'
+      config:
+        online: true
     - id: acryl-system-prompt
       name: '@acryldev/system-prompt'
       config:
