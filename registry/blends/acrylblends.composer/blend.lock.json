@@ -1,0 +1,251 @@
+{
+  "formatVersion": 3,
+  "generator": {
+    "name": "@acryldev/blends-core",
+    "version": "0.8.0"
+  },
+  "origin": {
+    "id": "acrylblends.composer",
+    "kind": "Blueprint",
+    "version": "0.42.6",
+    "digest": "d6f6b255ce396f6eba669ce3de24d7a9d3e2e80a7a44fecd60c6c02be615dcd9"
+  },
+  "parameters": {
+    "approval": false,
+    "hostname": "127.0.0.1",
+    "steps": 12,
+    "taskStore": "jsonl"
+  },
+  "rows": [
+    {
+      "id": "tasks",
+      "name": "tasks",
+      "config": {
+        "store": "jsonl"
+      }
+    },
+    {
+      "id": "model",
+      "name": "model"
+    },
+    {
+      "id": "tools",
+      "name": "tools"
+    },
+    {
+      "id": "memory",
+      "name": "memory"
+    },
+    {
+      "id": "agent",
+      "name": "agent",
+      "config": {
+        "steps": 12
+      }
+    },
+    {
+      "id": "router",
+      "name": "acryl-router"
+    },
+    {
+      "id": "home",
+      "name": "home"
+    },
+    {
+      "id": "harmony",
+      "name": "harmony"
+    },
+    {
+      "id": "pack",
+      "name": "pack"
+    },
+    {
+      "id": "composer",
+      "name": "composer"
+    },
+    {
+      "id": "composer-tools",
+      "name": "composer-tools"
+    },
+    {
+      "id": "state",
+      "name": "acryl-state"
+    },
+    {
+      "id": "sandbox",
+      "name": "sandbox"
+    },
+    {
+      "id": "extensions",
+      "name": "extensions",
+      "config": {
+        "approval": false
+      }
+    },
+    {
+      "id": "builder",
+      "name": "builder"
+    },
+    {
+      "id": "plugin-share",
+      "name": "plugin-share"
+    },
+    {
+      "id": "save",
+      "name": "save"
+    },
+    {
+      "id": "agent-panel",
+      "name": "agent-panel"
+    },
+    {
+      "id": "routes",
+      "name": "routes"
+    },
+    {
+      "id": "server",
+      "name": "acryl-node-server",
+      "config": {
+        "hostname": "127.0.0.1"
+      }
+    },
+    {
+      "id": "acryl-door",
+      "name": "acryl-door"
+    }
+  ],
+  "modules": [
+    {
+      "name": "${name}",
+      "origin": "local",
+      "digest": "sha256:0578476190175ab7cc868190604c1c7ea9609f84a347c86723086577d742fbe3",
+      "source": "plugins/extensions"
+    },
+    {
+      "name": "agent",
+      "origin": "local",
+      "digest": "sha256:b8b0d47dd0aa7e4f6e78e68926cb63829fe9e85e94afb496538aad03b209cdd6",
+      "source": "plugins/agent"
+    },
+    {
+      "name": "agent-panel",
+      "origin": "local",
+      "digest": "sha256:d3719d96819254b0739972532fd70d13353c0ddf81acdfead792777dd8c18555",
+      "source": "plugins/agent-panel"
+    },
+    {
+      "name": "builder",
+      "origin": "local",
+      "digest": "sha256:0f5a27b195cd9a52088552bd426392f41045a727008397b39927f830a918f1e0",
+      "source": "plugins/builder"
+    },
+    {
+      "name": "composer",
+      "origin": "local",
+      "digest": "sha256:86c21b775b443d25d61298c59208186f8d9e80973341844c8e29877f57899043",
+      "source": "plugins/composer"
+    },
+    {
+      "name": "composer-tools",
+      "origin": "local",
+      "digest": "sha256:f9a1a7d47168ac40cb59bc43fc112e69c217048e7314ba6b1833092ad2492dfc",
+      "source": "plugins/composer-tools"
+    },
+    {
+      "name": "door",
+      "origin": "local",
+      "digest": "sha256:f8f01d1fbc8c43eded9ae368f821c7b47ca4244cbadc36f83b4c4fc62e92b133",
+      "source": "plugins/door"
+    },
+    {
+      "name": "drivers",
+      "origin": "local",
+      "digest": "sha256:a1eca1adb8719c89e1fd3cf77f79c869b52fa503bda0feb37b53ddf3890e1997",
+      "source": "plugins/drivers"
+    },
+    {
+      "name": "harmony",
+      "origin": "local",
+      "digest": "sha256:562c18aac51d51a75819d7da9f6b3ee795f27d917a6423b4a91d6ad4139f0f1e",
+      "source": "plugins/harmony"
+    },
+    {
+      "name": "home",
+      "origin": "local",
+      "digest": "sha256:f0a6eb0bc35e1959f831c3de8bc03c187c8899610bcfa0d7bd92332f1d2118bf",
+      "source": "plugins/home"
+    },
+    {
+      "name": "manifest",
+      "origin": "local",
+      "digest": "sha256:ecd867b60194c05d86051fc7929c0a2a28c9197924d28b17c6848fe4d048e641",
+      "source": "plugins/manifest"
+    },
+    {
+      "name": "node-server",
+      "origin": "local",
+      "digest": "sha256:d7c5ae195e783f4ad12cf7b9fb72aa008a7bbd0ee4880dc6fe97cfe8c33b0876",
+      "source": "plugins/node-server"
+    },
+    {
+      "name": "openai",
+      "origin": "local",
+      "digest": "sha256:b6207ea2227dde77441bd15293a53d4ba1dedfb417cb2292bb01551c89461d63",
+      "source": "plugins/openai"
+    },
+    {
+      "name": "pack",
+      "origin": "local",
+      "digest": "sha256:f7fda5b63283fd8c3e6a7820f31eb4e678509ba3576b544bee3731892b13cad9",
+      "source": "plugins/pack"
+    },
+    {
+      "name": "page",
+      "origin": "local",
+      "digest": "sha256:1935035c8e1ece435fee2eb6ee61a76aa5ae8b6e7c7035367d45587f1de22686",
+      "source": "plugins/page"
+    },
+    {
+      "name": "plugin-share",
+      "origin": "local",
+      "digest": "sha256:c337c8663c08f2145bab71e429c3d2c72517a1ce74bbbbf11ed92bbb95768127",
+      "source": "plugins/plugin-share"
+    },
+    {
+      "name": "router",
+      "origin": "local",
+      "digest": "sha256:10912295dbb33021d63a878ac117edfea6d66354626ba218212f086cfbaf8ccf",
+      "source": "plugins/router"
+    },
+    {
+      "name": "sandbox",
+      "origin": "local",
+      "digest": "sha256:18f122689c4e14d278837572cb321a73680747e3c9952a7876f4d66dce826dc4",
+      "source": "plugins/sandbox"
+    },
+    {
+      "name": "save",
+      "origin": "local",
+      "digest": "sha256:2a6e3a83562087492264697cc7d5b74bd18e0ecc15a54b8a7f4ad3cfa4cdae23",
+      "source": "plugins/save"
+    },
+    {
+      "name": "state",
+      "origin": "local",
+      "digest": "sha256:5d524e313089d2ed76d29899de17a59b595bde8786c2d89c07aa88cf01112002",
+      "source": "plugins/state"
+    },
+    {
+      "name": "tasks",
+      "origin": "local",
+      "digest": "sha256:4599137c20daaf3c44f1c20a2ab90db4396711bb27e03aa85ac55bd80f4bb748",
+      "source": "plugins/tasks"
+    },
+    {
+      "name": "web-server",
+      "origin": "local",
+      "digest": "sha256:8aea9216006f128c8a784edb21d701b0fa7f6b427dbe2dff1717bd4d3991eb51",
+      "source": "plugins/web-server"
+    }
+  ]
+}
