@@ -1,6 +1,6 @@
 {
   "name": "acryl-composer",
-  "version": "0.42.2",
+  "version": "0.42.3",
   "private": true,
   "type": "module",
   "imports": {
@@ -32,7 +32,7 @@
     "@acryldev/app-context": "^0.2.5",
     "@acryldev/app-persistence": "0.1.8",
     "@acryldev/app-shell": "^0.2.2",
-    "@acryldev/blends": "^1.7.47",
+    "@acryldev/blends": "1.7.58",
     "@acryldev/blends-core": "0.6.4",
     "@acryldev/blends-frame": "^0.2.25",
     "@acryldev/brand-client": "^0.2.2",
