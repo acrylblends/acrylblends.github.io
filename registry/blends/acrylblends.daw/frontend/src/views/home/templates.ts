@@ -15,6 +15,8 @@ export interface TemplateNote {
   channel: number
 }
 
+export type TemplateSound = 'piano' | 'synth'
+
 export interface Template {
   id: string
   name: string
@@ -23,6 +25,8 @@ export interface Template {
   bpm: number
   bars: number
   key: string
+  /** How the template sounds: the sampled Salamander piano, or the classic oscillator voices. */
+  sound: TemplateSound
   build: () => Record<string, unknown>
 }
 
@@ -91,10 +95,16 @@ function arrange(bpm: number, bars: number, shape: Shape) {
   return { barSec, pad, bass, melody }
 }
 
-function project(bpm: number, bars: number, shape: Shape): Record<string, unknown> {
+const LANE_SOUND: Record<TemplateSound, { chords: 'piano' | 'triangle'; bass: 'piano' | 'sine'; melody: 'piano' | 'square' }> = {
+  piano: { chords: 'piano', bass: 'piano', melody: 'piano' },
+  synth: { chords: 'triangle', bass: 'sine', melody: 'square' },
+}
+
+function project(bpm: number, bars: number, shape: Shape, sound: TemplateSound = 'piano'): Record<string, unknown> {
   const { barSec, pad, bass, melody } = arrange(bpm, bars, shape)
   const seconds = barSec * bars
-  const lane = (name: string, instrument: 'triangle' | 'sine' | 'square' | 'sawtooth', notes: TemplateNote[], colorId: string) => ({
+  const instruments = LANE_SOUND[sound]
+  const lane = (name: string, instrument: 'piano' | 'triangle' | 'sine' | 'square', notes: TemplateNote[], colorId: string) => ({
     id: crypto.randomUUID(),
     name,
     colorId,
@@ -115,7 +125,7 @@ function project(bpm: number, bars: number, shape: Shape): Record<string, unknow
   const { pan: _pan, muted: _muted, solo: _solo, ...master } = CHANNEL
   return {
     version: 1,
-    lanes: [lane('Chords', 'triangle', pad, 'purple'), lane('Bass', 'sine', bass, 'blue'), lane('Melody', 'square', melody, 'emerald')],
+    lanes: [lane('Chords', instruments.chords, pad, 'purple'), lane('Bass', instruments.bass, bass, 'blue'), lane('Melody', instruments.melody, melody, 'emerald')],
     master,
     pxPerSecond: 40,
     bpm,
@@ -130,32 +140,68 @@ function project(bpm: number, bars: number, shape: Shape): Record<string, unknow
   }
 }
 
-export const TEMPLATES: readonly Template[] = [
+interface Starter {
+  id: string
+  name: string
+  tagline: string
+  bpm: number
+  bars: number
+  key: string
+  shape: Shape
+}
+
+/** The three starters, as music: the piano is the default sound, the classic synth take is its twin below. */
+const STARTERS: readonly Starter[] = [
   {
     id: 'lofi',
     name: 'Lo-fi',
-    tagline: 'A slow A-minor bed: chords, a lazy bass and a tune you can write over.',
+    tagline: 'A slow A-minor bed at the piano: chords, a lazy bass and a tune you can write over.',
     bpm: 78,
     bars: 8,
     key: 'A minor',
-    build: () => project(78, 8, { tonic: 10, scale: MINOR, progression: [1, 6, 3, 7], padOctave: 4, bassOctave: 3, melody: [0, 1, 2, 1] }),
+    shape: { tonic: 10, scale: MINOR, progression: [1, 6, 3, 7], padOctave: 4, bassOctave: 3, melody: [0, 1, 2, 1] },
   },
   {
     id: 'cinematic',
     name: 'Cinematic',
-    tagline: 'D minor, long chords, a low pedal — the shape of a title theme.',
+    tagline: 'D minor at the piano, long chords, a low pedal — the shape of a title theme.',
     bpm: 72,
     bars: 8,
     key: 'D minor',
-    build: () => project(72, 8, { tonic: 3, scale: MINOR, progression: [1, 5, 6, 4], padOctave: 4, bassOctave: 2, melody: [0, 2, 1, 2] }),
+    shape: { tonic: 3, scale: MINOR, progression: [1, 5, 6, 4], padOctave: 4, bassOctave: 2, melody: [0, 2, 1, 2] },
   },
   {
     id: 'club',
     name: 'Club',
-    tagline: 'F minor at 124: a driving bass and a chord stab you can build a drop on.',
+    tagline: 'F minor at 124 on the piano: a driving bass and a chord stab you can build a drop on.',
     bpm: 124,
     bars: 8,
     key: 'F minor',
-    build: () => project(124, 8, { tonic: 6, scale: MINOR, progression: [1, 1, 6, 7], padOctave: 4, bassOctave: 2, melody: [0, 1, 0, 2] }),
+    shape: { tonic: 6, scale: MINOR, progression: [1, 1, 6, 7], padOctave: 4, bassOctave: 2, melody: [0, 1, 0, 2] },
   },
+]
+
+export const TEMPLATES: readonly Template[] = [
+  // The starters: the sampled Salamander Grand Piano on every lane.
+  ...STARTERS.map((starter) => ({
+    id: starter.id,
+    name: starter.name,
+    tagline: starter.tagline,
+    bpm: starter.bpm,
+    bars: starter.bars,
+    key: starter.key,
+    sound: 'piano' as const,
+    build: () => project(starter.bpm, starter.bars, starter.shape, 'piano'),
+  })),
+  // The classic synth versions of the same music, kept one click away.
+  ...STARTERS.map((starter) => ({
+    id: `${starter.id}-synth`,
+    name: `${starter.name} · synth`,
+    tagline: `The classic oscillator take of ${starter.name}: the same notes, the old synth voices.`,
+    bpm: starter.bpm,
+    bars: starter.bars,
+    key: starter.key,
+    sound: 'synth' as const,
+    build: () => project(starter.bpm, starter.bars, starter.shape, 'synth'),
+  })),
 ]
