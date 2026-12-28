@@ -16,6 +16,10 @@ cd my-notes && npm install && npm run dev
 
 `--registry github:owner/repo` (or a folder) reads another registry with this same layout, a team's or a workshop's.
 
+## ACRYL CORE entries
+
+An app without the frame, chat or built-in agent, driven by the person's own coding agent, says `"edition": "core"` in its `acryl.template.json`. The index carries it as `edition`, the stores mark it ACRYL CORE, and its command ends with `--bare`. Example: `acrylblends.small-crm-core`.
+
 ## Official entries in this folder
 
 `registry/blends/<id>/` holds the **official** starters and apps, the ones ACRYL maintains and ships. CI refuses an entry that: is private or has no licence; lives in another folder than its id; repeats an id; has an `acryl.template.json` that is not valid or an app without `package.json` or `src/`; holds a link, a `node_modules/` or `.git/`; is over 64 MB or 5000 files; or holds what looks like a key. An official entry may define an install script (`preinstall`, `install`, `postinstall`, `prepare`, ...) when its app needs one: the Control Center applies its DeepSeek Harness patch with `postinstall`. `create-acrylblends` prints the scripts an entry defines and runs nothing itself; `npm install` runs them in the app the person made. It also makes the app with `create-acrylblends` (nothing is installed or run) and fails when `index.json` is not what `scripts/registry-index.ts` writes: run `bun scripts/registry-index.ts registry` after changing an entry.

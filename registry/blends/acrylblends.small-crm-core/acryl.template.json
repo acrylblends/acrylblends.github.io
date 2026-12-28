@@ -1,0 +1,6 @@
+{
+  "name": "Small CRM (CORE)",
+  "description": "Small CRM as an ACRYL CORE app: no built-in agent, chat or frame; your own coding agent drives it.",
+  "plugins": [],
+  "edition": "core"
+}

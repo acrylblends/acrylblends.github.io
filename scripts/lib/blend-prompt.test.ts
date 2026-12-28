@@ -72,4 +72,10 @@ describe("Blend setup prompt", () => {
     expect(folderForBlend("  ***  ")).toBe("blend-app");
     expect(folderForBlend("A very long Blend name that keeps going and going beyond forty characters").length).toBeLessThanOrEqual(40);
   });
+
+  test("an ACRYL CORE Blend is made without the frame and says the agent drives it", () => {
+    const prompt = setupPrompt({ id: "acrylblends.small-crm-core", name: "Small CRM (CORE)", edition: "core" });
+    expect(prompt).toContain("--from acrylblends.small-crm-core --bare`");
+    expect(prompt).not.toContain("npm run desktop");
+  });
 });

@@ -1,0 +1,193 @@
+{
+  "formatVersion": 3,
+  "generator": {
+    "name": "@acryldev/blends-core",
+    "version": "0.8.0"
+  },
+  "origin": {
+    "id": "acrylblends.small-crm-core",
+    "kind": "Blueprint",
+    "version": "0.1.0",
+    "digest": "0d57d19500d1ba1ed7c1c3e252fab6dd63a7afbe933c888411dabbeaf57da461"
+  },
+  "parameters": {
+    "hostname": "127.0.0.1"
+  },
+  "rows": [
+    {
+      "id": "router",
+      "name": "acryl-router"
+    },
+    {
+      "id": "home",
+      "name": "home"
+    },
+    {
+      "id": "crm",
+      "name": "crm"
+    },
+    {
+      "id": "crm-shell",
+      "name": "crm-shell"
+    },
+    {
+      "id": "pipeline",
+      "name": "pipeline"
+    },
+    {
+      "id": "deals",
+      "name": "deals"
+    },
+    {
+      "id": "contacts",
+      "name": "contacts"
+    },
+    {
+      "id": "companies",
+      "name": "companies"
+    },
+    {
+      "id": "activities",
+      "name": "activities"
+    },
+    {
+      "id": "reports",
+      "name": "reports"
+    },
+    {
+      "id": "extensions",
+      "name": "extensions"
+    },
+    {
+      "id": "plugin-share",
+      "name": "plugin-share"
+    },
+    {
+      "id": "server",
+      "name": "acryl-node-server",
+      "config": {
+        "hostname": "127.0.0.1"
+      }
+    },
+    {
+      "id": "acryl-door",
+      "name": "acryl-door"
+    }
+  ],
+  "modules": [
+    {
+      "name": "${name}",
+      "origin": "local",
+      "digest": "sha256:9536a3f7f119d37779fcd8cfa1e676921f50eb87805180595c4c6bed86281089",
+      "source": "plugins/extensions"
+    },
+    {
+      "name": "activities",
+      "origin": "local",
+      "digest": "sha256:ed64fac5e0328c1f3c8310ae94a2a541dd53da172be02a3e76ed77b86507e1c8",
+      "source": "plugins/activities"
+    },
+    {
+      "name": "companies",
+      "origin": "local",
+      "digest": "sha256:2895bf8aa2989adf746170426c58953851f7f4e1da34beb257f56f066dfbf9a5",
+      "source": "plugins/companies"
+    },
+    {
+      "name": "contacts",
+      "origin": "local",
+      "digest": "sha256:8e98fb4774599aa0e866e1a4663b64a13a43105a4d611bee4e18bd1c4fd68f9d",
+      "source": "plugins/contacts"
+    },
+    {
+      "name": "crm",
+      "origin": "local",
+      "digest": "sha256:eea0b4a101f6f212f6b58fe81d235971b8fe7ab20c954885da25df52a92e3665",
+      "source": "plugins/crm"
+    },
+    {
+      "name": "crm-shell",
+      "origin": "local",
+      "digest": "sha256:4f67ba83bd1f2d9d021529181a257e319ef71bb11968581dcb1566df7c2e860f",
+      "source": "plugins/crm-shell"
+    },
+    {
+      "name": "deals",
+      "origin": "local",
+      "digest": "sha256:a01b35a894762b40649ce54d7c065dfa2fb83d2068a662e5ddebb98cef96af02",
+      "source": "plugins/deals"
+    },
+    {
+      "name": "door",
+      "origin": "local",
+      "digest": "sha256:11e6555c2e39b39903bd2c1af99d9cad6081ec710f53f554c3c612b7b1965cba",
+      "source": "plugins/door"
+    },
+    {
+      "name": "home",
+      "origin": "local",
+      "digest": "sha256:f0a6eb0bc35e1959f831c3de8bc03c187c8899610bcfa0d7bd92332f1d2118bf",
+      "source": "plugins/home"
+    },
+    {
+      "name": "manifest",
+      "origin": "local",
+      "digest": "sha256:f26cee3a528ea6216758d227401e728e4b9121e00d5927f892ccffc770009f56",
+      "source": "plugins/manifest"
+    },
+    {
+      "name": "node-server",
+      "origin": "local",
+      "digest": "sha256:fe036ed39782b96d66a6fe8414555ea051704f6657ced520cb71de744c0bfc52",
+      "source": "plugins/node-server"
+    },
+    {
+      "name": "page",
+      "origin": "local",
+      "digest": "sha256:ccebb8b70c9895b0ecc79798716f65fbd9935f58fa3c95451a3cfb97ab0960a3",
+      "source": "plugins/page"
+    },
+    {
+      "name": "pipeline",
+      "origin": "local",
+      "digest": "sha256:7b86e3cdf98a5e0387ba2bdb172aa36a8cdaa8c770e39b86f14ffd6cf8186471",
+      "source": "plugins/pipeline"
+    },
+    {
+      "name": "plugin-share",
+      "origin": "local",
+      "digest": "sha256:c337c8663c08f2145bab71e429c3d2c72517a1ce74bbbbf11ed92bbb95768127",
+      "source": "plugins/plugin-share"
+    },
+    {
+      "name": "reports",
+      "origin": "local",
+      "digest": "sha256:87ac34c9db3f64dcb7f766f1481d8ff66497b8a5aeb3484bb491e84fada03599",
+      "source": "plugins/reports"
+    },
+    {
+      "name": "router",
+      "origin": "local",
+      "digest": "sha256:10912295dbb33021d63a878ac117edfea6d66354626ba218212f086cfbaf8ccf",
+      "source": "plugins/router"
+    },
+    {
+      "name": "sandbox",
+      "origin": "local",
+      "digest": "sha256:18f122689c4e14d278837572cb321a73680747e3c9952a7876f4d66dce826dc4",
+      "source": "plugins/sandbox"
+    },
+    {
+      "name": "save",
+      "origin": "local",
+      "digest": "sha256:08691cafd8d19c8cbf9ce9657d372730f1df407ed68c7a8e93c0eb4bd0db546d",
+      "source": "plugins/save"
+    },
+    {
+      "name": "web-server",
+      "origin": "local",
+      "digest": "sha256:09da14f12339f4f0a284021b1e1b4bf14ec5aafe98e24ea31f4c814e6e4c6b87",
+      "source": "plugins/web-server"
+    }
+  ]
+}

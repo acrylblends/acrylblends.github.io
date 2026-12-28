@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { ArrowRight, Check, ChevronDown, Copy, Search, SearchX } from "lucide-react";
-import { entries, fileUrl, type RegistryEntry } from "./registry";
+import { CORE_HINT, entries, fileUrl, type RegistryEntry } from "./registry";
 import { PromptCopyButton } from "./prompt-copy";
 import { OpenInControlCenter } from "./OpenInControlCenter";
 import { CategoryIcon } from "./CategoryIcon";
@@ -14,6 +14,7 @@ import {
   storeCategories,
   storeSearchParams,
   webboxesStartUrl,
+  bareFlag,
   type OriginFilter,
   type PlaceSlugs,
   type Placed,
@@ -168,9 +169,10 @@ function StoreCard({ item, onCategory }: { item: Placed<RegistryEntry>; onCatego
           ? <button type="button" title={label} onClick={() => onCategory(slugs)} className="max-w-full min-w-0 truncate rounded bg-muted px-2 py-1 text-left text-foreground/85 hover:bg-border">{label}</button>
           : <span className="rounded bg-muted px-2 py-1 text-foreground/85">{label}</span>}
         <span className="font-mono text-muted-foreground">{entry.version}</span>
+        {entry.edition === "core" && <span data-test="core-mark" title={CORE_HINT} className="rounded bg-primary px-2 py-1 text-xs font-semibold text-primary-foreground">ACRYL CORE</span>}
       </div>
-      <CommandCopy id={entry.id}/>
-      <PromptCopyButton id={entry.id} name={entry.name} className="w-full"/>
+      <CommandCopy id={entry.id} bare={bareFlag(entry)}/>
+      <PromptCopyButton id={entry.id} name={entry.name} edition={entry.edition} className="w-full"/>
       <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-1">
         <Link to={detail} className="inline-flex items-center gap-1.5 text-sm font-semibold hover:text-accent-foreground">View <ArrowRight size={15} aria-hidden="true"/></Link>
         <div className="flex flex-wrap items-center gap-2">
@@ -188,8 +190,8 @@ function StoreOriginBadge({ origin }: { origin: RegistryEntry["origin"] }) {
     : <span className="shrink-0 rounded-full border border-border bg-muted px-2.5 py-1 text-xs font-semibold text-foreground">Community</span>;
 }
 
-function CommandCopy({ id }: { id: string }) {
-  const command = `npm create @acryldev/blends my-app -- --from ${id}`;
+function CommandCopy({ id, bare }: { id: string; bare: string }) {
+  const command = `npm create @acryldev/blends my-app -- --from ${id}${bare}`;
   const [copied, setCopied] = useState(false);
   const copy = async () => {
     try {
@@ -203,7 +205,7 @@ function CommandCopy({ id }: { id: string }) {
   return <div className="flex min-w-0 items-center gap-1 rounded-md border border-code-border bg-code py-1 pl-2.5 pr-1">
     <code title={command} className="min-w-0 flex-1 py-0.5 font-mono text-[11px] leading-5 text-code-foreground">
       <span className="block whitespace-nowrap">npm create @acryldev/blends my-app --</span>
-      <span className="block break-words">--from {id}</span>
+      <span className="block break-words">--from {id}{bare}</span>
     </code>
     <button type="button" onClick={() => void copy()} aria-label={copied ? "Copied" : `Copy command for ${command}`} title="Copy command" className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-sm text-code-muted hover:bg-code-border hover:text-code-foreground">
       {copied ? <Check size={13} aria-hidden="true"/> : <Copy size={13} aria-hidden="true"/>}

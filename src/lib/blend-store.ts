@@ -108,6 +108,11 @@ export function filterStoreItems<T extends StoreBlendLike>(items: readonly Place
 const BLEND_ID = /^[a-z0-9][a-z0-9-]*(\.[a-z0-9][a-z0-9-]*)+$/;
 const GITHUB_REPO_URL = /^https:\/\/github\.com\/[A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-z0-9_.-]{1,100}$/;
 
+/** What the create command of an ACRYL CORE entry adds: without it create-blends puts a registry app in the frame. */
+export function bareFlag(entry: { readonly edition?: string }): string {
+  return entry.edition === "core" ? " --bare" : "";
+}
+
 /**
  * The "Run on WebBoxes.ai" link: WebBoxes' New box form reads ?blend=<id> for its catalog Blends (its webbox-prefill.ts) and
  * ?github=<repository> for a community Blend, which it takes from the GitHub repository. Undefined when WebBoxes cannot start it.
@@ -118,7 +123,10 @@ export function webboxesStartUrl(entry: {
   readonly runtime?: string;
   readonly repository?: string;
   readonly status?: string;
+  readonly edition?: string;
 }): string | undefined {
+  // WebBoxes and Control Center still start every app in the frame (acryl spec 058): no link for an ACRYL CORE app until they do not.
+  if (entry.edition === "core") return undefined;
   if (entry.runtime !== "acrylblends" || entry.status === "converting") return undefined;
   if (entry.origin === "community") {
     if (entry.repository === undefined || !GITHUB_REPO_URL.test(entry.repository)) return undefined;
@@ -145,7 +153,10 @@ export function controlCenterLinkUrl(entry: {
   readonly runtime?: string;
   readonly repository?: string;
   readonly status?: string;
+  readonly edition?: string;
 }): string | undefined {
+  // WebBoxes and Control Center still start every app in the frame (acryl spec 058): no link for an ACRYL CORE app until they do not.
+  if (entry.edition === "core") return undefined;
   if (entry.runtime !== "acrylblends" || entry.status === "converting") return undefined;
   if (!CONTROL_CENTER_ID.test(entry.id)) return undefined;
   if (entry.origin === "community" && (entry.repository === undefined || !GITHUB_REPO_URL.test(entry.repository))) return undefined;

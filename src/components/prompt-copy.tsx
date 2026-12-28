@@ -3,12 +3,12 @@ import { Check, Sparkles } from "lucide-react";
 import { setupPrompt } from "../lib/blend-prompt";
 
 /** Copies one Blend's ready setup prompt and shows Copied once the clipboard write succeeds. */
-export function PromptCopyButton({ id, name, className = "" }: { id: string; name: string; className?: string }) {
+export function PromptCopyButton({ id, name, edition, className = "" }: { id: string; name: string; edition?: "core"; className?: string }) {
   const [copied, setCopied] = useState(false);
   const copy = async () => {
     try {
       if (navigator.clipboard === undefined) return;
-      await navigator.clipboard.writeText(setupPrompt({ id, name }));
+      await navigator.clipboard.writeText(setupPrompt({ id, name, ...(edition === undefined ? {} : { edition }) }));
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1800);
     } catch {

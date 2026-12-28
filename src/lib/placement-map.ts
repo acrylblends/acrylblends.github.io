@@ -19,6 +19,7 @@ export const registryPlacement: Record<string, Placement> = {
   "acrylblends.agent": { category: "AI", subcategory: "AI agents" },
   "acrylblends.productivity-hub": { category: "Application", subcategory: "Productivity" },
   "acrylblends.small-crm": { category: "Business", subcategory: "CRM" },
+  "acrylblends.small-crm-core": { category: "Business", subcategory: "CRM" },
   "acrylblends.small-crm-eb": { category: "Business", subcategory: "CRM" },
   "acrylblends.workflow-automation": { category: "Automation", subcategory: "Workflow automation" },
   "acrylblends.workflow-automation-eb": { category: "Automation", subcategory: "Workflow automation" },

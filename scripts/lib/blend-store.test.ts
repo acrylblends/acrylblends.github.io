@@ -88,6 +88,7 @@ describe("WebBoxes deep link", () => {
     expect(webboxesStartUrl({ id: "acrylblends.daw", origin: "official", runtime: "acryl" })).toBeUndefined();
     expect(webboxesStartUrl({ id: "acrylblends.daw", origin: "official", runtime: "acrylblends", status: "converting" })).toBeUndefined();
     expect(webboxesStartUrl({ id: "inboxxobni.team-notes", origin: "community", runtime: "acrylblends" })).toBeUndefined();
+    expect(webboxesStartUrl({ id: "acrylblends.small-crm-core", origin: "official", runtime: "acrylblends", edition: "core" })).toBeUndefined();
     expect(webboxesStartUrl({ id: "not-an-id", origin: "official", runtime: "acrylblends" })).toBeUndefined();
   });
 });

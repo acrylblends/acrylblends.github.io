@@ -13,9 +13,19 @@ export function templateProblems(text: string): string[] {
     if (typeof manifest.description !== "string") problems.push(`${MARKER} needs a "description"`);
     const plugins = manifest.plugins ?? [];
     if (!Array.isArray(plugins) || plugins.some(p => typeof p !== "string" || !/^[a-z][a-z0-9-]*$/.test(p))) problems.push(`"plugins" in ${MARKER} is a list of plugin names`);
+    if (manifest.edition !== undefined && manifest.edition !== "core") problems.push(`"edition" in ${MARKER} is "core" or left out`);
     return problems;
   } catch {
     return [`${MARKER} is not valid JSON`];
+  }
+}
+
+/** An ACRYL CORE app: its marker says `"edition": "core"` (no built-in agent, chat or frame). Undefined for the full edition and an unreadable marker. */
+export function editionOf(text: string): "core" | undefined {
+  try {
+    return (JSON.parse(text) as Record<string, unknown>).edition === "core" ? "core" : undefined;
+  } catch {
+    return undefined;
   }
 }
 

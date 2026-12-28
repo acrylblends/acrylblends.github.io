@@ -1,9 +1,13 @@
+import { bareFlag } from "./blend-store.ts";
+
 /** The `engines.node` range in @acryldev/blends' package.json (version 1.7.53, read 2026-12-16). */
 export const NODE_ENGINE_RANGE = ">=22.19.0";
 
 export interface SetupBlend {
   readonly id: string;
   readonly name: string;
+  /** `core`: an ACRYL CORE app, made without the frame. */
+  readonly edition?: string;
 }
 
 /** A short, filesystem-safe folder name for a Blend's new app. */
@@ -39,13 +43,15 @@ export function setupPrompt(blend: SetupBlend, nodeRange: string = NODE_ENGINE_R
     "   enable pnpm with `corepack enable` the same way; ask me before installing anything.",
     `4. Create the app in a new folder: if \`./${folder}\` already exists, choose a new`,
     "   short name instead of overwriting it. Run",
-    `   \`npm create @acryldev/blends@latest ${folder} -- --from ${blend.id}\`, then \`cd ${folder}\`.`,
+    `   \`npm create @acryldev/blends@latest ${folder} -- --from ${blend.id}${bareFlag(blend)}\`, then \`cd ${folder}\`.`,
     "5. Read the new app's `README.md` for extra prerequisites. Some Blends need more;",
     "   for example ACRYLDAW has a local Python engine and setup scripts. Do only what",
     "   the README says, and ask me before any large download (models) or system install.",
     "6. Install and run: `npm install`, then `npm run dev`. Wait for the printed local",
     "   address and check that it answers. Tell me the address and how to stop it",
-    "   (`Ctrl+C`). Mention that `npm run desktop` opens it in its own window if I want that.",
+    blend.edition === "core"
+      ? "   (`Ctrl+C`). It has no built-in agent: read its `AGENTS.md`, you can drive and extend the running app yourself."
+      : "   (`Ctrl+C`). Mention that `npm run desktop` opens it in its own window if I want that.",
     "7. Report back in plain words: what was installed, where the app folder is, and anything I must do next.",
     "8. Safety: do not use `sudo` or administrator rights unless I agree; do not change",
     "   global settings beyond installing Node.js; never paste or store API keys.",

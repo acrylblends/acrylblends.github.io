@@ -5,7 +5,7 @@ import catalog from "../../registry/catalog.json";
 import { CodeBlock, Status } from "./ui";
 import { blendPath } from "../lib/registry-placement";
 import { registrySources } from "../lib/registry-sources";
-import type { OriginFilter } from "../lib/blend-store";
+import { bareFlag, type OriginFilter } from "../lib/blend-store";
 export type { OriginFilter } from "../lib/blend-store";
 
 /** One entry of registry/catalog.json, the generated list both acryl.dev and this site read. */
@@ -16,6 +16,8 @@ export type Origin = "official" | "community";
 interface RegistryEntry {
   id: string; name: string; kind: "Blueprint" | "Blend"; version: string; path: string; license: string; runtime?: Runtime; category?: string; description?: string; parent?: string;
   origin: Origin;
+  /** `core`: an ACRYL CORE app, with no built-in agent, chat or frame; the person's own coding agent drives it. */
+  edition?: "core";
   /** The first-page image the catalog gives this Blend, or null when it has none. */
   screenshot?: string | null;
   /** A Blend found in its own repository (registry/discovered.json, written by scripts/sync-blends.ts): its owner, the tag it is listed at and the create source. */
@@ -42,8 +44,11 @@ export function fileUrl(entry: RegistryEntry, file: string): string {
   return `/registry/${entry.path}/${file}`;
 }
 
+/** What the ACRYL CORE mark means, shown on hover. */
+export const CORE_HINT = "No built-in agent, chat or frame: your own coding agent (Claude Code, Codex or another) drives it.";
+
 export function OriginBadge({ entry }: { entry: RegistryEntry }) {
-  return <Status tone={entry.origin === "official" ? "success" : "default"}>{entry.origin === "official" ? "Official" : "Community"}</Status>;
+  return <><Status tone={entry.origin === "official" ? "success" : "default"}>{entry.origin === "official" ? "Official" : "Community"}</Status>{entry.edition === "core" && <> <Status tone="default"><span title={CORE_HINT}>ACRYL CORE</span></Status></>}</>;
 }
 
 const ORIGINS: { value: OriginFilter; label: string }[] = [{ value: "all", label: "All" }, { value: "official", label: "Official" }, { value: "community", label: "Community" }];
@@ -142,7 +147,7 @@ export function runtimeOf(entry: RegistryEntry): Runtime { return entry.runtime 
 
 /** The command that starts a project from an entry: for acrylblends, @acryldev/create-blends (npm needs the `--`); an ACRYL starter opens in the ACRYL app, and its CLI form is shown as it is. */
 export function startCommand(entry: RegistryEntry): string {
-  if (runtimeOf(entry) === "acrylblends") return `npm create @acryldev/blends my-app -- --from ${entry.source ?? entry.id}`;
+  if (runtimeOf(entry) === "acrylblends") return `npm create @acryldev/blends my-app -- --from ${entry.source ?? entry.id}${bareFlag(entry)}`;
   return entry.parent === undefined ? `acryl new my-app` : `acryl new my-app --from ${entry.id}`;
 }
 

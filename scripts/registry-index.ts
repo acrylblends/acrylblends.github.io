@@ -10,7 +10,7 @@
 import { existsSync, lstatSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { MARKER, packageProblems, templateProblems } from "./lib/entry-checks.ts";
+import { editionOf, MARKER, packageProblems, templateProblems } from "./lib/entry-checks.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const core = process.env.BLENDS_CORE ?? join(here, "..", ".acryl", "runtime", "blends-core", "src");
@@ -95,7 +95,8 @@ export function indexText(root: string): { text: string; problems: string[] } {
     if (!existsSync(join(dir, MARKER))) return { ...entry, runtime: "acryl", status: "converting", origin: "official" };
     const apps = checkApp(dir);
     out.push(...apps.map(message => `${String(entry.path)}: ${message}`));
-    return { ...entry, runtime: "acrylblends", origin: "official" };
+    const edition = editionOf(readFileSync(join(dir, MARKER), "utf8"));
+    return { ...entry, runtime: "acrylblends", ...(edition === undefined ? {} : { edition }), origin: "official" };
   });
   return { text: `${JSON.stringify({ ...index, entries }, null, 2)}\n`, problems: out };
 }
