@@ -160,6 +160,10 @@
     {
       "file": "harmony-voicings.png",
       "caption": "The chord pack with Voicings on: inversions like Cmaj7/E, searchable by name or numbers"
+    },
+    {
+      "file": "sheet.png",
+      "caption": "The Sheet page: a MusicXML score as staff notation with chord symbols, section marks and bar numbers, a Play button, tempo and sound"
     }
   ]
 }

@@ -40,6 +40,13 @@ export function musicXmlToScore(source: string, fallbackTitle = 'MusicXML import
     buckets[bucket].push({ id: crypto.randomUUID(), pitch: clampPitch(note.pitch), start: note.startTicks, dur: Math.max(1, note.durTicks) })
   }
   const chords: ChordSlot[] = parsed.chords.map((chord) => ({ bar: chord.bar, beat: Math.round(chord.beat * 4) / 4, name: chord.name }))
+  // Rehearsal marks become sections (the score's line breaks follow them); an unknown name keeps its label.
+  const sectionTypes = ['intro', 'verse', 'pre-chorus', 'chorus', 'bridge', 'interlude', 'outro'] as const
+  const sections = (parsed.sections ?? []).map((mark, index, marks) => {
+    const type = sectionTypes.find((known) => known === mark.name.toLowerCase().replace(/\s+/g, '-')) ?? 'verse'
+    const next = marks.slice(index + 1).find((m) => m.bar > mark.bar)?.bar ?? parsed.bars
+    return { id: crypto.randomUUID(), type, label: mark.name, startBar: mark.bar, bars: Math.max(1, next - mark.bar) }
+  })
   const title = parsed.title ?? fallbackTitle
   const score: Score = {
     key: parsed.key,
@@ -48,7 +55,7 @@ export function musicXmlToScore(source: string, fallbackTitle = 'MusicXML import
     ...(parsed.meters.length > 0 ? { meters: parsed.meters } : {}),
     unit: 16,
     bars: parsed.bars,
-    sections: [],
+    sections,
     chords,
     voices: { vocal, ins },
     title,

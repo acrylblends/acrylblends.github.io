@@ -72,6 +72,7 @@ A GPU is strongly recommended (CUDA or Apple Metal); the header shows what is fr
 * **Edit in the staff** — Score opens the selected MIDI clip in the full score editor (piano roll, staff, properties, ABC); Apply writes the notes back.
 * **Piano roll** — Notes opens the selected MIDI clip as a grid: click adds, drag moves, the right edge resizes, double-click removes; Q quantizes.
 * **Empty projects** — a hint that says the three ways forward: add a track, drop a file, open the library.
+* **Sheet music** — the Sheet page opens a MusicXML file (.musicxml/.xml/.mxl) as staff notation with chord symbols, section marks and bar numbers, and plays it on the sampled piano with a following cursor and highlight (tempo 50–150 %, or Open in the editor).
 * **Templates** — six built-in: the three piano starters (Lo-fi, Cinematic, Club — the sampled piano on every lane) and their classic synth twins, plus your own: *Save template* in the editor keeps a project in the browser and lists it on the home page.
 * **First run** — a once-only card: three steps to a song, starting from a template that needs no download.
 * **Create** — one prompt, or lyrics and a style. Pick the engine, length, takes and tempo; the queue runs locally and the takes land in the library.

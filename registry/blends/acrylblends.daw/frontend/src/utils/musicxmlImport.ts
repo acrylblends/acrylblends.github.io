@@ -104,6 +104,13 @@ export interface ImportedNote {
   voice: string
 }
 
+export interface ImportedSection {
+  /** 0-based bar where the rehearsal mark stands. */
+  bar: number
+  /** The mark's text: `Intro`, `Verse`, `Pre-chorus`, `Chorus`, … */
+  name: string
+}
+
 export interface ImportedChord {
   /** 0-based bar. */
   bar: number
@@ -123,6 +130,8 @@ export interface ParsedMusicXml {
   bars: number
   notes: ImportedNote[]
   chords: ImportedChord[]
+  /** Rehearsal marks (`<rehearsal>Intro</rehearsal>`), in bar order. */
+  sections: ImportedSection[]
   warnings: string[]
 }
 
@@ -254,6 +263,7 @@ export function parseMusicXml(source: string): ParsedMusicXml {
   const meters: { bar: number; meter: [number, number] }[] = []
   const notes: WorkingNote[] = []
   const chords: ImportedChord[] = []
+  const sections: ImportedSection[] = []
   const openTies = new Map<string, WorkingNote>()
   const measures = kids(chosen.node, 'measure')
   let barStart = 0
@@ -335,6 +345,10 @@ export function parseMusicXml(source: string): ParsedMusicXml {
         const metronome = child(child(node, 'direction-type'), 'metronome')
         const perMinute = Number.parseFloat(textOf(metronome, 'per-minute'))
         if (Number.isFinite(perMinute) && perMinute > 0 && tempo === 0) tempo = Math.round(perMinute)
+        for (const type of kids(node, 'direction-type')) {
+          const mark = textOf(type, 'rehearsal').trim()
+          if (mark !== '') sections.push({ bar: barIndex, name: mark })
+        }
       }
     }
     // A pickup: its content is shorter than a bar, so put it at the end of bar 1 — the next measure then starts on
@@ -365,6 +379,7 @@ export function parseMusicXml(source: string): ParsedMusicXml {
     bars: Math.max(1, measures.length),
     notes: notes.map(({ pitch, startTicks, durTicks, voice }) => ({ pitch, startTicks, durTicks, voice })),
     chords,
+    sections: sections.sort((a, b) => a.bar - b.bar),
     warnings: deduped,
   }
 }

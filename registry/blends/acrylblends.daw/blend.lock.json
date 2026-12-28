@@ -7,8 +7,8 @@
   "origin": {
     "id": "acrylblends.daw",
     "kind": "Blueprint",
-    "version": "0.21.0",
-    "digest": "c55c9345681200909df017657322abed4fd4c546300ed8f69a1132927dae91b8"
+    "version": "0.22.0",
+    "digest": "05f454c24dc6971637b8789e6c45ef4859d980a6edfa01a05b9db5c0c48d3a24"
   },
   "parameters": {
     "hostname": "127.0.0.1"
@@ -80,7 +80,7 @@
     {
       "name": "daw",
       "origin": "local",
-      "digest": "sha256:0fcd591e1e3cfb65c82edd1911e4ce16963266f6151dba25d77d631ea7aa2531",
+      "digest": "sha256:53352d0e6152c8151aa490d5eb09dfd20c5f0ef88b5d75bcc982d706e886e708",
       "source": "plugins/daw"
     },
     {

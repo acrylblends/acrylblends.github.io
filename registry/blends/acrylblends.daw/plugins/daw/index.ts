@@ -37,6 +37,7 @@ export const SPA_ROUTES: readonly string[] = [
   '/create',
   '/library',
   '/harmony',
+  '/sheet',
   '/editor',
   '/editor/:id',
   '/models',
