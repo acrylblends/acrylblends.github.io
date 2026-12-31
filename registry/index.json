@@ -629,7 +629,7 @@
       "id": "acrylblends.small-crm-core",
       "name": "Small CRM (CORE)",
       "kind": "Blueprint",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "path": "blends/acrylblends.small-crm-core",
       "license": "MIT",
       "category": "business",

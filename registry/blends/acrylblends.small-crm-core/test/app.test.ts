@@ -77,7 +77,7 @@ test('the manifest decides what is mounted: every feature is its own row, an unk
   const manifest = readManifest()
   assert.deepEqual(
     manifest.plugins.map((row) => row.id),
-    ['router', 'home', 'crm', 'crm-shell', 'pipeline', 'deals', 'contacts', 'companies', 'activities', 'reports', 'extensions', 'plugin-share', 'server', 'acryl-door'],
+    ['router', 'home', 'crm', 'crm-tools', 'crm-shell', 'pipeline', 'deals', 'contacts', 'companies', 'activities', 'reports', 'extensions', 'plugin-share', 'server', 'acryl-door'],
   )
   assert.throws(() => readManifest({ nothing: 1 }), /parameter-override-unknown/)
 })

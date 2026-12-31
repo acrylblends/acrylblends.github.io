@@ -15,6 +15,7 @@ import {
   loadAppPlugins,
   loadManifest,
   type ParameterValue,
+  type ResolvedManifest,
 } from '../plugins/manifest/index.ts'
 import { doorEnabled } from './door.ts'
 import { FRAME_MOUNT_PREFIX } from './routes.ts'
@@ -70,6 +71,8 @@ export interface App {
 
 export interface AppOptions {
   readonly values?: Readonly<Record<string, ParameterValue>>
+  /** A manifest resolved already (tests use it to switch a row off); absent, the one next to the source is read. */
+  readonly manifest?: Pick<ResolvedManifest, 'plugins'>
   /** The path the app is mounted at; absent on its own server, where it keeps the root, and {@link FRAME_MOUNT_PREFIX} in the frame. */
   readonly prefix?: string
   /** Start the HTTP server (default). Tests pass `false` and call `app.root.router.request(path)`: it needs no port, so it also runs where a sandbox forbids listening. */
@@ -100,7 +103,7 @@ export async function composeInto(
   chosen: AppInstance,
   options: AppOptions & { readonly host?: boolean } = {},
 ): Promise<Fiber[]> {
-  const read = readManifest(options.values)
+  const read = options.manifest ?? readManifest(options.values)
   const own = options.host !== true && options.listen !== false
   // The frame host mounts the app under its own prefix; the app's own server keeps the root.
   const prefix = options.prefix ?? (options.host === true ? FRAME_MOUNT_PREFIX : undefined)
