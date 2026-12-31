@@ -7,8 +7,8 @@
   "origin": {
     "id": "acrylblends.small-crm-core",
     "kind": "Blueprint",
-    "version": "0.1.0",
-    "digest": "0d57d19500d1ba1ed7c1c3e252fab6dd63a7afbe933c888411dabbeaf57da461"
+    "version": "0.1.1",
+    "digest": "552f1024a78994d152b6133a3742b95452ae28160cad3d60ae8e0e61c8b294d7"
   },
   "parameters": {
     "hostname": "127.0.0.1"
@@ -25,6 +25,10 @@
     {
       "id": "crm",
       "name": "crm"
+    },
+    {
+      "id": "crm-tools",
+      "name": "crm-tools"
     },
     {
       "id": "crm-shell",
@@ -71,7 +75,22 @@
     },
     {
       "id": "acryl-door",
-      "name": "acryl-door"
+      "name": "acryl-door",
+      "config": {
+        "tools": {
+          "expose": [
+            "companies_list",
+            "companies_add",
+            "contacts_list",
+            "contacts_add",
+            "deals_list",
+            "deals_add",
+            "deals_move",
+            "followups_list",
+            "followups_add"
+          ]
+        }
+      }
     }
   ],
   "modules": [
@@ -110,6 +129,12 @@
       "origin": "local",
       "digest": "sha256:4f67ba83bd1f2d9d021529181a257e319ef71bb11968581dcb1566df7c2e860f",
       "source": "plugins/crm-shell"
+    },
+    {
+      "name": "crm-tools",
+      "origin": "local",
+      "digest": "sha256:8fc9a806a8d90315f95f68714f6bb4fd7bb47d925e51bf50d3d3c1301f117df1",
+      "source": "plugins/crm-tools"
     },
     {
       "name": "deals",

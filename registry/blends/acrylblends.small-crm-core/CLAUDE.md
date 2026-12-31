@@ -134,12 +134,13 @@ The door is a command in this folder, `.acryl/bin/acryl`, that lets you look at 
 - `look` and `act` need the app's page open in a browser (`brief` says `Page: not open` when it is not). Look again before each `act`: refs belong to the latest `look`.
 - A password field is not shown and cannot be typed into through the door; sign in by hand, or test the sign-in with a test.
 - Every verb takes `--json`. The exit code is 0 for done, 1 when the verb failed, 2 for a usage error and 3 when no app is running in this folder.
-- `plugin add plugins/<name>` checks the plugin, installs it and makes it live without a restart (the `extensions` plugin does this; every template that has the door has it, in development only: it is left out with `NODE_ENV=production`). `tool call` reaches only the tools on the door's allowlist (empty by default). On Windows the command is `.acryl\bin\acryl.cmd`.
+- `plugin add plugins/<name>` checks the plugin, installs it and makes it live without a restart (the `extensions` plugin does this; every template that has the door has it, in development only: it is left out with `NODE_ENV=production`). `tool call` reaches only the tools on the door's allowlist (`tools.expose` on the door's row in `blend.yaml`; this app lists the CRM tools there). On Windows the command is `.acryl\bin\acryl.cmd`.
 
 - **Over MCP**, for an agent that prefers tools to a command: the running app answers MCP at `POST <address>/api/acryl-door/mcp` on this computer only, with the
   `secret` of `.acryl/door.json` as `Authorization: Bearer <secret>`. The tools are the verbs above. The secret changes at every start; never print or commit it.
 
 ## This app
 
-`README.md` has the table of the CRM's plugins. `plugins/crm` is the domain (rules and storage); every page is a plugin that injects it. A new feature is a
+`README.md` has the table of the CRM's plugins. `plugins/crm` is the domain (rules and storage); every page is a plugin that injects it. `plugins/crm-tools`
+provides the app's `tools` registry with the CRM tools the door exposes to an outside agent, each calling the `crm` service. A new feature is a
 plugin of its own, never a change to `src/routes.ts`.

@@ -1,0 +1,9 @@
+{
+  "name": "crm-tools",
+  "description": "The CRM's tools for an outside agent, offered through the door: list and find, add, and moving a deal to a stage.",
+  "requires": [],
+  "inject": ["crm"],
+  "provides": ["tools"],
+  "dependencies": { "@deepseek-ai/cordis": "4.0.4" },
+  "mount": "a row `- id: crm-tools` / `name: crm-tools` after the crm row; name the tools an outside agent may use in the door's `tools.expose`"
+}

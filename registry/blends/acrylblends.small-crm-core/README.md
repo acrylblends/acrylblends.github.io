@@ -36,6 +36,26 @@ The first start shows the seed: Northstar Studio's seven deals across Qualified,
 (one without a company), an unassigned deal, a follow-up due today and one overdue. Everything you add is saved as JSON in the app's data home
 (`small-crm.json`); delete that file to start from the seed again.
 
+### The CRM's tools
+
+The app offers nine CRM tools to an outside agent through the door, listed in `tools.expose` on the `acryl-door` row of `blend.yaml`:
+`companies_list`, `companies_add`, `contacts_list`, `contacts_add`, `deals_list`, `deals_add`, `deals_move`, `followups_list` and `followups_add`.
+
+Each tool calls the `crm` service, so the same rules apply as on the pages: a duplicate company name, an invalid email, an unknown company,
+contact or deal id, a missing title or a bad date is refused with the reason. There are no delete tools, and closing a deal as won or lost still
+needs the confirmation on the deal page.
+
+Locally, while `npm run dev` runs:
+
+```sh
+.acryl/bin/acryl tool list
+.acryl/bin/acryl tool call --tool deals_list --args '{"query":"Acme"}'
+.acryl/bin/acryl tool call --tool deals_add --args '{"companyId":"company-acme","title":"Spare parts portal","value":8000,"closeDate":"2026-12-01"}'
+```
+
+On webboxes.ai, an ACRYL CORE box reaches the same tools through the box's MCP server: `box_app_tools` lists them and `box_app_tool` calls one
+with the box id, the tool name and its arguments as an object.
+
 ## What it is made of
 
 Every feature is a Cordis plugin in `plugins/<feature>/` with its own row in `blend.yaml`:
@@ -43,6 +63,7 @@ Every feature is a Cordis plugin in `plugins/<feature>/` with its own row in `bl
 | Row | What it does |
 |---|---|
 | `crm` | The domain: companies, contacts, deals, activities and follow-ups, the pipeline rules (stages, probabilities, won / lost confirmation, totals, the report), saved through a store port. |
+| `crm-tools` | The CRM tools the door offers an outside agent: list and find, add, move a deal to a stage and set a follow-up. |
 | `crm-shell` | The sidebar and the look every page shares. |
 | `pipeline` | The board (`/pipeline`, and `/` goes there), its tabs, search, totals, drag-and-drop, the inspector and the new-deal form. |
 | `deals` | One deal (`/deals/:id`): details, owner, close date, contact, next action, activity log, won / lost confirmation. |
